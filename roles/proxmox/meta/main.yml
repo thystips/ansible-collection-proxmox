@@ -1,12 +1,15 @@
 ---
 galaxy_info:
-  namespace: lae
+  # Rôle embarqué dans la collection thystips.proxmox : ces métadonnées ne sont
+  # pas utilisées pour la publication Galaxy de la collection elle-même, mais
+  # restent maintenues cohérentes avec le manifeste racine (galaxy.yml).
+  namespace: thystips
   role_name: proxmox
-  author: Musee Ullah
+  author: Musee Ullah (upstream lae.proxmox), ThysTips
   description: Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian servers.
   license: MIT
 
-  min_ansible_version: "2.9"
+  min_ansible_version: "2.15"
 
   platforms:
     - name: Debian

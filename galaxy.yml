@@ -1,0 +1,38 @@
+---
+# See https://docs.ansible.com/ansible/latest/dev_guide/collections_galaxy_meta.html
+namespace: thystips
+name: proxmox
+version: 2.0.0-alpha.1
+readme: README.md
+authors:
+  - Musee Ullah (upstream lae.proxmox role)
+  - ThysTips <contact@thystips.cloud>
+description: >-
+  Installs and configures Proxmox Virtual Environment (PVE) clusters and nodes on Debian.
+  Successor to the lae.proxmox role, repackaged as an Ansible collection
+  (thystips.proxmox.proxmox) with progressive extraction into focused sub-roles.
+license:
+  - MIT
+license_file: LICENSE
+tags:
+  - proxmox
+  - pve
+  - virtualization
+  - kvm
+  - lxc
+  - debian
+dependencies: {}
+repository: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
+documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/feat/collection/docs
+homepage: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
+issues: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/issues
+build_ignore:
+  - .git
+  - .github
+  - .gitignore
+  - .travis.yml
+  - .yamllint.yml
+  - .ansible-lint.yml
+  - .ansible-lint-ignore
+  - Vagrantfile
+  - tests

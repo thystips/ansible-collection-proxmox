@@ -12,3 +12,5 @@ fetch/
 .vagrant/
 /.settings/
 **/__pycache__
+
+*.tar.gz

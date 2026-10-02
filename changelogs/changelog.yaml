@@ -1,0 +1,12 @@
+ancestor: null
+releases:
+  2.0.0-alpha.1:
+    release_summary: |
+      Initial collection packaging for thystips.proxmox.
+      Imports the lae.proxmox role as thystips.proxmox.proxmox compatibility role.
+    changes:
+      major_changes:
+        - Imported the upstream lae.proxmox role as thystips.proxmox.proxmox.
+        - Added collection metadata, migration notes and architecture documentation.
+    fragments: []
+    modules: []
