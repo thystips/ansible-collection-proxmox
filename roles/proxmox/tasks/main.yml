@@ -123,7 +123,9 @@
   ansible.builtin.include_role:
     name: thystips.proxmox.pve
 
-- ansible.builtin.import_tasks: ssl_config.yml
+- name: Manage PVE TLS certificate
+  ansible.builtin.include_role:
+    name: thystips.proxmox.ssl
   when:
     - "pve_ssl_private_key is defined"
     - "pve_ssl_certificate is defined"
