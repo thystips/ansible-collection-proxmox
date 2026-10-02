@@ -38,7 +38,7 @@
 
 - block:
     - name: Query for existing Ceph volumes
-      pve_ceph_volume:
+      thystips.proxmox.pve_ceph_volume:
       check_mode: no
       register: _ceph_volume_data
 
