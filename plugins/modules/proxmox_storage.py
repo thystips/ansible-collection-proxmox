@@ -302,8 +302,8 @@ RETURN = '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils._text import to_text
-from ansible.module_utils.pvesh import ProxmoxShellError
-import ansible.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
+import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
 import re
 import json
 from json import JSONDecodeError, loads as parse_json, dumps as to_json

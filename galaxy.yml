@@ -21,7 +21,8 @@ tags:
   - kvm
   - lxc
   - debian
-dependencies: {}
+dependencies:
+  "ansible.posix": ">=1.5.0"
 repository: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
 documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/feat/collection/docs
 homepage: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox

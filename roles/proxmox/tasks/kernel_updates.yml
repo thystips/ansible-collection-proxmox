@@ -1,6 +1,6 @@
 ---
 - name: "Check for kernel update"
-  collect_kernel_info:
+  thystips.proxmox.collect_kernel_info:
     lookup_packages: false
   register: _pve_kernel_update
   when: "pve_reboot_on_kernel_update | bool"
@@ -16,7 +16,7 @@
     - "_pve_kernel_update.new_kernel_exists"
 
 - name: "Collect kernel package information"
-  collect_kernel_info:
+  thystips.proxmox.collect_kernel_info:
   register: _pve_kernel
 
 - name: "Remove old Debian/PVE kernels"
