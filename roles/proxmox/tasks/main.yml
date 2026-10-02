@@ -82,7 +82,9 @@
   when:
     - "pve_remove_subscription_warning | bool"
 
-- ansible.builtin.import_tasks: pcie_passthrough.yml
+- name: Configure PCIe passthrough (VFIO/IOMMU)
+  ansible.builtin.include_role:
+    name: thystips.proxmox.pcie
   when: "pve_pcie_passthrough_enabled | bool"
 
 - name: Manage Proxmox kernel updates

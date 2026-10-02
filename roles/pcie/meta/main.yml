@@ -1,0 +1,30 @@
+---
+galaxy_info:
+  # Rôle embarqué dans la collection thystips.proxmox : ces métadonnées ne sont
+  # pas utilisées pour la publication Galaxy de la collection elle-même, mais
+  # restent maintenues cohérentes avec le manifeste racine (galaxy.yml).
+  namespace: thystips
+  role_name: pcie
+  author: ThysTips
+  description: Configure PCIe passthrough (VFIO, IOMMU, GVT-g mediated devices) on Proxmox VE hosts
+  license: MIT
+
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: Debian
+      versions:
+        - buster
+        - bullseye
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - proxmox
+    - pve
+    - pcie
+    - vfio
+    - iommu
+    - passthrough
+
+dependencies: []
