@@ -1,0 +1,13 @@
+---
+# tasks file for ansible-role-proxmox-cluster
+# Two-phase role:
+#   1. pre_install.yml - asserts, inter-host SSH trust, /etc/hosts. Safe to
+#      run before the Proxmox VE packages are installed (this is how the
+#      umbrella role uses it).
+#   2. pve_cluster_config.yml - creates/joins the actual PVE cluster. Requires
+#      the Proxmox VE packages (pvecm, ha-manager) to be installed first.
+
+- ansible.builtin.import_tasks: pre_install.yml
+
+- ansible.builtin.import_tasks: pve_cluster_config.yml
+  when: "pve_cluster_enabled | bool"
