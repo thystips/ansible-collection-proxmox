@@ -1,0 +1,29 @@
+---
+galaxy_info:
+  # Rôle embarqué dans la collection thystips.proxmox : ces métadonnées ne sont
+  # pas utilisées pour la publication Galaxy de la collection elle-même, mais
+  # restent maintenues cohérentes avec le manifeste racine (galaxy.yml).
+  namespace: thystips
+  role_name: install
+  author: ThysTips
+  description: Install Proxmox VE - variable loading, package facts, repository setup, dist/system upgrades, kernel pinning and PVE package installation
+  license: MIT
+
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: Debian
+      versions:
+        - buster
+        - bullseye
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - proxmox
+    - pve
+    - install
+    - apt
+    - packages
+
+dependencies: []
