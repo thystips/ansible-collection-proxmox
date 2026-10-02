@@ -1,0 +1,30 @@
+---
+galaxy_info:
+  # Rôle embarqué dans la collection thystips.proxmox : ces métadonnées ne sont
+  # pas utilisées pour la publication Galaxy de la collection elle-même, mais
+  # restent maintenues cohérentes avec le manifeste racine (galaxy.yml).
+  namespace: thystips
+  role_name: pve
+  author: ThysTips
+  description: Manage Proxmox VE via its API - pools, roles, groups, users, ACLs, authentication realms, storage, datacenter options and metric servers
+  license: MIT
+
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: Debian
+      versions:
+        - buster
+        - bullseye
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - proxmox
+    - pve
+    - datacenter
+    - storage
+    - access
+    - realms
+
+dependencies: []

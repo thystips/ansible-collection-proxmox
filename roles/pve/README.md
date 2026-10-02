@@ -1,0 +1,54 @@
+# ansible-role-proxmox-pve
+
+Manage Proxmox VE through its API: pools, roles, groups, user accounts, ACLs,
+authentication realms (LDAP/AD with bind-password and directory sync), ZFS
+pools and volumes, Proxmox storage configuration, `/etc/pve/datacenter.cfg`
+options and metric servers.
+
+This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+collection and is usually invoked via the umbrella `proxmox` role
+(`thystips.proxmox.proxmox`), but it can also be used standalone. On a
+cluster, the API-mutating tasks run only on the initialization node (the first
+host of `pve_group`, unless the umbrella role's cluster configuration has
+already detected another initialized node).
+
+## Variables
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `pve_group` | string | `proxmox` | Inventory group holding the PVE cluster hosts |
+| `pve_cluster_enabled` | bool | `no` | Whether the hosts form a PVE cluster (tasks then run only on the init node) |
+| `pve_pools` | list | `[]` | Pools to create/remove via `proxmox_pool` |
+| `pve_roles` | list | `[]` | Roles to create/remove via `proxmox_role` |
+| `pve_groups` | list | `[]` | Groups to create/remove via `proxmox_group` |
+| `pve_users` | list | `[]` | User accounts to manage via `proxmox_user` |
+| `pve_acls` | list | `[]` | ACLs to manage via `proxmox_acl` |
+| `pve_domains_cfg` | list | `[]` | Authentication realms written to `/etc/pve/domains.cfg`; entries with `sync` enabled are synced via `pveum realm sync` |
+| `pve_storages` | list | `[]` | Storages to configure via `proxmox_storage`; `zfspool` entries also create the ZFS pool |
+| `pve_zfs_create_volumes` | list | `[]` | Additional ZFS volumes to create |
+| `pve_datacenter_cfg` | dict | `{}` | Key/value options written to `/etc/pve/datacenter.cfg` |
+| `pve_metric_servers` | list | `[]` | Metric servers (Graphite/InfluxDB) via `proxmox_metric_server` |
+| `pve_no_log` | bool | `true` | Hide storage configuration output (may contain credentials) from logs |
+
+## Example usage
+
+```yaml
+- hosts: proxmox
+  tasks:
+    - name: Manage Proxmox via API
+      ansible.builtin.include_role:
+        name: thystips.proxmox.pve
+      vars:
+        pve_cluster_enabled: true
+        pve_pools:
+          - name: production
+        pve_storages:
+          - name: zfs-pool
+            type: zfspool
+            pool: tank
+            content: [images, rootdir]
+```
+
+## License
+
+MIT
