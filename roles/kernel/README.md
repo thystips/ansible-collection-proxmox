@@ -1,0 +1,51 @@
+# ansible-role-proxmox-kernel
+
+Manage Proxmox VE kernel updates, kernel modules, the HA watchdog and ZFS
+kernel configuration (modprobe, module loading on init, ZED notifications).
+
+This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+collection and is usually invoked via the umbrella `proxmox` role
+(`thystips.proxmox.proxmox`), but it can also be used standalone.
+
+## Variables
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `pve_reboot_on_kernel_update` | bool | `false` | Reboot the node when a newer PVE kernel is installed |
+| `pve_reboot_on_kernel_update_delay` | int | `60` | Pre/post reboot delay (seconds) for the kernel-update reboot |
+| `pve_remove_old_kernels` | bool | `true` | Remove old Debian/PVE kernel packages |
+| `pve_watchdog` | string | `none` | Watchdog driver for the PVE HA Manager (`softdog`, `ipmi`, `none`, …) |
+| `pve_watchdog_ipmi_action` | string | `power_cycle` | `action` parameter of the `ipmi_watchdog` module |
+| `pve_watchdog_ipmi_timeout` | int | `10` | `timeout` parameter of the `ipmi_watchdog` module |
+| `pve_zfs_enabled` | bool | `no` | Load the ZFS module and write its modprobe configuration |
+| `pve_zfs_options` | string | *(undefined)* | Parameters to pass to the ZFS module |
+| `pve_zfs_zed_email` | string | *(undefined)* | Email address for ZFS event daemon notifications |
+| `pve_pcie_passthrough_enabled` | bool | `false` | Keep VFIO/IOMMU kernel module configuration (set `true` to manage it via the `proxmox` role) |
+| `pve_iommu_passthrough_mode` | bool | `false` | Enable IOMMU passthrough mode |
+| `pve_iommu_unsafe_interrupts` | bool | `false` | Allow unsafe interrupts for IOMMU |
+| `pve_mediated_devices_enabled` | bool | `false` | Enable mediated devices (GVT-g) |
+| `pve_pcie_ovmf_enabled` | bool | `false` | Enable OVMF for PCI passthrough |
+| `pve_pci_device_ids` | list | `[]` | PCI device IDs to bind to VFIO |
+| `pve_vfio_blacklist_drivers` | list | `[]` | Drivers to blacklist for VFIO |
+| `pve_pcie_ignore_msrs` | bool | `false` | Set `kvm ignore_msrs` |
+| `pve_pcie_report_msrs` | bool | `true` | Set `kvm report_ignored_msrs` |
+| `pve_cluster_enabled` | bool | `no` | Throttle kernel-update reboots across the cluster |
+| `pve_hooks` | dict | `{}` | Optional hooks; `zfs_post_install` runs after ZFS configuration |
+
+## Example usage
+
+```yaml
+- hosts: proxmox
+  tasks:
+    - name: Manage Proxmox kernel
+      ansible.builtin.include_role:
+        name: thystips.proxmox.kernel
+      vars:
+        pve_reboot_on_kernel_update: true
+        pve_watchdog: ipmi
+        pve_zfs_enabled: true
+```
+
+## License
+
+MIT

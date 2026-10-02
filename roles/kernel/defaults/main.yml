@@ -1,0 +1,27 @@
+---
+# defaults file for ansible-role-proxmox-kernel
+# Kernel updates
+pve_reboot_on_kernel_update: false
+pve_reboot_on_kernel_update_delay: 60
+pve_remove_old_kernels: true
+# Watchdog
+pve_watchdog: none
+pve_watchdog_ipmi_action: power_cycle
+pve_watchdog_ipmi_timeout: 10
+# ZFS
+pve_zfs_enabled: no
+# pve_zfs_options: "parameters to pass to zfs module"
+# pve_zfs_zed_email: "email address for zfs events"
+# Kernel module cleanup (VFIO / IOMMU / GVT-g)
+pve_pcie_passthrough_enabled: false
+pve_iommu_passthrough_mode: false
+pve_iommu_unsafe_interrupts: false
+pve_mediated_devices_enabled: false
+pve_pcie_ovmf_enabled: false
+pve_pci_device_ids: []
+pve_vfio_blacklist_drivers: []
+pve_pcie_ignore_msrs: false
+pve_pcie_report_msrs: true
+# Misc
+pve_cluster_enabled: no
+pve_hooks: {}
