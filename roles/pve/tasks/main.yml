@@ -5,11 +5,31 @@
 
 # _init_node is normally computed by the umbrella role's pve_cluster_config.yml
 # (which may detect an already-initialized cluster and pick another node). When
-# this role is used standalone, fall back to the first host of pve_group without
-# overriding a fact already set by the umbrella role.
-- name: Determine the cluster initialization node
+# this role is used standalone, detect local cluster membership the same way the
+# umbrella does (any cluster member can apply cluster-wide configuration, /etc/pve
+# is a shared filesystem), then fall back to the first host of pve_group. Never
+# override a fact already set by the umbrella role.
+- name: Lookup local cluster information
+  thystips.proxmox.proxmox_query:
+    query: cluster/status
+  register: _pve_local_cluster
+  when:
+    - "_init_node is not defined"
+    - "pve_cluster_enabled | bool"
+
+- name: Use this node as configuration node if it already belongs to the cluster
   ansible.builtin.set_fact:
-    _init_node: "{{ groups[pve_group][0] }}"
+    _init_node: "{{ inventory_hostname }}"
+  when:
+    - "_init_node is not defined"
+    - "pve_cluster_enabled | bool"
+    - "(_pve_local_cluster | json_query(transform)) == pve_cluster_clustername"
+  vars:
+    transform: "response[?type=='cluster'].name | [0]"
+
+- name: Fall back to the first host of pve_group (greenfield or single node)
+  ansible.builtin.set_fact:
+    _init_node: "{{ groups[pve_group][0] if pve_cluster_enabled | bool else inventory_hostname }}"
   when: "_init_node is not defined"
 
 - ansible.builtin.include_tasks: access.yml

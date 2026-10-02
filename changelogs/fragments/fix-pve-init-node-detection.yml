@@ -1,0 +1,5 @@
+bugfixes:
+  - pve role - when used standalone on a node already belonging to the target
+    cluster, detect local cluster membership via ``proxmox_query`` and use the
+    local node as configuration node instead of blindly falling back to the
+    first host of ``pve_group``.

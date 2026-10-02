@@ -8,9 +8,11 @@ options and metric servers.
 This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. On a
-cluster, the API-mutating tasks run only on the initialization node (the first
-host of `pve_group`, unless the umbrella role's cluster configuration has
-already detected another initialized node).
+cluster, the API-mutating tasks run only on one configuration node: a fact
+already set by the umbrella role wins; otherwise the role queries the local
+`cluster/status` and, if this node already belongs to the target cluster,
+uses it (any member can apply cluster-wide configuration); as a last resort
+it falls back to the first host of `pve_group`.
 
 ## Variables
 
