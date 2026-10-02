@@ -3,6 +3,12 @@ bugfixes:
   - galaxy.yml - declare the ansible.posix collection dependency (>=1.5.0),
     required by the umbrella role for ansible.posix.authorized_key
     (roles/proxmox/tasks/ssh_cluster_config.yml).
+  - galaxy.yml - declare the community.general collection dependency
+    (>=10.0.0), required by the umbrella role for community.general.zfs
+    (roles/proxmox/tasks/main.yml).
+  - galaxy.yml - declare the ansible.utils collection dependency (>=4.0.0),
+    required for the ansible.utils.ipaddr filter used by pve_ceph_network
+    (roles/proxmox/defaults/main.yml) and roles/proxmox/tasks/ceph.yml.
   - collection scaffold - move the custom modules from roles/proxmox/library/
     to collection-level plugins/modules/ and pvesh.py from
     roles/proxmox/module_utils/ to plugins/module_utils/, updating imports to
