@@ -1,5 +1,6 @@
 ---
-- block:
+- name: Trust the initial cluster host's SSH key temporarily
+  block:
     - name: Identify the SSH public key and SSH addresses of initial cluster host
       ansible.builtin.set_fact:
         _pve_cluster_host_key: "{{ ' '.join((hostvars[_init_node]._pve_ssh_public_key.content | b64decode).split()[:-1]) }}"

@@ -1,16 +1,26 @@
 ---
-- hosts: localhost
+# Packages the collection from the current checkout and installs it into a
+# playbook-local collections/ directory (auto-detected by ansible-playbook
+# next to tests/vagrant/provision.yml). Replaces the old lae.proxmox
+# git-archive + ansible-galaxy role install.
+- name: Package and install the collection for vagrant testing
+  hosts: localhost
   connection: local
-  vars:
-    role_name: lae.proxmox
+  gather_facts: false
   tasks:
-    - block:
-        - shell: pwd
-        - name: Package up current working role
-          shell: "cd $(git rev-parse --show-toplevel); git ls-files -z | xargs -0 tar -czvf $OLDPWD/{{ role_name }}.tar.gz"
-        - name: Install packaged role
-          shell: "ansible-galaxy install {{ role_name }}.tar.gz,devel-$(git rev-parse HEAD),{{ role_name }} --force"
-        - name: Remove packaged role artifact
-          file:
-            dest: "{{ role_name }}.tar.gz"
-            state: absent
+    - name: Build the collection tarball
+      ansible.builtin.command: ansible-galaxy collection build --force --output-path "{{ playbook_dir }}"
+      changed_when: true
+
+    - name: Install the built collection into the playbook-local collections path
+      ansible.builtin.command: >-
+        ansible-galaxy collection install --force
+        {{ playbook_dir }}/thystips-proxmox-*.tar.gz
+        -p "{{ playbook_dir }}/collections"
+      changed_when: true
+
+    - name: Remove the built tarball
+      ansible.builtin.file:
+        dest: "{{ item }}"
+        state: absent
+      with_fileglob: "{{ playbook_dir }}/thystips-proxmox-*.tar.gz"

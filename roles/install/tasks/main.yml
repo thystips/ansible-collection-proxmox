@@ -9,6 +9,8 @@
 # tasks_from: packages.yml) so the cluster pre-install configuration can run
 # between them; running this role standalone executes the full flow.
 
-- ansible.builtin.import_tasks: load.yml
+- name: Load distribution variables and package facts
+  ansible.builtin.import_tasks: load.yml
 
-- ansible.builtin.import_tasks: packages.yml
+- name: Install and configure the Proxmox VE packages
+  ansible.builtin.import_tasks: packages.yml

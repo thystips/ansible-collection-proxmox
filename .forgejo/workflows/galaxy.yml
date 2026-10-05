@@ -1,0 +1,31 @@
+---
+# Publish the collection to Ansible Galaxy when a version tag v* is pushed.
+# Runs on the instance runners (label "ubuntu-latest", docker mode);
+# the job itself executes in an act-compatible image (node + python3).
+#
+# SECRET: "GALAXY_API_KEY" must be created in the repo settings
+# (Forgejo: Settings > Secrets). It replaces the old MILKY_WAY GitHub
+# secret, which was used for the previous role-based publish flow.
+name: galaxy
+
+"on":
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container: ghcr.io/catthehacker/ubuntu:act-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ansible-core
+        run: pip install --break-system-packages --ignore-installed ansible-core
+
+      - name: Build the collection
+        run: ansible-galaxy collection build --force
+
+      - name: Publish the collection to Galaxy
+        run: ansible-galaxy collection publish --token "${{ secrets.GALAXY_API_KEY }}" thystips-proxmox-*.tar.gz

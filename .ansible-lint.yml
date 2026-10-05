@@ -1,9 +1,27 @@
 ---
+# ansible-lint configuration for thystips.proxmox
 skip_list:
+  # Deliberate patterns, do not "fix":
+  # - no-handler: several tasks register+flush results mid-role by design
+  #   (inherited from upstream lae.proxmox).
   - no-handler
+  # - yaml[line-length]: repo .yamllint.yml allows lines up to 200 chars;
+  #   ansible-lint's default 160 would force pointless rewrapping.
   - yaml[line-length]
+  # - key-order[task]: task key ordering follows upstream conventions
+  #   (name/register/when before module args in places).
   - key-order[task]
+  # - var-naming[no-role-prefix]: public role variables use the historical
+  #   pve_* / pve_cluster_* / pve_ceph_* prefixes from the upstream
+  #   lae.proxmox role. Renaming them would break every existing consumer
+  #   of the collection; the prefix convention is part of its public API.
+  - var-naming[no-role-prefix]
 
 exclude_paths:
   - .github/
-  - .travis.yml
+  - .forgejo/
+  # Legacy upstream test harness (lae/travis era, references lae.proxmox and
+  # lae.travis-lxc). Not part of the shipped collection (galaxy.yml
+  # build_ignore excludes tests/) and slated for rework; vagrant local
+  # testing uses tests/vagrant/{package_role,provision}.yml instead.
+  - tests/

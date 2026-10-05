@@ -1,5 +1,6 @@
 ---
-- ansible.builtin.import_tasks: disable_nmi_watchdog.yml
+- name: Disable the NMI watchdog
+  ansible.builtin.import_tasks: disable_nmi_watchdog.yml
 - name: Load ipmi_watchdog module
   community.general.modprobe:
     name: ipmi_watchdog
@@ -20,4 +21,4 @@
     dest: /etc/default/pve-ha-manager
     mode: "0640"
   notify:
-    - restart watchdog-mux
+    - Restart watchdog-mux

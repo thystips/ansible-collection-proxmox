@@ -15,6 +15,7 @@ license:
   - MIT
 license_file: LICENSE
 tags:
+  - infrastructure
   - proxmox
   - pve
   - virtualization

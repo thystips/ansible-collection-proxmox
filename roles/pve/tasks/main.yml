@@ -12,20 +12,26 @@
     _init_node: "{{ groups[pve_group][0] }}"
   when: "_init_node is not defined"
 
-- ansible.builtin.include_tasks: access.yml
+- name: Manage PVE access (pools, roles, groups, users, ACLs)
+  ansible.builtin.include_tasks: access.yml
 
-- ansible.builtin.include_tasks: realms_config.yml
+- name: Configure PVE authentication realms
+  ansible.builtin.include_tasks: realms_config.yml
   when:
     - not pve_cluster_enabled | bool or (pve_cluster_enabled and inventory_hostname == groups[pve_group][0])
     - pve_domains_cfg | length > 0
 
-- ansible.builtin.include_tasks: realms.yml
+- name: Sync PVE authentication realms
+  ansible.builtin.include_tasks: realms.yml
   when:
     - not pve_cluster_enabled | bool or (pve_cluster_enabled and inventory_hostname == groups[pve_group][0])
     - pve_domains_cfg | length > 0
 
-- ansible.builtin.include_tasks: storage.yml
+- name: Configure PVE storage
+  ansible.builtin.include_tasks: storage.yml
 
-- ansible.builtin.include_tasks: datacenter.yml
+- name: Configure PVE datacenter options
+  ansible.builtin.include_tasks: datacenter.yml
 
-- ansible.builtin.include_tasks: metrics.yml
+- name: Configure PVE metric servers
+  ansible.builtin.include_tasks: metrics.yml

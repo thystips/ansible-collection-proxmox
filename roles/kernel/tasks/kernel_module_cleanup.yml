@@ -14,8 +14,9 @@
     state: absent
   when: "not pve_zfs_enabled | bool"
 
-- block:
-    - name: ensure valid watchdog
+- name: Validate and re-enable the watchdog configuration
+  block:
+    - name: Ensure valid watchdog
       ansible.builtin.set_fact:
         pve_watchdog: softdog
       when: pve_watchdog is not defined or pve_watchdog | lower == 'none'
@@ -25,7 +26,7 @@
         dest: /etc/default/grub
         line: 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nmi_watchdog=0"'
         state: absent
-      notify: update-grub
+      notify: Update GRUB
 
     - name: Remove ipmi_watchdog modprobe configuration
       ansible.builtin.file:
@@ -42,7 +43,7 @@
         dest: /etc/default/pve-ha-manager
         mode: "0640"
       notify:
-        - restart watchdog-mux
+        - Restart watchdog-mux
   when: "pve_watchdog != 'ipmi'"
 
 - name: Modify vfio IOMMU references and configuration in default grub
@@ -50,7 +51,7 @@
     dest: /etc/default/grub
     state: absent
     marker: "# {mark}: IOMMU default grub configuration (managed by ansible)."
-  notify: update-grub
+  notify: Update GRUB
   when: >
     (not pve_pcie_passthrough_enabled | bool) or
     ((not 'GenuineIntel' in ansible_facts['processor'] | unique) and
@@ -59,7 +60,7 @@
     (not pve_pci_device_ids | length > 0))
 
 - name: Remove modprobe.d configuration files
-  notify: update-initramfs
+  notify: Update initramfs
   block:
     - name: Remove vfio config file
       ansible.builtin.file:
@@ -97,7 +98,7 @@
         (not pve_iommu_unsafe_interrupts | bool)
 
 - name: Remove all GVT-g configuration
-  notify: update-initramfs
+  notify: Update initramfs
   block:
     - name: Remove modules list for GVT-g
       ansible.builtin.blockinfile:

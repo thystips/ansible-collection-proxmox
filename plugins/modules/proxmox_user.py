@@ -82,7 +82,7 @@ EXAMPLES = '''
     firstname: Hello
     lastname: World
     comment: A hello world user.
-    groups:[ "test_users" ]
+    groups: [ "test_users" ]
 - name: Another way of defining groups
   proxmox_user:
     name: admin@pve

@@ -35,7 +35,8 @@
   register: _system_upgrade
   until: _system_upgrade is succeeded
 
-- ansible.builtin.import_tasks: identify_needed_packages.yml
+- name: Identify the packages needed for this installation
+  ansible.builtin.import_tasks: identify_needed_packages.yml
 - name: Pin Proxmox kernel to specific version
   ansible.builtin.copy:
     content: |

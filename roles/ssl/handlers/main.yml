@@ -1,6 +1,6 @@
 ---
 # handlers file for ansible-role-proxmox-ssl
-- name: restart pveproxy
+- name: Restart pveproxy
   ansible.builtin.service:
     name: pveproxy
     state: restarted

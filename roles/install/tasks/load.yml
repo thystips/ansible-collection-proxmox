@@ -4,7 +4,8 @@
 # umbrella role runs this phase early so that variables registered here are
 # available to every later sub-role.
 
-- ansible.builtin.import_tasks: load_variables.yml
+- name: Load distribution-specific variables
+  ansible.builtin.import_tasks: load_variables.yml
 - name: Gather package facts
   ansible.builtin.package_facts:
     manager: auto

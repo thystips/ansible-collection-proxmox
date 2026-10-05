@@ -28,4 +28,4 @@
         dest: /etc/default/locale
   roles:
     - geerlingguy.ntp
-    - lae.proxmox
+    - thystips.proxmox.proxmox

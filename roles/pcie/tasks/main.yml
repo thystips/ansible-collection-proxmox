@@ -10,7 +10,7 @@
       {% if (pve_pci_device_ids | length > 0) %}GRUB_CMDLINE_LINUX=\"$GRUB_CMDLINE_LINUX vfio-pci.ids={% for k in pve_pci_device_ids %}{{ k.id }}{% if k != (pve_pci_device_ids | last) %},{% endif %}{% endfor %}\"{% endif %}"
     insertafter: '^GRUB_CMDLINE_LINUX=""'
     mode: "0640"
-  notify: update-grub
+  notify: Update GRUB
   when: >
     ('GenuineIntel' in ansible_facts['processor'] | unique) or
     (pve_iommu_passthrough_mode | bool) or
@@ -18,7 +18,7 @@
     (pve_pci_device_ids | length > 0)
 
 - name: Create/Modify modprobe.d configuration files
-  notify: update-initramfs
+  notify: Update initramfs
   block:
     - name: Specify vfio configuration options
       ansible.builtin.blockinfile:
@@ -70,7 +70,7 @@
         (pve_iommu_unsafe_interrupts | bool)
 
 - name: Modify required modules list
-  notify: update-initramfs
+  notify: Update initramfs
   block:
     - name: Modify modules list for PCIe Passthrough
       ansible.builtin.blockinfile:
