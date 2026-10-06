@@ -9,10 +9,13 @@ This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. On a
 cluster, the API-mutating tasks run only on one configuration node: a fact
-already set by the umbrella role wins; otherwise the role queries the local
-`cluster/status` and, if this node already belongs to the target cluster,
-uses it (any member can apply cluster-wide configuration); as a last resort
-it falls back to the first host of `pve_group`.
+already set by the umbrella role wins; otherwise every host queries its local
+`cluster/status` and the role elects a single configuration node — the first
+host of `pve_group` that already belongs to the target cluster (any member
+can apply cluster-wide configuration), or the first host of `pve_group` on a
+greenfield cluster. Election requires all hosts of `pve_group` to run in the
+same play; hosts configured in separate plays each see only their own facts
+and fall back to `pve_group`'s first host.
 
 ## Variables
 
@@ -20,6 +23,7 @@ it falls back to the first host of `pve_group`.
 |----------|------|---------|-------------|
 | `pve_group` | string | `proxmox` | Inventory group holding the PVE cluster hosts |
 | `pve_cluster_enabled` | bool | `no` | Whether the hosts form a PVE cluster (tasks then run only on the init node) |
+| `pve_cluster_clustername` | string | `"{{ pve_group }}"` | Expected cluster name, used to detect live membership and elect the configuration node |
 | `pve_pools` | list | `[]` | Pools to create/remove via `proxmox_pool` |
 | `pve_roles` | list | `[]` | Roles to create/remove via `proxmox_role` |
 | `pve_groups` | list | `[]` | Groups to create/remove via `proxmox_group` |
