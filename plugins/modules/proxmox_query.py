@@ -43,8 +43,8 @@ response:
 '''
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.pvesh import ProxmoxShellError
-import ansible.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
+import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
 
 def main():
     module = AnsibleModule(

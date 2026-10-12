@@ -122,8 +122,8 @@ RETURN = """
 
 from ansible.module_utils.basic import AnsibleModule  # noqa: E402
 from ansible.module_utils._text import to_text  # noqa: E402, F401
-from ansible.module_utils.pvesh import ProxmoxShellError  # type: ignore # noqa: E402
-import ansible.module_utils.pvesh as pvesh  # type: ignore # noqa: E402
+from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError  # type: ignore # noqa: E402
+import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh  # type: ignore # noqa: E402
 
 
 class ProxmoxMetricServer(object):

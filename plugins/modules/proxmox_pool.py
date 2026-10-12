@@ -55,8 +55,8 @@ pool:
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils._text import to_text
-from ansible.module_utils.pvesh import ProxmoxShellError
-import ansible.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
+import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
 
 class ProxmoxPool(object):
     def __init__(self, module):

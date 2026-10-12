@@ -1,0 +1,12 @@
+---
+bugfixes:
+  - galaxy.yml - declare the ansible.posix collection dependency (>=1.5.0),
+    required by the umbrella role for ansible.posix.authorized_key
+    (roles/proxmox/tasks/ssh_cluster_config.yml).
+  - collection scaffold - move the custom modules from roles/proxmox/library/
+    to collection-level plugins/modules/ and pvesh.py from
+    roles/proxmox/module_utils/ to plugins/module_utils/, updating imports to
+    the ansible_collections.thystips.proxmox namespace so modules resolve
+    within the collection.
+  - roles/proxmox/tasks/kernel_updates.yml - call the custom module by its
+    FQCN (thystips.proxmox.collect_kernel_info).

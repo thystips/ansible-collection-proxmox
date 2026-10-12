@@ -1,0 +1,4 @@
+---
+# Keep in sync with roles/proxmox/vars/debian-bookworm.yml (umbrella interface).
+pve_ceph_default_version: reef
+pve_ceph_debian_component: no-subscription
