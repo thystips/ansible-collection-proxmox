@@ -1,0 +1,22 @@
+---
+# defaults file for ansible-role-proxmox-pve
+# Access / clustering
+pve_group: proxmox
+pve_cluster_enabled: no
+# Datacenter options (/etc/pve/datacenter.cfg)
+pve_datacenter_cfg: {}
+# Authentication realms (/etc/pve/domains.cfg)
+pve_domains_cfg: []
+# Pools / Roles / Groups / Users / ACLs
+pve_pools: []
+pve_roles: []
+pve_groups: []
+pve_users: []
+pve_acls: []
+# Storage
+pve_storages: []
+pve_zfs_create_volumes: []
+# Metric servers
+pve_metric_servers: []
+# Misc
+pve_no_log: true
