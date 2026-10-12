@@ -1,0 +1,12 @@
+---
+# defaults file for thystips.proxmox.install
+pve_run_system_upgrades: false
+pve_run_proxmox_upgrades: true
+pve_remove_subscription_warning: true
+pve_extra_packages: []
+# pve_default_kernel_version:
+# Referenced by identify_needed_packages.yml; owned by the zfs/kernel and
+# repository/ceph sub-roles, duplicated here so the install role works
+# standalone.
+pve_zfs_enabled: no
+pve_ceph_enabled: false

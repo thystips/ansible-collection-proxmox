@@ -1,0 +1,8 @@
+---
+# Distribution-specific variables needed by the install flow. The Ceph
+# repository definition (pve_ceph_repository, defined in the role defaults)
+# is templated from these keys and is consumed when the repository sub-role
+# is included (packages.yml) with Ceph enabled. Values copied from the
+# umbrella proxmox role's vars/debian-*.yml.
+pve_ceph_default_version: squid
+pve_ceph_debian_component: no-subscription

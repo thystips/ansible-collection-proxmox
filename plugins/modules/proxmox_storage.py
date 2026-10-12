@@ -174,7 +174,7 @@ options:
         type: bool
         description:
             - Specifies whether or not the given path is an externally managed
-            mountpoint.
+              mountpoint.
     create_subdirs:
         required: false
         type: bool

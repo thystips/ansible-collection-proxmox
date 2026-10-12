@@ -39,8 +39,8 @@ options:
         choices: [ "udp", "tcp", "http", "https" ]
         description:
             - Protocol used to send metrics.
-            - "http" and "https" are only available for "influxdb" type and using http v2 api.
-            - "tcp" is only available for "graphite" type.
+            - '"http" and "https" are only available for "influxdb" type and using http v2 api.'
+            - '"tcp" is only available for "graphite" type.'
     disable:
         type: bool
         default: false

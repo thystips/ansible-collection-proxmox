@@ -11,13 +11,14 @@
   ignore_errors: true
   register: _pve_rmmod_softdog
 
-- block:
+- name: Stop watchdog-mux and unload softdog
+  block:
     - name: Stop watchdog-mux
       ansible.builtin.service:
         name: watchdog-mux
         state: stopped
       notify:
-        - restart watchdog-mux
+        - Restart watchdog-mux
 
     - name: Unload softdog
       community.general.modprobe:
@@ -30,4 +31,4 @@
     dest: /etc/default/grub
     line: 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nmi_watchdog=0"'
     insertafter: '^GRUB_CMDLINE_LINUX="'
-  notify: update-grub
+  notify: Update GRUB

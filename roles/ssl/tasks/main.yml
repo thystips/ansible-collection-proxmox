@@ -21,4 +21,4 @@
     - src: "/etc/ssl/pveproxy-ssl.pem"
       dest: "/etc/pve/local/pveproxy-ssl.pem"
   notify:
-    - restart pveproxy
+    - Restart pveproxy

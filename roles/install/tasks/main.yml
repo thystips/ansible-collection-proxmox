@@ -1,0 +1,16 @@
+---
+# tasks file for thystips.proxmox.install
+# Two-phase role:
+#   1. load.yml - distribution-specific variables (load_variables.yml) and
+#      package facts.
+#   2. packages.yml - repository setup, upgrades, kernel pinning and
+#      installation of the Proxmox VE packages.
+# The umbrella role includes each phase separately (tasks_from: load.yml /
+# tasks_from: packages.yml) so the cluster pre-install configuration can run
+# between them; running this role standalone executes the full flow.
+
+- name: Load distribution variables and package facts
+  ansible.builtin.import_tasks: load.yml
+
+- name: Install and configure the Proxmox VE packages
+  ansible.builtin.import_tasks: packages.yml

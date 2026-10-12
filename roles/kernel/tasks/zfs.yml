@@ -25,7 +25,7 @@
     line: 'ZED_EMAIL_ADDR="{{ pve_zfs_zed_email }}"'
     regexp: "^#?ZED_EMAIL_ADDR="
   notify:
-    - restart zfs-zed
+    - Restart zfs-zed
   when: "pve_zfs_zed_email is defined"
 
 - name: HOOK - Run ZFS post-install hook tasks

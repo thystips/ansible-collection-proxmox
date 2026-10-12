@@ -3,9 +3,13 @@
 # No per-OS variables are required by these tasks: kernel package detection is
 # delegated to the collect_kernel_info module, so there is no include_vars
 # prologue here (unlike roles/repository).
-- ansible.builtin.import_tasks: kernel_updates.yml
-- ansible.builtin.import_tasks: ipmi_watchdog.yml
+- name: Apply kernel updates
+  ansible.builtin.import_tasks: kernel_updates.yml
+- name: Configure the IPMI watchdog
+  ansible.builtin.import_tasks: ipmi_watchdog.yml
   when: "pve_watchdog == 'ipmi'"
-- ansible.builtin.import_tasks: zfs.yml
+- name: Configure ZFS support
+  ansible.builtin.import_tasks: zfs.yml
   when: "pve_zfs_enabled | bool"
-- ansible.builtin.import_tasks: kernel_module_cleanup.yml
+- name: Clean up unused kernel modules
+  ansible.builtin.import_tasks: kernel_module_cleanup.yml

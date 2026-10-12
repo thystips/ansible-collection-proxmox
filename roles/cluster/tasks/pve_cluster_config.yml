@@ -1,6 +1,6 @@
 ---
 - name: Lookup cluster information
-  proxmox_query:
+  thystips.proxmox.proxmox_query:
     query: cluster/status
   register: _pve_cluster
 
@@ -60,7 +60,7 @@
     - "inventory_hostname == _init_node"
 
 - name: Wait for quorum on initialization node
-  proxmox_query:
+  thystips.proxmox.proxmox_query:
     query: cluster/status
   register: _pve_cluster_init
   until: "(_pve_cluster_init | json_query(transform)) == 1"
@@ -71,13 +71,14 @@
   vars:
     transform: "response[?type=='cluster'].quorate | [0]"
 
-- ansible.builtin.include_tasks: pve_add_node.yml
+- name: Add remaining nodes to the cluster
+  ansible.builtin.include_tasks: pve_add_node.yml
   when:
     - "_pve_active_cluster is not defined"
     - "inventory_hostname != _init_node"
 
 - name: Check for PVE cluster HA groups
-  proxmox_query:
+  thystips.proxmox.proxmox_query:
     query: "/cluster/ha/groups"
   register: _ha_group_list
   when: "inventory_hostname == _init_node and pve_cluster_ha_groups | length > 0"
@@ -93,6 +94,7 @@
     {% if 'restricted' in item %}
     -restricted {{ item.restricted }}
     {% endif %}
+  changed_when: true
   when:
     - "inventory_hostname == _init_node"
     - item.name not in _ha_group_list.response | json_query("[*].group")
@@ -107,5 +109,6 @@
     - item.1 in item.0
     - item.0[item.1] != _ha_group_list.response
                         | json_query("[?group=='" + item.0.name + "']." + item.1) | first
+  changed_when: true
   loop: "{{ pve_cluster_ha_groups
             | product(['comment', 'nodes', 'nofailback', 'restricted']) | list }}"

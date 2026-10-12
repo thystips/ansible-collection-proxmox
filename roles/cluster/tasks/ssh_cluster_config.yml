@@ -57,7 +57,7 @@
       {% endfor %}
     validate: "/usr/sbin/sshd -t -f %s"
   notify:
-    - reload ssh server configuration
+    - Reload SSH server configuration
 
 - name: Remove SSH configuration from main sshd_config if present in favor of config in sshd_config.d
   ansible.builtin.blockinfile:
@@ -65,7 +65,7 @@
     marker: "# {mark}: Allow root logins from PVE hosts (managed by ansible)."
     state: absent
   notify:
-    - reload ssh server configuration
+    - Reload SSH server configuration
 
 - name: Enable and start SSH server
   ansible.builtin.systemd:

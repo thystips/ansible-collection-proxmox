@@ -1,0 +1,80 @@
+---
+# Packages phase of the install role: os-prober removal, Proxmox repository
+# setup, dist-upgrade and system upgrades, staging of the packages to install
+# (identify_needed_packages.yml), optional kernel pinning, installation of the
+# Proxmox VE packages, repository re-assertion after install and subscription
+# warning removal. The umbrella role runs this phase after the cluster
+# pre-install configuration and before the other sub-roles.
+
+- name: Remove os-prober package
+  ansible.builtin.apt:
+    name: os-prober
+    state: absent
+
+- name: Setup Proxmox repositories
+  ansible.builtin.include_role:
+    name: thystips.proxmox.repository
+
+- name: Run apt-get dist-upgrade on repository changes
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+    upgrade: dist
+  when: _pve_repo is changed or _pve_ceph_repo is changed
+  retries: 2
+  register: _dist_upgrade
+  until: _dist_upgrade is succeeded
+
+- name: Perform system upgrades
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+    upgrade: dist
+  when: "pve_run_system_upgrades | bool"
+  retries: 2
+  register: _system_upgrade
+  until: _system_upgrade is succeeded
+
+- name: Identify the packages needed for this installation
+  ansible.builtin.import_tasks: identify_needed_packages.yml
+- name: Pin Proxmox kernel to specific version
+  ansible.builtin.copy:
+    content: |
+      Package: proxmox-default-kernel
+      Pin: version {{ pve_default_kernel_version }}
+      Pin-Priority: 1000
+    dest: /etc/apt/preferences.d/proxmox-default-kernel
+    mode: "0644"
+  when: pve_default_kernel_version is defined
+
+- name: Ensure preferences exist for kernel pinning only if needed
+  ansible.builtin.file:
+    path: /etc/apt/preferences.d/proxmox-default-kernel
+    mode: "0644"
+    state: "{{ 'file' if pve_default_kernel_version is defined else 'absent' }}"
+
+- name: Install Proxmox VE and related packages
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+    name: "{{ _pve_install_packages }}"
+    state: "{{ 'latest' if pve_run_proxmox_upgrades else 'present' }}"
+  retries: 2
+  register: _proxmox_install
+  until: _proxmox_install is succeeded
+
+# Once Proxmox is installed, enterprise repositories are automatically added
+# This task ensure to update repositories with desired configuration
+- name: Ensure Proxmox repositories configuration
+  ansible.builtin.include_role:
+    name: thystips.proxmox.repository
+
+- name: Remove subscription check wrapper function in web UI
+  ansible.builtin.lineinfile:
+    path: /usr/share/javascript/proxmox-widget-toolkit/proxmoxlib.js
+    line: "        orig_cmd(); return;"
+    insertafter: "^\\s+checked_command: function\\s?\\(orig_cmd\\) {$"
+    firstmatch: yes
+    backup: yes
+  when:
+    - "pve_remove_subscription_warning | bool"
