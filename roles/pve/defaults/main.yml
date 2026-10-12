@@ -3,6 +3,7 @@
 # Access / clustering
 pve_group: proxmox
 pve_cluster_enabled: no
+pve_cluster_clustername: "{{ pve_group }}"
 # Datacenter options (/etc/pve/datacenter.cfg)
 pve_datacenter_cfg: {}
 # Authentication realms (/etc/pve/domains.cfg)
