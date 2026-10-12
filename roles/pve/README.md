@@ -28,6 +28,7 @@ and fall back to `pve_group`'s first host.
 | `pve_roles` | list | `[]` | Roles to create/remove via `proxmox_role` |
 | `pve_groups` | list | `[]` | Groups to create/remove via `proxmox_group` |
 | `pve_users` | list | `[]` | User accounts to manage via `proxmox_user` |
+| `pve_user_tokens` | list | `[]` | User API tokens to manage via `proxmox_user_token`; secrets of newly created tokens are exposed in the `pve_user_token_secrets` fact |
 | `pve_acls` | list | `[]` | ACLs to manage via `proxmox_acl` |
 | `pve_domains_cfg` | list | `[]` | Authentication realms written to `/etc/pve/domains.cfg`; entries with `sync` enabled are synced via `pveum realm sync` |
 | `pve_storages` | list | `[]` | Storages to configure via `proxmox_storage`; `zfspool` entries also create the ZFS pool |
