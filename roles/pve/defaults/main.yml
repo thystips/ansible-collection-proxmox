@@ -13,6 +13,7 @@ pve_pools: []
 pve_roles: []
 pve_groups: []
 pve_users: []
+pve_user_tokens: []
 pve_acls: []
 # Storage
 pve_storages: []
