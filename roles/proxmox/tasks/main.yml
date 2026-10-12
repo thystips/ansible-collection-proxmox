@@ -182,14 +182,27 @@
 - ansible.builtin.import_tasks: pcie_passthrough.yml
   when: "pve_pcie_passthrough_enabled | bool"
 
-- ansible.builtin.import_tasks: kernel_updates.yml
-- ansible.builtin.import_tasks: ipmi_watchdog.yml
+- name: Manage Proxmox kernel updates
+  ansible.builtin.include_role:
+    name: thystips.proxmox.kernel
+    tasks_from: kernel_updates.yml
+
+- name: Manage ipmi watchdog
+  ansible.builtin.include_role:
+    name: thystips.proxmox.kernel
+    tasks_from: ipmi_watchdog.yml
   when: "pve_watchdog == 'ipmi'"
 
-- ansible.builtin.import_tasks: zfs.yml
+- name: Manage ZFS kernel module
+  ansible.builtin.include_role:
+    name: thystips.proxmox.kernel
+    tasks_from: zfs.yml
   when: "pve_zfs_enabled | bool"
 
-- ansible.builtin.import_tasks: kernel_module_cleanup.yml
+- name: Clean up kernel modules
+  ansible.builtin.include_role:
+    name: thystips.proxmox.kernel
+    tasks_from: kernel_module_cleanup.yml
 - ansible.builtin.import_tasks: pve_cluster_config.yml
   when: "pve_cluster_enabled | bool"
 
