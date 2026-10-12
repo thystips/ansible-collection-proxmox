@@ -112,7 +112,9 @@
     tasks_from: pve_cluster_config.yml
   when: "pve_cluster_enabled | bool"
 
-- ansible.builtin.import_tasks: ceph.yml
+- name: Manage Ceph configuration
+  ansible.builtin.include_role:
+    name: thystips.proxmox.ceph
   when:
     - "pve_ceph_enabled | bool"
     - "inventory_hostname in groups[pve_ceph_nodes]"
