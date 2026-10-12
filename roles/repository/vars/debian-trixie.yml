@@ -1,1 +1,4 @@
 ---
+# Keep in sync with roles/proxmox/vars/debian-trixie.yml (umbrella interface).
+pve_ceph_default_version: squid
+pve_ceph_debian_component: no-subscription

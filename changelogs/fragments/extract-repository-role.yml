@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - roles/repository - extract APT repository management (GPG keys, PVE and
+    Ceph repositories) from the monolithic proxmox role into a standalone
+    sub-role, usable on its own via thystips.proxmox.repository.
+bugfixes:
+  - roles/repository - define pve_ceph_default_version and
+    pve_ceph_debian_component in the sub-role vars so standalone usage with
+    pve_ceph_enabled works, as documented in the role README.
