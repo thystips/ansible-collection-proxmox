@@ -41,6 +41,7 @@
   ansible.builtin.include_role:
     name: thystips.proxmox.kernel
     tasks_from: kernel_module_cleanup.yml
+
 - name: Manage Proxmox cluster configuration
   ansible.builtin.include_role:
     name: thystips.proxmox.cluster

@@ -11,7 +11,7 @@ ANSIBLE_METADATA = {
 
 DOCUMENTATION = '''
 ---
-module: ceph_volume
+module: pve_ceph_volume
 
 short_description: Query ceph OSDs with ceph-volume
 

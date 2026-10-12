@@ -15,7 +15,7 @@
   tags: storage
 
 - name: Configure Proxmox Storage
-  proxmox_storage:
+  thystips.proxmox.proxmox_storage:
     name: "{{ item.name }}"
     state: "{{ item.state | default('present') }}"
     # Globally applicable PVE API arguments

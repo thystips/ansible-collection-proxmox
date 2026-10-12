@@ -1,11 +1,15 @@
 ---
-# Lint the collection with ansible-lint on every pull request.
-# Runs on the instance runners (label "ubuntu-latest", docker mode);
-# the job itself executes in an act-compatible image (node + python3).
+# Lint the collection with ansible-lint on pull requests and pushes to the
+# integration branch. Runs on the instance runners (label "ubuntu-latest",
+# docker mode); the job itself executes in an act-compatible image
+# (node + python3).
 name: lint
 
 "on":
   pull_request:
+  push:
+    branches:
+      - feat/collection
 
 jobs:
   ansible-lint:
@@ -15,8 +19,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install ansible-lint
-        run: pip install --break-system-packages --ignore-installed ansible-lint
+      - name: Install ansible-lint and ansible-core
+        run: pip install --break-system-packages --ignore-installed ansible-lint ansible-core
+
+      - name: Install dependent collections
+        run: >-
+          ansible-galaxy collection install
+          ansible.posix community.general ansible.utils
 
       - name: Run ansible-lint
         run: ansible-lint

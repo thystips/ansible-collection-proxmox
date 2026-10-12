@@ -1,6 +1,6 @@
 ---
 - name: Configure Proxmox pools
-  proxmox_pool:
+  thystips.proxmox.proxmox_pool:
     name: "{{ item.name }}"
     state: "{{ item.state | default('present') }}"
     comment: "{{ item.comment | default(omit) }}"
@@ -8,7 +8,7 @@
   when: "not pve_cluster_enabled or (pve_cluster_enabled | bool and inventory_hostname == _init_node)"
 
 - name: Configure Proxmox roles
-  proxmox_role:
+  thystips.proxmox.proxmox_role:
     name: "{{ item.name }}"
     privileges: "{{ item.privileges }}"
     state: "{{ item.state | default('present') }}"
@@ -16,7 +16,7 @@
   when: "not pve_cluster_enabled | bool or (pve_cluster_enabled | bool and inventory_hostname == _init_node)"
 
 - name: Configure Proxmox groups
-  proxmox_group:
+  thystips.proxmox.proxmox_group:
     name: "{{ item.name }}"
     state: "{{ item.state | default('present') }}"
     comment: "{{ item.comment | default(omit) }}"
@@ -24,7 +24,7 @@
   when: "not pve_cluster_enabled or (pve_cluster_enabled | bool and inventory_hostname == _init_node)"
 
 - name: Configure Proxmox user accounts
-  proxmox_user:
+  thystips.proxmox.proxmox_user:
     name: "{{ item.name }}"
     state: "{{ item.state | default('present') }}"
     enable: "{{ item.enable | default(omit) }}"
@@ -39,7 +39,7 @@
   when: "not pve_cluster_enabled | bool or (pve_cluster_enabled | bool and inventory_hostname == _init_node)"
 
 - name: Configure Proxmox user API tokens
-  proxmox_user_token:
+  thystips.proxmox.proxmox_user_token:
     userid: "{{ item.userid }}"
     tokenid: "{{ item.tokenid }}"
     state: "{{ item.state | default('present') }}"
@@ -63,7 +63,7 @@
     - not pve_cluster_enabled | bool or (pve_cluster_enabled | bool and inventory_hostname == _init_node)
 
 - name: Configure Proxmox ACLs
-  proxmox_acl:
+  thystips.proxmox.proxmox_acl:
     path: "{{ item.path }}"
     roles: "{{ item.roles }}"
     state: "{{ item.state | default('present') }}"
