@@ -1,6 +1,6 @@
 ---
 - name: Add metric servers
-  proxmox_metric_server:
+  thystips.proxmox.proxmox_metric_server:
     id: "{{ item.id | default(omit) }}"
     port: "{{ item.port | default(omit) }}"
     server: "{{ item.server | default(omit) }}"
@@ -19,3 +19,4 @@
     verify_certificate: "{{ item.verify_certificate | default(omit) }}"
     state: "{{ item.state | default('present') }}"
   loop: "{{ pve_metric_servers }}"
+  when: pve_metric_servers is defined and pve_metric_servers | length > 0

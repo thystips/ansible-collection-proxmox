@@ -1,0 +1,43 @@
+---
+breaking_changes:
+  - >-
+    handlers - all handlers were renamed to capitalized names following
+    Ansible conventions (e.g. ``update-grub`` is now ``Update GRUB``).
+    Playbooks notifying the old lowercase names from outside the roles must
+    be updated.
+major_changes:
+  - >-
+    umbrella role handlers - ``roles/proxmox/handlers/main.yml`` is emptied.
+    All notifying tasks live in the sub-roles, which ship their own handlers,
+    and the umbrella copies silently shadowed them depending on role load
+    order. ``Restart pvedaemon`` and ``Restart ceph`` are dropped entirely
+    (nothing notified them, in upstream either).
+  - >-
+    sub-role tasks - all custom module calls now use FQCN
+    (``thystips.proxmox.<module>``) instead of short names.
+minor_changes:
+  - >-
+    pve sub-role - restore the upstream guard on the metric servers task
+    (``pve_metric_servers is defined and length > 0``).
+  - >-
+    galaxy.yml - extend ``build_ignore`` (``.forgejo``, ``.ansible``,
+    ``*.tar.gz``, ``__pycache__``) so CI and local cache files stay out of
+    the built tarball. The documentation URL now points at the ``main``
+    branch.
+  - >-
+    changelogs - add ``changelogs/config.yaml`` so ``antsibull-changelog
+    lint`` and ``antsibull-changelog release`` work.
+  - >-
+    pve sub-role - the ``changed_when`` improvements in the ceph and cluster
+    tasks (OSD/CRUSH diffs, cluster configuration commands) are idempotency
+    fixes introduced during the collection extraction; they have no upstream
+    counterpart yet.
+bugfixes:
+  - >-
+    proxmox_user_token module - robustness and sanity fixes: guard against a
+    missing secret in the creation response, treat a ``null`` ``expire``
+    returned by PVE as ``0`` (idempotence), valid RETURN types, ``privsep``
+    defaults to true.
+  - >-
+    pve_ceph_volume module - fix the documented module name
+    (``ceph_volume`` -> ``pve_ceph_volume``) so validate-modules passes.

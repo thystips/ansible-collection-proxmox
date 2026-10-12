@@ -1,12 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 
-ANSIBLE_METADATA = {
-    'metadata_version': '0.1',
-    'status': ['preview'],
-    'supported_by': 'lae'
-}
-
 DOCUMENTATION = '''
 ---
 module: proxmox_user_token
@@ -34,6 +28,7 @@ options:
             - Specifies whether the token should exist or not.
     comment:
         required: false
+        type: str
         description:
             - Optionally sets the token's comment in PVE.
     expire:
@@ -94,7 +89,7 @@ updated_fields:
     type: list
 token:
     description: Information about the token fetched from PVE after this task completed.
-    type: json
+    type: dict
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -161,7 +156,7 @@ class ProxmoxUserToken(object):
 
         for key in staged_token:
             # pvesh may return these as strings, so normalize before comparing
-            current = lookup.get(key, 0 if key != 'comment' else None)
+            current = lookup.get(key) or (0 if key != 'comment' else None)
             if key != 'comment' and current is not None:
                 current = int(current)
             if staged_token[key] != current:
@@ -189,7 +184,7 @@ def main():
             state=dict(default='present', choices=['present', 'absent'], type='str'),
             comment=dict(default=None, type='str'),
             expire=dict(default=0, type='int'),
-            privsep=dict(default='yes', type='bool'),
+            privsep=dict(default=True, type='bool'),
         ),
         supports_check_mode=True
     )
@@ -218,7 +213,8 @@ def main():
             (created, error) = token.create_token()
             if error is None:
                 changed = True
-                result['value'] = created['value']
+                if created and 'value' in created:
+                    result['value'] = created['value']
         else:
             # modify token (note: this function is check mode aware)
             (updated_fields, error) = token.modify_token(lookup)
