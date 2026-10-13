@@ -25,6 +25,11 @@ pve_extra_packages:
 # custom collect_kernel_info module still exercises the package query path.
 pve_reboot_on_kernel_update: false
 pve_watchdog: none
+# The container sees the HOST kernel (e.g. Ubuntu generic), never the PVE
+# one, so collect_kernel_info would flag the freshly installed PVE kernel as
+# "old" and apt would cascade into removing the proxmox-ve meta-package
+# (blocked by pve-apt-hook). Kernel cleanup is meaningless here.
+pve_remove_old_kernels: false
 
 # --- zfs / ceph / pcie ------------------------------------------------------
 pve_zfs_enabled: false
