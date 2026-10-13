@@ -47,7 +47,7 @@ deprecation roadmap.
 
 ## Tests Molecule
 
-Un scénario Molecule « global » (`molecule/default/`) applique le rôle
+Un scénario Molecule « global » (`extensions/molecule/default/`) applique le rôle
 umbrella `thystips.proxmox.proxmox` complet (installation PVE, repository,
 kernel, cluster pré-install, configuration API, SSL) dans un conteneur
 Debian 12 **Incus privilégié**. Le pilote Molecule est `delegated` : les
@@ -78,15 +78,15 @@ plusieurs minutes par run et plusieurs Go d'images/packages téléchargés.
 Le conteneur reproduit la config LXC « unconfined » de l'ancien harnais
 upstream `lae.proxmox` (`lxc.apparmor.profile = unconfined`,
 `lxc.mount.auto = ... cgroup-full:rw`, bind ro de `/lib/modules/<kernel>`)
-via l'équivalent Incus documenté en tête de `molecule/default/create.yml`.
+via l'équivalent Incus documenté en tête de `extensions/molecule/default/create.yml`.
 
 Le scénario v1 est volontairement **mono-nœud** avec clustering, ZFS, Ceph
-et IPMI watchdog désactivés (voir `molecule/default/group_vars/all.yml`) :
+et IPMI watchdog désactivés (voir `extensions/molecule/default/group_vars/all.yml`) :
 ces fonctions ne sont pas utilisables dans un conteneur. La structure
 (`group` `pve`, vars portées de l'ancien harnais upstream Vagrant/LXC)
 permet de passer à 3 nœuds comme l'upstream en ajoutant des instances dans
-`molecule/default/create.yml` et des plateformes dans
-`molecule/default/molecule.yml`.
+`extensions/molecule/default/create.yml` et des plateformes dans
+`extensions/molecule/default/molecule.yml`.
 
 **Historique / alternatives** : le premier jet du scénario utilisait le
 pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,

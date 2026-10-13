@@ -2,7 +2,7 @@
 # Global Molecule scenario for the thystips.proxmox collection.
 #
 # Runs the full umbrella role (thystips.proxmox.proxmox) inside a privileged
-# Debian 12 Incus container. The driver is `delegated`: create/destroy are
+# Debian 12 Incus container. The driver is `default`: create/destroy are
 # custom playbooks driving the local `incus` CLI (see create.yml/destroy.yml).
 # This installs a complete Proxmox VE stack: it is heavy and requires a
 # working Incus daemon (see README.md, section "Tests Molecule").
@@ -22,7 +22,7 @@ dependency:
   command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" community.general --force
 
 driver:
-  name: delegated
+  name: default
 
 platforms:
   - name: pve-node1

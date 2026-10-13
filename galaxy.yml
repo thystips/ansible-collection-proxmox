@@ -42,7 +42,7 @@ build_ignore:
   - .ansible-lint-ignore
   - Vagrantfile
   - tests
-  - molecule
+  - extensions
   - '*.tar.gz'
   - __pycache__
   - '*.pyc'
