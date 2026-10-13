@@ -1,0 +1,6 @@
+---
+- name: Converge
+  hosts: pve
+  become: true
+  roles:
+    - role: thystips.proxmox.proxmox
