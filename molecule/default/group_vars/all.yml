@@ -3,7 +3,7 @@
 # lae.proxmox test harness (tests/group_vars/all) to the collection's
 # pve_* variable names.
 #
-# Deliberately tuned for a single-node Docker container (v1):
+# Deliberately tuned for a single-node privileged container (v1):
 #   - pve_cluster_enabled: no   (pvecm asserts >= 2 hosts, corosync needs
 #                                 real links between nodes)
 #   - pve_watchdog: none        (ipmi_watchdog cannot be modprobe'd here)

@@ -2,9 +2,10 @@
 # Global Molecule scenario for the thystips.proxmox collection.
 #
 # Runs the full umbrella role (thystips.proxmox.proxmox) inside a privileged
-# Debian 12 container with systemd (geerlingguy/docker-debian12-ansible).
-# This installs a complete Proxmox VE stack: it is heavy and requires the
-# Docker daemon (see README.md, section "Tests Molecule").
+# Debian 12 Incus container. The driver is `delegated`: create/destroy are
+# custom playbooks driving the local `incus` CLI (see create.yml/destroy.yml).
+# This installs a complete Proxmox VE stack: it is heavy and requires a
+# working Incus daemon (see README.md, section "Tests Molecule").
 #
 # Multi-node: the scenario is structured around the `pve` group (see
 # group_vars/all.yml) so it can be extended to 3 nodes like the upstream
@@ -15,21 +16,16 @@ dependency:
   name: shell
   # Install the collection under test from the working tree into
   # ~/.ansible/collections so `thystips.proxmox.*` resolves during the run.
-  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" --force
+  # community.general provides the `incus` connection plugin used in
+  # host_vars below (present since community.general 8.2.0; 13.4.0 is the
+  # oldest version known to carry the current option set).
+  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" community.general --force
 
 driver:
-  name: docker
+  name: delegated
 
 platforms:
   - name: pve-node1
-    image: geerlingguy/docker-debian12-ansible:latest
-    # PVE needs systemd as PID 1 plus privileged mode (cgroup, module and
-    # device operations); the geerlingguy image already starts systemd via
-    # its default CMD.
-    privileged: true
-    cgroupns_mode: host
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
     groups:
       - pve
 
@@ -44,6 +40,14 @@ provisioner:
     # same escape hatch for container runs (see group_vars/all.yml).
     ANSIBLE_SKIP_TAGS: skiponlxc
   inventory:
+    host_vars:
+      pve-node1:
+        # community.general.incus connection plugin: runs `incus exec` from
+        # localhost against the instance whose name is `remote_addr`
+        # (defaults to inventory_hostname). `remote` defaults to "local"
+        # and `project` to "default"; nothing else is required for a
+        # privileged container reached as root.
+        ansible_connection: community.general.incus
     group_vars:
       all:
         ansible_python_interpreter: /usr/bin/python3

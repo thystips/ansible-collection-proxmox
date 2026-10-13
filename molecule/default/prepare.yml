@@ -31,6 +31,9 @@
   hosts: pve
   become: true
   tasks:
+    # Privileged Incus containers allow mknod. If a stricter host profile
+    # ever denies it, add a device from create.yml instead:
+    #   incus config device add pve-node1 fuse unix-char path=/dev/fuse
     - name: Create FUSE device within containers
       ansible.builtin.command: "mknod -m 666 /dev/fuse c 10 229"
       args:

@@ -1,0 +1,101 @@
+---
+# Create the Incus instances backing the `delegated` driver (runs on
+# localhost, against the local Incus daemon).
+#
+# Privileged + nesting reproduces, on Incus, what the upstream lae.proxmox
+# LXC harness obtained from LXD via `lxc.apparmor.profile = unconfined`
+# (see tests/install.yml in ansible-role-proxmox, branch develop):
+#
+#   upstream LXD container_config              this scenario (Incus)
+#   -----------------------------------------  ----------------------------------------
+#   lxc.apparmor.profile = unconfined          security.privileged=true
+#                                              + security.nesting=true
+#   lxc.mount.auto = proc:rw sys:rw            raw.lxc (passed at launch)
+#     cgroup-full:rw
+#   lxc.cgroup.devices.allow = a *:* rmw       implied by security.privileged=true
+#   lxc.mount.entry = /lib/modules/<k> ...  ro incus config device add <n> host-modules
+#                                              disk (hot-applied, read-only bind)
+#
+# The device-disk form is preferred over a raw.lxc lxc.mount.entry because
+# Incus applies config devices live, while raw.lxc entries only take effect
+# on container restart.
+
+- name: Create Incus instances
+  hosts: localhost
+  gather_facts: true  # ansible_facts['kernel']: host /lib/modules dir to bind
+  vars:
+    # Single node in v1; add pve-node2/3 here (and in molecule.yml
+    # platforms) to move to the upstream 3-node topology.
+    molecule_incus_instances:
+      - name: pve-node1
+        image: images:debian/12/cloud
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: incus list -c n --format csv
+      register: _incus_instances
+      changed_when: false
+
+    - name: Launch Incus instance
+      ansible.builtin.command: >-
+        incus launch {{ item.image }} {{ item.name }}
+        -c security.privileged=true
+        -c security.nesting=true
+        -c raw.lxc="lxc.mount.auto = proc:rw sys:rw cgroup-full:rw"
+      loop: "{{ molecule_incus_instances }}"
+      when: item.name not in _incus_instances.stdout_lines
+      changed_when: true  # only runs when the instance was absent
+
+    - name: Wait for the instance to come up
+      ansible.builtin.command: incus exec {{ item.name }} -- true
+      loop: "{{ molecule_incus_instances }}"
+      register: _incus_up
+      until: _incus_up.rc == 0
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: incus exec {{ item.name }} -- cloud-init status --wait
+      loop: "{{ molecule_incus_instances }}"
+      register: _cloud_init
+      changed_when: false
+      failed_when: false  # tolerated: cloud-init may already be done or absent
+
+    - name: Ensure python3 is available in the instance
+      ansible.builtin.command: >-
+        incus exec {{ item.name }} -- sh -c
+        'command -v python3 >/dev/null 2>&1 ||
+        (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)'
+      loop: "{{ molecule_incus_instances }}"
+      register: _ensure_python3
+      changed_when: "'Setting up python3' in (_ensure_python3.results | map(attribute='stdout') | join(' '))"
+
+    - name: List config devices of the instance
+      ansible.builtin.command: incus config device list {{ item.name }}
+      loop: "{{ molecule_incus_instances }}"
+      register: _incus_devices
+      changed_when: false
+
+    - name: Bind host kernel modules directory read-only
+      ansible.builtin.command: >-
+        incus config device add {{ item.name }} host-modules disk
+        source=/lib/modules/{{ ansible_facts['kernel'] }}
+        path=/lib/modules/{{ ansible_facts['kernel'] }}
+        readonly=true
+      loop: "{{ molecule_incus_instances }}"
+      when: >-
+        'host-modules' not in (_incus_devices.results
+        | selectattr('item.name', 'equalto', item.name)
+        | map(attribute='stdout') | join(' '))
+      changed_when: true  # only runs when the device was absent
+
+    - name: Build Molecule instance config
+      ansible.builtin.set_fact:
+        molecule_instance_configs: "{{ molecule_instance_configs | default([]) + [{'instance': item.name}] }}"
+      loop: "{{ molecule_incus_instances }}"
+
+    - name: Write Molecule instance config
+      ansible.builtin.copy:
+        dest: "{{ molecule_instance_config }}"
+        content: "{{ molecule_instance_configs | to_nice_yaml }}"
+        mode: "0644"
