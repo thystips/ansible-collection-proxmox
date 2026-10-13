@@ -68,7 +68,9 @@
         (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)'
       loop: "{{ molecule_incus_instances }}"
       register: _ensure_python3
-      changed_when: "'Setting up python3' in (_ensure_python3.results | map(attribute='stdout') | join(' '))"
+      # NOTE: inside a loop, changed_when sees the CURRENT item result (a
+      # dict), not the final {results: [...]} structure — use .stdout here.
+      changed_when: "'Setting up python3' in _ensure_python3.stdout | default('')"
 
     - name: List config devices of the instance
       ansible.builtin.command: incus config device list {{ item.name }}
