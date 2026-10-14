@@ -1,0 +1,76 @@
+---
+# Create the Incus VM backing the `default` driver (runs on localhost,
+# against the local Incus daemon).
+#
+# Unlike the container scenario, the VM gets its own kernel: no
+# security.privileged, no nesting, no read-only bind of the host
+# /lib/modules. Everything is executed through the Incus agent (`incus
+# exec`). Resources (vCPU, RAM, disk) are overridable via environment
+# variables (see molecule_incus_instances below).
+
+- name: Create Incus instances
+  hosts: localhost
+  gather_facts: false
+  vars:
+    # Single node in v1; add pve-vm2/3 here (and in molecule.yml
+    # platforms) to move to the upstream 3-node topology.
+    molecule_incus_instances:
+      - name: pve-vm1
+        image: images:debian/12/cloud
+        cpu: "{{ lookup('ansible.builtin.env', 'PVE_VM_CPU', default='4') }}"
+        memory: "{{ lookup('ansible.builtin.env', 'PVE_VM_MEMORY', default='8GiB') }}"
+        disk: "{{ lookup('ansible.builtin.env', 'PVE_VM_DISK', default='20GiB') }}"
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: incus list -c n --format csv
+      register: _incus_instances
+      changed_when: false
+
+    - name: Launch Incus instance
+      ansible.builtin.command: >-
+        incus launch {{ item.image }} {{ item.name }}
+        --vm
+        -c limits.cpu={{ item.cpu }}
+        -c limits.memory={{ item.memory }}
+        -d root,size={{ item.disk }}
+      loop: "{{ molecule_incus_instances }}"
+      when: item.name not in _incus_instances.stdout_lines
+      changed_when: true  # only runs when the instance was absent
+
+    - name: Wait for the instance to come up
+      ansible.builtin.command: incus exec {{ item.name }} -- true
+      loop: "{{ molecule_incus_instances }}"
+      register: _incus_up
+      until: _incus_up.rc == 0
+      retries: 60
+      delay: 5
+      changed_when: false
+
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: incus exec {{ item.name }} -- cloud-init status --wait
+      loop: "{{ molecule_incus_instances }}"
+      register: _cloud_init
+      changed_when: false
+      failed_when: false  # tolerated: cloud-init may already be done or absent
+
+    - name: Ensure python3 is available in the instance
+      ansible.builtin.command: >-
+        incus exec {{ item.name }} -- sh -c
+        'command -v python3 >/dev/null 2>&1 ||
+        (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)'
+      loop: "{{ molecule_incus_instances }}"
+      register: _ensure_python3
+      # NOTE: inside a loop, changed_when sees the CURRENT item result (a
+      # dict), not the final {results: [...]} structure — use .stdout here.
+      changed_when: "'Setting up python3' in _ensure_python3.stdout | default('')"
+
+    - name: Build Molecule instance config
+      ansible.builtin.set_fact:
+        molecule_instance_configs: "{{ molecule_instance_configs | default([]) + [{'instance': item.name}] }}"
+      loop: "{{ molecule_incus_instances }}"
+
+    - name: Write Molecule instance config
+      ansible.builtin.copy:
+        dest: "{{ molecule_instance_config }}"
+        content: "{{ molecule_instance_configs | to_nice_yaml }}"
+        mode: "0644"

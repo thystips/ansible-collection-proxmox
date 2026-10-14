@@ -47,53 +47,62 @@ deprecation roadmap.
 
 ## Tests Molecule
 
-Un scénario Molecule « global » (`extensions/molecule/default/`) applique le rôle
-umbrella `thystips.proxmox.proxmox` complet (installation PVE, repository,
-kernel, cluster pré-install, configuration API, SSL) dans un conteneur
-Debian 12 **Incus privilégié**. Le pilote Molecule est `delegated` : les
+Deux scénarios Molecule « globaux » (`extensions/molecule/default/` et
+`extensions/molecule/vm/`) appliquent le rôle umbrella
+`thystips.proxmox.proxmox` complet (installation PVE, repository,
+kernel, cluster pré-install, configuration API, SSL). Le pilote Molecule
+est `default` (anciennement `delegated`, renommé dans Molecule 26) : les
 playbooks `create.yml` / `destroy.yml` pilotent le CLI `incus` local.
 
-**Prérequis** :
-
-- Un démon Incus fonctionnel (`incus admin init` déjà réalisé, remote
-  `images:` accessible). Le scénario lance un conteneur **privilégié**
-  (`security.privileged=true` + nesting, bind ro de `/lib/modules` de
-  l'hôte) : ne lancez `molecule test` que sur une machine dédiée ou non
-  partagée — ce conteneur a des capacités quasi-root vis-à-vis de l'hôte.
-- Le venv de dev habituel (`pip install "molecule[ansible]"` ;
-  `molecule-plugins` est inutile, aucun pilote docker/podman requis).
-- La collection `community.general` (plugin de connexion `incus`) : la
-  séquence `dependency` l'installe, ou `ansible-galaxy collection install
-  community.general`.
-
-**Lancement** :
+**Scénario `default` — itération rapide (conteneur)** :
 
 ```sh
 molecule test -s default
 ```
 
-⚠️ **C'est lourd** : le scénario installe un Proxmox VE complet dans le
-conteneur (dist-upgrade + `proxmox-ve` et ses dépendances), comptez
-plusieurs minutes par run et plusieurs Go d'images/packages téléchargés.
-Le conteneur reproduit la config LXC « unconfined » de l'ancien harnais
-upstream `lae.proxmox` (`lxc.apparmor.profile = unconfined`,
-`lxc.mount.auto = ... cgroup-full:rw`, bind ro de `/lib/modules/<kernel>`)
-via l'équivalent Incus documenté en tête de `extensions/molecule/default/create.yml`.
+Conteneur Debian 12 **Incus privilégié**. C'est le scénario le plus
+rapide, mais un conteneur partage le kernel de l'hôte : les tâches
+module/kernel y sont contournées (`ANSIBLE_SKIP_TAGS=skiponlxc`, purge
+des anciens kernels désactivée, bind ro de `/lib/modules`) — tout est
+documenté dans `extensions/molecule/default/group_vars/all.yml` et en
+tête de `create.yml`. Le scénario lance un conteneur **privilégié**
+(`security.privileged=true` + nesting) : ne lancez `molecule test` que
+sur une machine dédiée ou non partagée — ce conteneur a des capacités
+quasi-root vis-à-vis de l'hôte.
 
-Le scénario v1 est volontairement **mono-nœud** avec clustering, ZFS, Ceph
-et IPMI watchdog désactivés (voir `extensions/molecule/default/group_vars/all.yml`) :
-ces fonctions ne sont pas utilisables dans un conteneur. La structure
-(`group` `pve`, vars portées de l'ancien harnais upstream Vagrant/LXC)
-permet de passer à 3 nœuds comme l'upstream en ajoutant des instances dans
-`extensions/molecule/default/create.yml` et des plateformes dans
-`extensions/molecule/default/molecule.yml`.
+**Scénario `vm` — validation pleine fidélité** :
+
+```sh
+molecule test -s vm
+```
+
+VM Incus (`incus launch --vm`), avec un **kernel dédié** : pas de
+contournement, le modprobe du watchdog softdog est exercé pour de vrai,
+et la VM offre une isolation complète vis-à-vis de l'hôte. Prérequis :
+`/dev/kvm` accessible sur l'hôte. Ressources par défaut : 4 vCPU, 8 Gio
+RAM, 20 Gio de disque — surchargeables via `PVE_VM_CPU`,
+`PVE_VM_MEMORY` et `PVE_VM_DISK`. Le premier run télécharge l'image VM
+(variante disk-kvm de `images:debian/12/cloud`).
+
+⚠️ **C'est lourd** : les deux scénarios installent un Proxmox VE complet
+(dist-upgrade + `proxmox-ve` et ses dépendances), comptez plusieurs
+minutes par run (davantage pour la VM) et plusieurs Go d'images/packages
+téléchargés.
+
+Les scénarios v1 sont volontairement **mono-nœuds** avec clustering,
+ZFS, Ceph et watchdog IPMI désactivés (voir les
+`group_vars/all.yml` de chaque scénario, pour des raisons différentes
+selon le scénario). La structure (`group` `pve`, vars portées de
+l'ancien harnais upstream Vagrant/LXC) permet de passer à 3 nœuds comme
+l'upstream en ajoutant des instances dans `create.yml` et des plateformes
+dans `molecule.yml`.
 
 **Historique / alternatives** : le premier jet du scénario utilisait le
 pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,
 ce qui rend impossible son remplacement atomique (EBUSY dans `prepare.yml`),
 et PVE veut de toute façon un vrai conteneur système. Pour tester le kernel
-réel (ZFS, watchdog IPMI, modules), l'option reste le `Vagrantfile`
-(libvirt) à la racine du dépôt.
+réel (ZFS, watchdog IPMI, modules), le scénario `vm` remplace désormais
+le `Vagrantfile` (libvirt) à la racine du dépôt.
 
 ## License
 

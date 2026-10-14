@@ -1,0 +1,22 @@
+---
+# Destroy the Incus VM backing the `default` driver (runs on localhost).
+# `incus delete --force` handles VMs as well as containers, so no specific
+# VM cleanup is needed.
+
+- name: Destroy Incus instances
+  hosts: localhost
+  gather_facts: false
+  vars:
+    molecule_incus_instances:
+      - name: pve-vm1
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: incus list -c n --format csv
+      register: _incus_instances
+      changed_when: false
+
+    - name: Delete Incus instance
+      ansible.builtin.command: incus delete --force {{ item.name }}
+      loop: "{{ molecule_incus_instances }}"
+      when: item.name in _incus_instances.stdout_lines
+      changed_when: true  # only runs when the instance was present

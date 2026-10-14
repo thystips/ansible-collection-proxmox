@@ -1,0 +1,68 @@
+---
+# Full-fidelity Molecule validation scenario for the thystips.proxmox
+# collection.
+#
+# Runs the full umbrella role (thystips.proxmox.proxmox) inside a Debian 12
+# Incus VM (`incus launch --vm`), with a dedicated kernel. Complementary to
+# the `default` scenario, which runs in a privileged container (faster
+# iteration loop, but with kernel workarounds documented in its
+# group_vars/all.yml): here no tag is skipped and modprobe/watchdog paths
+# are exercised for real. Heavier and slower than the container scenario.
+# The driver is `default`: create/destroy are custom playbooks driving the
+# local `incus` CLI (see create.yml/destroy.yml).
+# Multi-node: the scenario is structured around the `pve` group (see
+# group_vars/all.yml) so it can be extended to 3 nodes like the upstream
+# lae.proxmox Vagrant/LXC harness; v1 intentionally runs a single node with
+# clustering disabled (pvecm requires >= 2 nodes and real corosync links).
+
+dependency:
+  name: shell
+  # Install the collection under test from the working tree into
+  # ~/.ansible/collections so `thystips.proxmox.*` resolves during the run.
+  # community.general provides the `incus` connection plugin used in
+  # host_vars below (present since community.general 8.2.0; 13.4.0 is the
+  # oldest version known to carry the current option set).
+  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" community.general --force
+
+driver:
+  name: default
+
+platforms:
+  - name: pve-vm1
+    groups:
+      - pve
+
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+  # No ANSIBLE_SKIP_TAGS here: the VM has its own kernel, so the watchdog
+  # modprobe (softdog) is exercised for real (see group_vars/all.yml).
+  inventory:
+    host_vars:
+      pve-vm1:
+        # community.general.incus connection plugin: runs `incus exec` from
+        # localhost against the instance whose name is `remote_addr`
+        # (defaults to inventory_hostname). `remote` defaults to "local"
+        # and `project` to "default".
+        ansible_connection: community.general.incus
+    group_vars:
+      all:
+        ansible_python_interpreter: /usr/bin/python3
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

@@ -1,0 +1,80 @@
+---
+# Minimal v1 verification. Idempotence is already enforced by the molecule
+# `idempotence` step; here we only assert that the converge left a working,
+# configured PVE behind — and that it really ran inside a VM.
+
+- name: Verify
+  hosts: pve
+  gather_facts: false
+  tasks:
+    - name: Assert we run inside a real VM
+      ansible.builtin.command: systemd-detect-virt
+      register: _detect_virt
+      changed_when: false
+
+    - name: Check virtualization type
+      ansible.builtin.assert:
+        that:
+          - "_detect_virt.stdout in ['kvm', 'qemu']"
+        fail_msg: "scenario 'vm' did not start a real VM (systemd-detect-virt: {{ _detect_virt.stdout }})"
+
+    - name: Collect service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert pveproxy is running
+      ansible.builtin.assert:
+        that:
+          - "ansible_facts.services['pveproxy.service'] is defined"
+          - "ansible_facts.services['pveproxy.service'].state == 'running'"
+        fail_msg: "pveproxy.service is not running"
+
+    - name: Check datacenter.cfg contents
+      ansible.builtin.slurp:
+        src: /etc/pve/datacenter.cfg
+      register: _datacenter_cfg
+
+    - name: Assert datacenter options were applied
+      ansible.builtin.assert:
+        that:
+          - "'console: xtermjs' in (_datacenter_cfg.content | b64decode)"
+
+    - name: Check SSL certificate was installed for pveproxy
+      ansible.builtin.stat:
+        path: /etc/pve/local/pveproxy-ssl.pem
+      register: _pveproxy_ssl
+
+    - name: Assert SSL certificate is in place
+      ansible.builtin.assert:
+        that:
+          - "_pveproxy_ssl.stat.exists"
+
+    - name: Check enterprise repository is disabled
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/pve-enterprise.list
+      register: _pve_enterprise_repo
+
+    - name: Assert enterprise repository is absent
+      ansible.builtin.assert:
+        that:
+          - "not _pve_enterprise_repo.stat.exists"
+
+    - name: Check subscription nag was removed from the web UI
+      ansible.builtin.command: grep -F 'orig_cmd(); return;' /usr/share/javascript/proxmox-widget-toolkit/proxmoxlib.js
+      changed_when: false
+      failed_when: false
+      register: _subscription_patch
+
+    - name: Assert subscription wrapper patch is present
+      ansible.builtin.assert:
+        that:
+          - "_subscription_patch.rc == 0"
+
+    - name: Check Proxmox VE package is installed
+      ansible.builtin.command: dpkg-query -W -f='${Status}' proxmox-ve
+      changed_when: false
+      register: _proxmox_ve_pkg
+
+    - name: Assert proxmox-ve package status
+      ansible.builtin.assert:
+        that:
+          - "_proxmox_ve_pkg.stdout == 'install ok installed'"
