@@ -11,6 +11,6 @@
   loop_control:
     loop_var: pve_ldap_realm
   when:
-    - not pve_cluster_enabled | bool or (pve_cluster_enabled and inventory_hostname == groups[pve_group][0])
+    - not pve_cluster_enabled | bool or (pve_cluster_enabled | bool and inventory_hostname == _init_node)
     - pve_domains_cfg | length > 0
     - pve_ldap_realm.sync | bool

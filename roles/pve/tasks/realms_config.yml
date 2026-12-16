@@ -33,11 +33,14 @@
 
       {% endfor %}
 
+  no_log: "{{ pve_no_log }}"
+
 - name: Select ldap-based realms with bind_password
   ansible.builtin.set_fact:
     pve_ldap_realms_with_bind_pw: |
       {{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap'])
                          | selectattr('attributes.bind_password', 'defined') }}
+  no_log: "{{ pve_no_log }}"
 
 - name: Ensure /etc/pve/priv/realm/ exists
   ansible.builtin.file:
@@ -57,6 +60,7 @@
     mode: "0600"
   with_items:
     - "{{ pve_ldap_realms_with_bind_pw }}"
+  no_log: "{{ pve_no_log }}"
 
 - name: Update ldap-based realm secret files
   ansible.builtin.copy:
@@ -67,3 +71,4 @@
     mode: "0600"
   with_items:
     - "{{ pve_ldap_realms_with_bind_pw }}"
+  no_log: "{{ pve_no_log }}"

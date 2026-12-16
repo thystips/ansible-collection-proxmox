@@ -19,4 +19,5 @@
     verify_certificate: "{{ item.verify_certificate | default(omit) }}"
     state: "{{ item.state | default('present') }}"
   loop: "{{ pve_metric_servers }}"
+  no_log: "{{ pve_no_log }}"
   when: pve_metric_servers is defined and pve_metric_servers | length > 0
