@@ -15,8 +15,9 @@
     - name: Install the built collection into the playbook-local collections path
       ansible.builtin.command: >-
         ansible-galaxy collection install --force
-        {{ playbook_dir }}/thystips-proxmox-*.tar.gz
+        {{ item }}
         -p "{{ playbook_dir }}/collections"
+      with_fileglob: "{{ playbook_dir }}/thystips-proxmox-*.tar.gz"
       changed_when: true
 
     - name: Remove the built tarball

@@ -18,7 +18,7 @@ The control node needs the following collections:
 - `ansible.utils` (for the `ansible.utils.ipaddr` filter)
 
 The managed nodes need the Proxmox VE and Ceph packages installed (the
-umbrella role guarantees this via the `repository` and `pve` sub-roles);
+umbrella role guarantees this via the `repository` and `install` sub-roles);
 this role only drives the already-installed `pveceph`/`ceph` tooling.
 
 ## Variables

@@ -17,3 +17,4 @@ extensions/molecule/**/files/
 **/__pycache__
 
 *.tar.gz
+tests/vagrant/collections/
