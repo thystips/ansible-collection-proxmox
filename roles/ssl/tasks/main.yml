@@ -3,6 +3,8 @@
   ansible.builtin.copy:
     content: "{{ item.content }}"
     dest: "{{ item.dest }}"
+    owner: root
+    group: www-data
     mode: "0640"
   no_log: "{{ pve_no_log }}"
   with_items:
@@ -11,10 +13,38 @@
     - dest: "/etc/ssl/pveproxy-ssl.pem"
       content: "{{ pve_ssl_certificate }}"
 
+# Validation and install read staged files on disk, which check mode does not write.
+- name: Extract public key from PVE SSL certificate
+  ansible.builtin.command: openssl x509 -in /etc/ssl/pveproxy-ssl.pem -noout -pubkey
+  changed_when: false
+  register: _pve_ssl_cert_pubkey
+  no_log: "{{ pve_no_log }}"
+  when: not ansible_check_mode
+
+- name: Extract public key from PVE SSL private key
+  ansible.builtin.command: openssl pkey -in /etc/ssl/pveproxy-ssl.key -pubout
+  changed_when: false
+  register: _pve_ssl_key_pubkey
+  no_log: "{{ pve_no_log }}"
+  when: not ansible_check_mode
+
+- name: Verify PVE SSL private key matches the certificate
+  ansible.builtin.assert:
+    that:
+      - "_pve_ssl_cert_pubkey.stdout == _pve_ssl_key_pubkey.stdout"
+    fail_msg: "PVE SSL private key does not match the certificate"
+  no_log: "{{ pve_no_log }}"
+  when: not ansible_check_mode
+
 - name: Install PVE SSL certificate chain and key
-  ansible.builtin.shell: "diff {{ item.src }} {{ item.dest }} >/dev/null 2>&1 || (cp {{ item.src }} {{ item.dest }}; echo changed)"
-  register: _pve_ssl_diff
-  changed_when: "'changed' in _pve_ssl_diff.stdout"
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    remote_src: true
+    owner: root
+    group: www-data
+    mode: "0640"
+  no_log: "{{ pve_no_log }}"
   with_items:
     - src: "/etc/ssl/pveproxy-ssl.key"
       dest: "/etc/pve/local/pveproxy-ssl.key"
@@ -22,3 +52,4 @@
       dest: "/etc/pve/local/pveproxy-ssl.pem"
   notify:
     - Restart pveproxy
+  when: not ansible_check_mode

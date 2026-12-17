@@ -81,67 +81,71 @@
 
 - name: Configure Ceph CRUSH rules
   block:
-    - name: List Ceph CRUSH rules
-      ansible.builtin.command: "ceph osd crush rule ls"
-      changed_when: false
-      register: _ceph_crush
-
-    - name: Create Ceph CRUSH rules
-      ansible.builtin.command: >-
-        ceph osd crush rule create-replicated
-        {{ item.name }} default {{ item.type | default ("host") }} {{ item.class | default("") }}
-      when: item.name not in _ceph_crush.stdout_lines
-      with_items: "{{ pve_ceph_crush_rules }}"
-      changed_when: item.name not in _ceph_crush.stdout_lines
-
-    - name: Regenerate Ceph CRUSH map
+    - name: Manage Ceph CRUSH rules and map
       block:
-        - name: Download and decompress crushmap
-          ansible.builtin.command: "{{ item }}"
-          with_items:
-            - ceph osd getcrushmap -o crush_map_compressed
-            - crushtool -d crush_map_compressed -o crush_map_decompressed
-          changed_when: false # This is just getting information for us to possibly edit, don't mislead user with 'changed'
+        - name: List Ceph CRUSH rules
+          ansible.builtin.command: "ceph osd crush rule ls"
+          changed_when: false
+          register: _ceph_crush
 
-        - name: Modify local crushmap for rules that should be updated
-          ansible.builtin.replace:
-            path: crush_map_decompressed
-            regexp: >-
-              rule\s+{{ item.name }}\s+{(?:(?P<space>\s+)id\s+(?P<id>[^\s]+)|\s+type\s+(?P<r_type>[^\s]+)|\s+min_size[ ](?P<min>[^\s]+)|\s+max_size\s+(?P<max>[^\s]+)|\s+step\s+take\s+default(?:\n|\s+class\s+(?P<class>[^\n]*))|\s+step\s+(?P<choose>chooseleaf|choose).*?type\s+(?P<type>[^\s]+))+(?:.|\n)*?}
-            replace:
-              "rule {{ item.name }} {\
-              \\g<space>id \\g<id>\
-              \\g<space>type \\g<r_type>\
-              {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].min_size | default(False)) -%}\
-              \\g<space>min_size {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].min_size | default(\"\\g<min>\") | trim }}\
-              {%- endif -%}\
-              {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].max_size | default(False)) -%}\
-              \\g<space>max_size {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].max_size | default(\"\\g<max>\") | trim }}\
-              {%- endif -%}\
-              {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].class | default(False)) -%}\
-                \\g<space>step take default class {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].class }}\
-              {%- else -%}\
-                \\g<space>step take default\\g<class>\
-              {%- endif -%}\
-              \\g<space>step \\g<choose> firstn 0 type {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].type | default(\"\\g<type>\") | trim }}\
-              \\g<space>step emit\n}"
-          loop: "{{ pve_ceph_crush_rules }}"
-          register: _crushmap
-          when: not ansible_check_mode
+        - name: Create Ceph CRUSH rules
+          ansible.builtin.command: >-
+            ceph osd crush rule create-replicated
+            {{ item.name }} default {{ item.type | default ("host") }} {{ item.class | default("") }}
+          when: item.name not in _ceph_crush.stdout_lines
+          with_items: "{{ pve_ceph_crush_rules }}"
+          changed_when: item.name not in _ceph_crush.stdout_lines
 
-        - name: Validate and compress new crushmap
-          ansible.builtin.command: crushtool -c crush_map_decompressed -o new_crush_map_compressed
-          register: _crushmap_valid
-          changed_when: _crushmap.changed
-          when: _crushmap.changed
+        - name: Regenerate Ceph CRUSH map
+          block:
+            - name: Download and decompress crushmap
+              ansible.builtin.command: "{{ item }}"
+              with_items:
+                - ceph osd getcrushmap -o crush_map_compressed
+                - crushtool -d crush_map_compressed -o crush_map_decompressed
+              changed_when: false # This is just getting information for us to possibly edit, don't mislead user with 'changed'
 
-        - name: Upload new crushmap
-          ansible.builtin.command: ceph osd setcrushmap -i new_crush_map_compressed
-          with_items:
-            - ceph osd setcrushmap -i new_crush_map_compressed
-          changed_when: true
-          when: _crushmap.changed and _crushmap_valid.rc == 0
+            - name: Modify local crushmap for rules that should be updated
+              ansible.builtin.replace:
+                path: crush_map_decompressed
+                regexp: >-
+                  rule\s+{{ item.name }}\s+{(?:(?P<space>\s+)id\s+(?P<id>[^\s]+)|\s+type\s+(?P<r_type>[^\s]+)|\s+min_size[ ](?P<min>[^\s]+)|\s+max_size\s+(?P<max>[^\s]+)|\s+step\s+take\s+default(?:\n|\s+class\s+(?P<class>[^\n]*))|\s+step\s+(?P<choose>chooseleaf|choose).*?type\s+(?P<type>[^\s]+))+(?:.|\n)*?}
+                replace:
+                  "rule {{ item.name }} {\
+                  \\g<space>id \\g<id>\
+                  \\g<space>type \\g<r_type>\
+                  {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].min_size | default(False)) -%}\
+                  \\g<space>min_size {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].min_size | default(\"\\g<min>\") | trim }}\
+                  {%- endif -%}\
+                  {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].max_size | default(False)) -%}\
+                  \\g<space>max_size {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].max_size | default(\"\\g<max>\") | trim }}\
+                  {%- endif -%}\
+                  {%- if ((pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].class | default(False)) -%}\
+                    \\g<space>step take default class {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].class }}\
+                  {%- else -%}\
+                    \\g<space>step take default\\g<class>\
+                  {%- endif -%}\
+                  \\g<space>step \\g<choose> firstn 0 type {{ (pve_ceph_crush_rules | selectattr(\"name\", \"match\", item.name) | list)[0].type | default(\"\\g<type>\") | trim }}\
+                  \\g<space>step emit\n}"
+              loop: "{{ pve_ceph_crush_rules }}"
+              register: _crushmap
+              when: not ansible_check_mode
 
+            - name: Validate and compress new crushmap
+              ansible.builtin.command: crushtool -c crush_map_decompressed -o new_crush_map_compressed
+              register: _crushmap_valid
+              changed_when: _crushmap.changed
+              when: _crushmap.changed
+
+            - name: Upload new crushmap
+              ansible.builtin.command: ceph osd setcrushmap -i new_crush_map_compressed
+              with_items:
+                - ceph osd setcrushmap -i new_crush_map_compressed
+              changed_when: true
+              when: _crushmap.changed and _crushmap_valid.rc == 0
+
+      when: "pve_ceph_crush_rules | length > 0"
+      always:
         - name: Cleanup temp files from generating new crushmap
           ansible.builtin.file:
             path: "{{ item }}"
@@ -238,7 +242,6 @@
         --add-storage {{ item.storage }}
         --pg_num {{ item.pgs }}
       register: _ceph_fs_create
-      failed_when: _ceph_fs_create.stderr
       changed_when: item.name not in (_ceph_fs.stdout | from_json | map(attribute='name'))
       when: "item.name not in (_ceph_fs.stdout | from_json | map(attribute='name'))"
       with_items: "{{ pve_ceph_fs }}"

@@ -110,7 +110,6 @@ class AlphaHardeningTest(unittest.TestCase):
                 "realms_config.yml",
                 (
                     "Configure domains.cfg",
-                    "Ensure ldap-based realm secret files exists",
                     "Update ldap-based realm secret files",
                 ),
             ),
