@@ -40,5 +40,5 @@ plugins/modules/proxmox_user_token.py validate-modules:parameter-type-not-in-doc
 plugins/modules/proxmox_user_token.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned keys); requires a dedicated documentation pass
 plugins/modules/pve_ceph_volume.py validate-modules:doc-required-mismatch # ceph-volume lvm list works without data (list all OSDs); align required flag in a dedicated fix
 plugins/modules/pve_ceph_volume.py validate-modules:invalid-documentation # upstream author entry uses an email instead of a GitHub handle; requires author attribution check
-plugins/modules/pve_ceph_volume.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
+plugins/modules/pve_ceph_volume.py validate-modules:missing-gplv3-license # upstream Apache-2.0 module (see LICENSE_IMPORTS); adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/pve_ceph_volume.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules

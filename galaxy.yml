@@ -27,7 +27,7 @@ dependencies:
   "community.general": ">=10.0.0"
   "ansible.utils": ">=4.0.0"
 repository: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
-documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/main/docs
+documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/feat/collection/docs
 homepage: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
 issues: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/issues
 build_ignore:

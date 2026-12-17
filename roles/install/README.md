@@ -9,7 +9,7 @@ ZFS and Ceph packages as enabled, plus any user-specified extras) and
 installs them, then re-asserts the repository configuration and removes the
 subscription warning in the web UI.
 
-This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually driven by the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone.
 

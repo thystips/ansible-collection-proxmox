@@ -4,7 +4,7 @@ Installs the PVE TLS certificate chain and private key used by `pveproxy`:
 the pair is written to `/etc/ssl`, then installed into `/etc/pve/local/` and
 `pveproxy` is restarted when the installed files differ.
 
-This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. It does
 nothing unless both `pve_ssl_private_key` and `pve_ssl_certificate` are

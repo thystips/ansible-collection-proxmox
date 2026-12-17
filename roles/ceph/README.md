@@ -5,7 +5,7 @@ init`), monitor/manager creation, OSD provisioning (via the collection's
 `pve_ceph_volume` module), CRUSH rules, pools, MDS servers, Ceph
 filesystems and CephFS mounts.
 
-This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone.
 

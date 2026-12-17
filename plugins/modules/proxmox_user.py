@@ -4,7 +4,7 @@
 ANSIBLE_METADATA = {
     'metadata_version': '0.2',
     'status': ['preview'],
-    'supported_by': 'lae'
+    'supported_by': 'thystips'
 }
 
 DOCUMENTATION = '''

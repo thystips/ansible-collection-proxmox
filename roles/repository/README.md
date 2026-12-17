@@ -3,7 +3,7 @@
 Configure Proxmox VE and Ceph APT repositories (deb822) and trust Proxmox
 packaging keys.
 
-This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone.
 
