@@ -55,6 +55,7 @@
       Match Address {{ hostvars[host].pve_cluster_ssh_addrs | join(",") }}
         PermitRootLogin prohibit-password
       {% endfor %}
+      Match all
     validate: "/usr/sbin/sshd -t -f %s"
   notify:
     - Reload SSH server configuration

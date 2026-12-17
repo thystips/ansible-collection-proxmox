@@ -9,6 +9,7 @@
   changed_when: true
   register: _pve_grub_update
   failed_when: >-
+    _pve_grub_update.rc != 0 or
     'error' in (
       _pve_grub_update.stderr_lines |
       reject('equalto', '/usr/sbin/grub-probe: error: unknown filesystem.') |

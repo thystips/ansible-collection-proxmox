@@ -13,7 +13,7 @@
 
 - name: Identify all clusters that the hosts in the specified group may be in
   ansible.builtin.set_fact:
-    _pve_found_clusters: "{{ _pve_found_clusters | default([]) | intersect([hostvars[item]['_pve_active_cluster']]) }}"
+    _pve_found_clusters: "{{ _pve_found_clusters | default([]) | union([hostvars[item]['_pve_active_cluster']]) }}"
   with_items: "{{ groups[pve_group] }}"
   when: "'_pve_active_cluster' in hostvars[item]"
 
@@ -68,6 +68,7 @@
   delay: 5
   when:
     - "inventory_hostname == _init_node"
+    - "_pve_found_clusters is defined or not ansible_check_mode"
   vars:
     transform: "response[?type=='cluster'].quorate | [0]"
 

@@ -1,5 +1,18 @@
 # This is an Ansible version of what "pveceph install" actually does
 ---
+- name: Select initial Ceph monitor from pve_ceph_nodes
+  ansible.builtin.set_fact:
+    _ceph_init_mon: "{{ groups[pve_ceph_mon_group] | select('in', groups[pve_ceph_nodes]) | list | first | default('') }}"
+
+- name: Ensure at least one Ceph monitor host is in pve_ceph_nodes
+  ansible.builtin.assert:
+    that:
+      - "_ceph_init_mon | length > 0"
+    fail_msg: >-
+      No host in group '{{ pve_ceph_mon_group }}' is also in
+      '{{ pve_ceph_nodes }}'. At least one Ceph monitor host must be in
+      pve_ceph_nodes to initialize Ceph.
+
 - name: Initialize Ceph configuration and first monitor
   block:
     - name: Create initial Ceph config
@@ -21,14 +34,14 @@
       ansible.builtin.fail:
         msg: "Ceph intial monitor creation failed."
       when: _ceph_initial_mon is failed
-  when: "inventory_hostname == groups[pve_ceph_mon_group][0]"
+  when: "inventory_hostname == _ceph_init_mon"
 
 - name: Create additional Ceph monitors
   ansible.builtin.command: "pveceph mon create"
   args:
     creates: "/var/lib/ceph/mon/ceph-{{ ansible_facts['hostname'] }}/"
   when:
-    - "inventory_hostname != groups[pve_ceph_mon_group][0]"
+    - "inventory_hostname != _ceph_init_mon"
     - "inventory_hostname in groups[pve_ceph_mon_group]"
 
 - name: Create additional Ceph managers
@@ -187,7 +200,7 @@
       when: item.name not in _ceph_pools.stdout_lines
       with_items: "{{ pve_ceph_pools }}"
       changed_when: item.name not in _ceph_pools.stdout_lines
-  when: "inventory_hostname == groups[pve_ceph_mon_group][0]"
+  when: "inventory_hostname == _ceph_init_mon"
 
 - name: Create Ceph MDS servers
   ansible.builtin.command: pveceph mds create
@@ -201,7 +214,10 @@
   ansible.builtin.command: ceph mds stat -f json
   changed_when: false
   register: _ceph_mds_stat
-  until: "(_ceph_mds_stat.stdout | from_json).fsmap.standbys | length > 0"
+  until: >-
+    (_ceph_mds_stat.stdout | from_json).fsmap.by_rank | default([])
+    | selectattr('state', 'in', ['active', 'standby', 'standby_replay']) | list | length > 0
+    or (_ceph_mds_stat.stdout | from_json).fsmap.standbys | default([]) | length > 0
   retries: 10
   delay: 2
   when: "_ceph_mds_create is changed"
@@ -250,7 +266,7 @@
       changed_when: '"added key" in _ceph_fs_auth.stdout'
       when: "item.mountpoint is defined"
       loop: "{{ pve_ceph_fs }}"
-  when: inventory_hostname == groups[pve_ceph_mon_group][0]
+  when: "inventory_hostname == _ceph_init_mon"
 
 - name: Fetch Ceph filesystem key
   ansible.builtin.command: "ceph auth print-key client.{{ item.name }}"

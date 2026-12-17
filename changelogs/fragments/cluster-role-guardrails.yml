@@ -1,0 +1,36 @@
+---
+bugfixes:
+  - >-
+    cluster role - use ``union`` instead of ``intersect`` when collecting
+    existing cluster names so greenfield hosts keep ``_pve_found_clusters``
+    undefined, a single existing cluster is detected and name-checked, and
+    hosts spanning two or more clusters are rejected.
+  - >-
+    cluster role - skip the quorum wait in check mode when no cluster exists
+    yet, and append ``Match all`` to the ``sshd_config.d/00-pve.conf``
+    drop-in so subsequent SSH directives are not trapped in the last
+    ``Match Address`` block.
+  - >-
+    pve role - apply metric servers only on the elected ``_init_node`` when
+    clustering is enabled, fail explicitly when ``_init_node`` is not part of
+    ``ansible_play_hosts``, and only create ZFS volumes with ``state:
+    present`` on the current host when ``item.nodes`` is set.
+  - >-
+    ceph role - initialize ``ceph.conf`` on the first ``pve_ceph_mon_group``
+    host that is also in ``pve_ceph_nodes`` (failing clearly when that
+    intersection is empty), and let the MDS wait succeed for single-MDS
+    filesystems with an active ``by_rank`` entry and no standby.
+  - >-
+    repository role - normalize ``pve_repository.components`` (string or
+    list, including ``pve_repository_line``) before removing
+    ``pve-enterprise`` so enterprise is preserved when requested, and replace
+    the deprecated ``apt_key`` module on Debian < 12 with ``copy`` into
+    ``signed_by`` reusing the existing release keys.
+  - >-
+    kernel and pcie roles - fail the ``Update GRUB`` handler on any non-zero
+    return code while still ignoring the benign ``grub-probe: unknown
+    filesystem`` stderr warning on success.
+  - >-
+    proxmox umbrella role - only include the ssl role when both
+    ``pve_ssl_private_key`` and ``pve_ssl_certificate`` are defined and
+    non-empty.
