@@ -37,7 +37,6 @@ build_ignore:
   - .forgejo
   - .ansible
   - .gitignore
-  - .travis.yml
   - .yamllint.yml
   - .ansible-lint.yml
   - .ansible-lint-ignore

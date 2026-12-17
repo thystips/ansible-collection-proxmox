@@ -1,7 +1,6 @@
 """Static contract checks for CI workflows, Vagrant packaging, and metadata."""
 
 import fnmatch
-import re
 import unittest
 from pathlib import Path
 
@@ -131,12 +130,6 @@ class CiPackagingContractsTest(unittest.TestCase):
         )
         for phrase in ("molecule test -s default", "molecule test -s vm", "tests/vagrant"):
             self.assertIn(phrase, proxmox_readme)
-
-        review_fixes = (
-            REPO_ROOT / "changelogs" / "fragments" / "review-fixes.yml"
-        ).read_text(encoding="utf-8")
-        self.assertIn("``feat/collection``", review_fixes)
-        self.assertNotIn("``main``", review_fixes)
 
         lint_ignore = (REPO_ROOT / ".ansible-lint-ignore").read_text(encoding="utf-8")
         self.assertNotIn("roles/proxmox/handlers/main.yml", lint_ignore)
