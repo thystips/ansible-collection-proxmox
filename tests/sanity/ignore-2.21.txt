@@ -24,9 +24,6 @@ plugins/modules/proxmox_storage.py validate-modules:doc-default-does-not-match-s
 plugins/modules/proxmox_storage.py validate-modules:doc-elements-mismatch # adding elements='str' to argument_spec changes runtime type validation of existing inputs
 plugins/modules/proxmox_storage.py validate-modules:doc-missing-type # legacy prune_backups suboption doc debt; requires a dedicated documentation pass
 plugins/modules/proxmox_storage.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_storage.py validate-modules:no-default-for-required-parameter # redundant default=None on required type option; safe cleanup deferred to keep diff minimal
-plugins/modules/proxmox_storage.py validate-modules:nonexistent-parameter-documented # legacy storagecontent alias doc mismatch; changing public aliases requires a dedicated fix
-plugins/modules/proxmox_storage.py validate-modules:parameter-documented-aliases-differ # legacy storagetype/storagecontent alias doc mismatch; requires a dedicated fix
 plugins/modules/proxmox_storage.py validate-modules:parameter-list-no-elements # adding elements='str' to argument_spec changes runtime type validation of existing inputs
 plugins/modules/proxmox_storage.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt for PBS/CIFS options; requires a dedicated documentation pass
 plugins/modules/proxmox_storage.py validate-modules:undocumented-parameter # PBS/CIFS options exist in argument_spec and EXAMPLES but lack option docs; requires a dedicated documentation pass

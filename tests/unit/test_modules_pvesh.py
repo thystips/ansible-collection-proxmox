@@ -338,6 +338,455 @@ class ProxmoxStorageTest(unittest.TestCase):
         self.assertIn("must be integers", result["msg"])
         create.assert_not_called()
 
+    def _run_existing(self, existing, params, check_mode=False):
+        pve_params = dict(params)
+        if check_mode:
+            pve_params["_ansible_check_mode"] = True
+        with mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock, \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, pve_params)
+        return code, result, set_mock, create
+
+    def test_aliases_storagetype_and_storagecontent_create_storage(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "d1",
+                "storagetype": "dir",
+                "path": "/x",
+                "storagecontent": ["iso"],
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create.assert_called_once_with(
+            "storage", storage="d1", type="dir", content="iso", disable=0, path="/x"
+        )
+
+    def test_prune_backups_keep_all_bool_validation(self):
+        for value, expected in ((True, "keep-all=1"), (False, "keep-all=0")):
+            with self.subTest(value=value):
+                with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                        mock.patch.object(self.module.pvesh, "create") as create:
+                    code, result = run_module(self.module, {
+                        "name": "dir1",
+                        "type": "dir",
+                        "path": "/mydir",
+                        "content": ["images", "iso", "backup"],
+                        "prune_backups": [{"option": "keep-all", "value": value}],
+                    })
+
+                self.assertEqual(code, 0, result)
+                self.assertTrue(result["changed"])
+                self.assertEqual(create.call_args.kwargs["prune-backups"], expected)
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "dir1",
+                "type": "dir",
+                "path": "/mydir",
+                "content": ["backup"],
+                "prune_backups": [{"option": "keep-all", "value": 1}],
+            })
+
+        self.assertEqual(code, 1)
+        self.assertIn("must be a boolean", result["msg"])
+        create.assert_not_called()
+
+    def test_prune_backups_idempotence_across_pve_formats(self):
+        params = {
+            "name": "local",
+            "type": "dir",
+            "path": "/var/lib/vz",
+            "content": ["backup"],
+            "prune_backups": [
+                {"option": "keep-daily", "value": 7},
+                {"option": "keep-last", "value": 3},
+            ],
+        }
+        pve_values = (
+            {"keep-daily": "7", "keep-last": "3"},
+            {"keep-last": 3, "keep-daily": 7},
+            '{"keep-daily":"7","keep-last":"3"}',
+            '{"keep-last":3,"keep-daily":7}',
+            'keep-daily=7,keep-last=3',
+            'keep-last=3,keep-daily=7',
+        )
+        for pve_value in pve_values:
+            with self.subTest(pve_value=pve_value):
+                existing = {
+                    "storage": "local", "type": "dir", "content": "backup",
+                    "path": "/var/lib/vz", "disable": 0, "prune-backups": pve_value,
+                }
+                code, result, set_mock, create = self._run_existing(existing, params)
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+                create.assert_not_called()
+
+    def test_prune_backups_keep_all_idempotence(self):
+        base = {
+            "name": "local", "type": "dir", "path": "/var/lib/vz", "content": ["backup"],
+        }
+        cases = (
+            (True, {"keep-all": "1"}),
+            (True, {"keep-all": 1}),
+            (True, {"keep-all": True}),
+            (True, '{"keep-all":"1"}'),
+            (True, 'keep-all=1'),
+            (False, {"keep-all": "0"}),
+            (False, {"keep-all": 0}),
+            (False, {"keep-all": False}),
+            (False, 'keep-all=0'),
+        )
+        for value, pve_value in cases:
+            with self.subTest(value=value, pve_value=pve_value):
+                existing = {
+                    "storage": "local", "type": "dir", "content": "backup",
+                    "path": "/var/lib/vz", "disable": 0, "prune-backups": pve_value,
+                }
+                params = dict(base, prune_backups=[{"option": "keep-all", "value": value}])
+                code, result, set_mock, _ = self._run_existing(existing, params)
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+    def test_prune_backups_detects_changes_and_missing_lookup(self):
+        params = {
+            "name": "local", "type": "dir", "path": "/var/lib/vz", "content": ["backup"],
+            "prune_backups": [{"option": "keep-daily", "value": 7}],
+        }
+        base = {"storage": "local", "type": "dir", "content": "backup", "path": "/var/lib/vz", "disable": 0}
+        for pve_extra in ({"prune-backups": {"keep-daily": "5"}}, {"prune-backups": '{"keep-all":"1"}'}, {}):
+            with self.subTest(pve_extra=pve_extra):
+                code, result, set_mock, _ = self._run_existing(dict(base, **pve_extra), params)
+                self.assertEqual(code, 0, result)
+                self.assertTrue(result["changed"])
+                self.assertEqual(result["updated_fields"], ["prune-backups"])
+                set_mock.assert_called_once_with("storage/local", **{"prune-backups": "keep-daily=7"})
+
+        code, result, set_mock, _ = self._run_existing(
+            dict(base, **{"prune-backups": {"keep-daily": "5"}}), params, check_mode=True
+        )
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["expected_changes"], ["prune-backups"])
+        set_mock.assert_not_called()
+
+    def test_prune_backups_validation_edges(self):
+        base = {"name": "local", "type": "dir", "path": "/var/lib/vz"}
+        cases = (
+            ({"content": ["backup"], "prune_backups": [
+                {"option": "keep-last", "value": 3}, {"option": "keep-last", "value": 5}]},
+             "duplicate entries"),
+            ({"content": ["backup"], "prune_backups": [
+                {"option": "keep-all", "value": True}, {"option": "keep-last", "value": 3}]},
+             "mutually exclusive"),
+            ({"content": ["iso"], "prune_backups": [{"option": "keep-last", "value": 3}]},
+             "no 'backup' in 'content'"),
+            ({"content": ["backup"], "prune_backups": [{"option": "keep-last", "value": "7"}]},
+             "must be integers"),
+        )
+        for extra, expected_msg in cases:
+            with self.subTest(extra=extra):
+                with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                        mock.patch.object(self.module.pvesh, "create") as create:
+                    code, result = run_module(self.module, dict(base, **extra))
+                self.assertEqual(code, 1)
+                self.assertIn(expected_msg, result["msg"])
+                create.assert_not_called()
+
+    def test_pbs_secrets_are_ignored_on_update(self):
+        existing = {
+            "storage": "pbs1", "type": "pbs", "content": "backup", "server": "pbs",
+            "username": "u@pbs", "datastore": "main", "disable": 0,
+            "fingerprint": "AA:" * 31 + "AA",
+        }
+        params = {
+            "name": "pbs1", "type": "pbs", "content": ["backup"], "server": "pbs",
+            "username": "u@pbs", "datastore": "main", "password": "s3cret",
+            "encryption_key": "autogen", "fingerprint": "aa:" * 31 + "aa",
+        }
+        pve_secret_cases = (
+            {},
+            {"encryption-key": "AA:" * 31 + "AA"},
+            {"encryption-key": 1},
+            {"encryption-key": "1"},
+            {"password": "old-pw", "encryption-key": 1},
+        )
+        for pve_extra in pve_secret_cases:
+            for desired_key in ("autogen", '{"kdf":{"algo":"scrypt"}}'):
+                with self.subTest(pve_extra=pve_extra, desired_key=desired_key):
+                    code, result, set_mock, _ = self._run_existing(
+                        dict(existing, **pve_extra), dict(params, encryption_key=desired_key)
+                    )
+                    self.assertEqual(code, 0, result)
+                    self.assertFalse(result["changed"])
+                    self.assertNotIn("s3cret", json.dumps(result))
+                    set_mock.assert_not_called()
+
+    def test_pbs_secrets_sent_on_create_without_leaking(self):
+        captured = []
+        real_ansible_module = self.module.AnsibleModule
+
+        def capture_module(*args, **kwargs):
+            instance = real_ansible_module(*args, **kwargs)
+            captured.append(instance)
+            return instance
+
+        spec_key = {"kdf": {"algo": "scrypt", "options": {}}}
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create, \
+                mock.patch.object(self.module, "AnsibleModule", side_effect=capture_module):
+            code, result = run_module(self.module, {
+                "name": "pbs1", "type": "pbs", "content": ["backup"], "server": "pbs",
+                "username": "u@pbs", "datastore": "main", "password": "s3cret",
+                "encryption_key": spec_key,
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertNotIn("s3cret", json.dumps(result))
+        self.assertNotIn("scrypt", json.dumps(result))
+        self.assertEqual(create.call_args.kwargs["password"], "s3cret")
+        self.assertEqual(create.call_args.kwargs["encryption-key"], json.dumps(spec_key))
+
+        ansible_module = captured[0]
+        for option in ("password", "encryption_key"):
+            self.assertIs(ansible_module.argument_spec[option]["no_log"], True)
+        scrubbed = basic.remove_values(
+            {"password": "s3cret", "encryption_key": json.dumps(spec_key)},
+            ansible_module.no_log_values,
+        )
+        self.assertNotIn("s3cret", json.dumps(scrubbed))
+        self.assertNotIn("scrypt", json.dumps(scrubbed))
+
+    def test_create_storage_in_check_mode_skips_create(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "zfs1",
+                "type": "zfspool",
+                "pool": "rpool/data",
+                "content": ["images"],
+                "_ansible_check_mode": True,
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create.assert_not_called()
+
+    def test_nodes_and_monhost_normalization(self):
+        base = {
+            "storage": "ceph1", "type": "rbd", "content": "images,rootdir",
+            "pool": "rbd", "disable": 0,
+        }
+        params = {
+            "name": "ceph1", "type": "rbd", "content": ["images", "rootdir"], "pool": "rbd",
+        }
+        unchanged_cases = (
+            ({"nodes": "pve1,pve2", "monhost": "10.0.0.1,10.0.0.2"},
+             {"nodes": ["pve2", "pve1"], "monhost": ["10.0.0.2", "10.0.0.1"]}),
+            ({"nodes": "pve1,,pve2,", "monhost": ""},
+             {"nodes": ["pve1", "pve2", ""], "monhost": []}),
+            ({"nodes": "", "monhost": None},
+             {"nodes": [], "monhost": []}),
+            ({},
+             {"nodes": [], "monhost": []}),
+        )
+        for pve_extra, desired in unchanged_cases:
+            with self.subTest(pve_extra=pve_extra, desired=desired):
+                code, result, set_mock, _ = self._run_existing(dict(base, **pve_extra), dict(params, **desired))
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+        code, result, set_mock, _ = self._run_existing(
+            dict(base, nodes="pve1,pve2", monhost="10.0.0.1"),
+            dict(params, nodes=[], monhost=[]),
+        )
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["updated_fields"], ["nodes", "monhost"])
+        set_mock.assert_called_once_with("storage/ceph1", nodes="", monhost="")
+
+        code, result, set_mock, _ = self._run_existing(base, dict(params, nodes=["pve1"]))
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        set_mock.assert_called_once_with("storage/ceph1", nodes="pve1")
+
+    def test_omitted_boolean_options_default_to_zero(self):
+        cases = (
+            ("rbd", "krbd", {"pool": "rbd"}),
+            ("zfspool", "sparse", {"pool": "rpool/data"}),
+            ("lvm", "snapshot_as_volume_chain", {"vgname": "vg1"}),
+            ("dir", "is_mountpoint", {"path": "/mnt/data"}),
+            ("dir", "create_subdirs", {"path": "/mnt/data"}),
+            ("dir", "shared", {"path": "/mnt/data"}),
+        )
+        for stype, option, extra in cases:
+            for pve_value in (None, "0", 0, False):
+                with self.subTest(option=option, pve_value=pve_value):
+                    existing = {"storage": "st1", "type": stype, "content": "images", **extra}
+                    if pve_value is not None:
+                        api_key = {"snapshot_as_volume_chain": "snapshot-as-volume-chain",
+                                   "create_subdirs": "create-subdirs"}.get(option, option)
+                        existing[api_key] = pve_value
+                    code, result, set_mock, _ = self._run_existing(
+                        existing, dict({"name": "st1", "type": stype, "content": ["images"], **extra}, **{option: False})
+                    )
+                    self.assertEqual(code, 0, result)
+                    self.assertFalse(result["changed"])
+                    set_mock.assert_not_called()
+
+    def test_boolean_true_and_disabled_changes_are_detected(self):
+        existing = {"storage": "ceph1", "type": "rbd", "content": "images", "pool": "rbd", "krbd": 1}
+        params = {"name": "ceph1", "type": "rbd", "content": ["images"], "pool": "rbd"}
+
+        code, result, set_mock, _ = self._run_existing(existing, dict(params, krbd=False))
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        set_mock.assert_called_once_with("storage/ceph1", krbd=0)
+
+        del existing["krbd"]
+        code, result, set_mock, _ = self._run_existing(existing, dict(params, krbd=True))
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        set_mock.assert_called_once_with("storage/ceph1", krbd=1)
+
+    def test_non_boolean_option_missing_from_lookup_still_changes(self):
+        existing = {"storage": "local", "type": "dir", "content": "backup", "path": "/var/lib/vz"}
+        code, result, set_mock, _ = self._run_existing(existing, {
+            "name": "local", "type": "dir", "content": ["backup"], "path": "/var/lib/vz", "maxfiles": 0,
+        })
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["updated_fields"], ["maxfiles"])
+        set_mock.assert_called_once_with("storage/local", maxfiles=0)
+
+    def test_fingerprint_comparison_is_case_insensitive(self):
+        fp_lower = "aa:" * 31 + "aa"
+        fp_upper = fp_lower.upper()
+        base = {
+            "storage": "pbs1", "type": "pbs", "content": "backup", "server": "pbs",
+            "username": "u@pbs", "datastore": "main", "disable": 0,
+        }
+        params = {
+            "name": "pbs1", "type": "pbs", "content": ["backup"], "server": "pbs",
+            "username": "u@pbs", "password": "pw", "datastore": "main",
+        }
+        for pve_fp, desired_fp in ((fp_upper, fp_lower), (fp_lower, fp_upper)):
+            with self.subTest(pve_fp=pve_fp[:5], desired_fp=desired_fp[:5]):
+                code, result, set_mock, _ = self._run_existing(
+                    dict(base, fingerprint=pve_fp), dict(params, fingerprint=desired_fp)
+                )
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+        new_fp_lower = "bb:" * 31 + "bb"
+        for pve_extra in ({"fingerprint": fp_upper}, {}):
+            with self.subTest(pve_extra=bool(pve_extra)):
+                code, result, set_mock, _ = self._run_existing(
+                    dict(base, **pve_extra), dict(params, fingerprint=new_fp_lower)
+                )
+                self.assertEqual(code, 0, result)
+                self.assertTrue(result["changed"])
+                set_mock.assert_called_once_with("storage/pbs1", fingerprint=new_fp_lower)
+
+    def test_absent_minimal_name_and_type(self):
+        for stype in ("nfs", "dir", "zfspool", "pbs", "cifs"):
+            existing = {"storage": "st1", "type": stype}
+            params = {"name": "st1", "type": stype, "state": "absent"}
+            for check_mode in (False, True):
+                with self.subTest(stype=stype, check_mode=check_mode), \
+                        mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                        mock.patch.object(self.module.pvesh, "delete") as delete:
+                    pve_params = dict(params, _ansible_check_mode=check_mode)
+                    code, result = run_module(self.module, pve_params)
+                    self.assertEqual(code, 0, result)
+                    self.assertTrue(result["changed"])
+                    if check_mode:
+                        delete.assert_not_called()
+                    else:
+                        delete.assert_called_once_with("storage/st1")
+
+            with self.subTest(stype=stype, missing=True), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                    mock.patch.object(self.module.pvesh, "delete") as delete:
+                code, result = run_module(self.module, params)
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                delete.assert_not_called()
+
+    def test_present_required_validations_enforced_per_type(self):
+        cases = (
+            ({"name": "s", "type": "dir", "path": "/x"}, "content"),
+            ({"name": "s", "type": "dir", "content": ["iso"]}, "path"),
+            ({"name": "s", "type": "btrfs", "content": ["iso"]}, "path"),
+            ({"name": "s", "type": "nfs", "content": ["iso"], "export": "/x"}, "server"),
+            ({"name": "s", "type": "nfs", "content": ["iso"], "server": "h"}, "export"),
+            ({"name": "s", "type": "rbd", "content": ["images"]}, "pool"),
+            ({"name": "s", "type": "zfspool", "content": ["images"]}, "pool"),
+            ({"name": "s", "type": "lvm", "content": ["images"]}, "vgname"),
+            ({"name": "s", "type": "lvmthin", "content": ["images"], "vgname": "vg"}, "thinpool"),
+            ({"name": "s", "type": "cephfs"}, "content"),
+            ({"name": "s", "type": "pbs", "content": ["backup"], "server": "h",
+              "username": "u@pbs", "password": "pw"}, "datastore"),
+            ({"name": "s", "type": "cifs", "content": ["iso"], "server": "h"}, "share"),
+        )
+        for params, missing in cases:
+            with self.subTest(params=params), \
+                    mock.patch.object(self.module.pvesh, "get") as get_mock:
+                code, result = run_module(self.module, params)
+                self.assertEqual(code, 1)
+                self.assertIn(missing, result["msg"])
+                get_mock.assert_not_called()
+
+    def test_present_type_specific_validations_still_enforced(self):
+        cases = (
+            ({"name": "s", "type": "pbs", "content": ["iso"], "server": "h",
+              "username": "u@pbs", "password": "pw", "datastore": "main"},
+             "only supports the 'backup'"),
+            ({"name": "s", "type": "pbs", "content": ["backup"], "server": "h",
+              "username": "u@pbs", "password": "pw", "datastore": "main", "encryption_key": "not-json"},
+             "encryption_key needs to be valid JSON"),
+            ({"name": "s", "type": "dir", "path": "/x", "content": ["iso"], "krbd": True},
+             "krbd is only allowed"),
+            ({"name": "s", "type": "dir", "path": "/x", "content": ["iso"], "snapshot_as_volume_chain": True},
+             "snapshot_as_volume_chain is only allowed"),
+            ({"name": "s", "type": "dir", "path": "/x", "content": ["iso"], "maxfiles": 3},
+             "'maxfiles' parameter is not allowed"),
+            ({"name": "s", "type": "dir", "path": "/x", "content": ["iso"], "fingerprint": "bad"},
+             "fingerprint must be of the format"),
+            ({"name": "s", "type": "pbs", "content": ["backup"], "server": "h",
+              "username": "u@pbs", "password": "pw", "datastore": "main", "master_pubkey": "key"},
+             "master_pubkey"),
+        )
+        for params, expected_msg in cases:
+            with self.subTest(params=params), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]) as get_mock, \
+                    mock.patch.object(self.module.pvesh, "create") as create:
+                code, result = run_module(self.module, params)
+                self.assertEqual(code, 1)
+                self.assertIn(expected_msg, result["msg"])
+                self.assertNotIn("pw", json.dumps({k: v for k, v in result.items() if k != "invocation"}))
+                create.assert_not_called()
+                if "fingerprint" not in expected_msg and "master_pubkey" not in expected_msg \
+                        and "maxfiles" not in expected_msg:
+                    get_mock.assert_not_called()
+
+    def test_present_empty_content_list_maps_to_none(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "d1", "type": "dir", "path": "/x", "content": [],
+            })
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(create.call_args.kwargs["content"], "none")
+
 
 class ProxmoxUserTest(unittest.TestCase):
     def setUp(self):

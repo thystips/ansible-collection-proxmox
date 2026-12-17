@@ -1,0 +1,21 @@
+---
+bugfixes:
+  - >-
+    proxmox_storage - restore the public ``storagetype`` (``type``) and
+    ``storagecontent`` (``content``) aliases, fix the ``keep-all`` example to
+    use ``value: true``, and remove redundant ``default=None`` on required
+    ``type`` and duplicate ``maxfiles`` assignment.
+  - >-
+    proxmox_storage - keep updates idempotent by normalizing ``prune_backups``
+    across PVE dict, JSON, and CLI formats, treating omitted boolean options
+    (``krbd``, ``sparse``, ``shared``, ``snapshot_as_volume_chain``,
+    ``is_mountpoint``, ``create_subdirs``, ``disable``) as ``0``, normalizing
+    ``nodes``/``monhost`` empty and CSV values, comparing ``fingerprint``
+    case-insensitively, and never updating ``password`` or ``encryption_key``
+    on existing storages (PVE returns only fingerprints/markers, and
+    re-sending ``autogen`` would rotate the key; recreate to rotate secrets).
+  - >-
+    proxmox_storage - allow ``state: absent`` with only ``name`` and ``type``
+    by moving creation-only required options and per-type checks to
+    ``state: present``, and document that secret-only rotations cannot be
+    detected from PVE lookups.
