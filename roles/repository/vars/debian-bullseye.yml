@@ -1,6 +1,5 @@
 ---
 pve_release_key: proxmox-ve-release-7.x.asc
-pve_release_key_id: DD4BA3917E23BF59
 # Keep in sync with roles/proxmox/vars/debian-bullseye.yml (umbrella interface).
 pve_ceph_default_version: quincy
 pve_ceph_debian_component: main

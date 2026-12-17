@@ -1,5 +1,6 @@
 """Structural and Ansible/Jinja evaluation checks for role guardrails."""
 
+import contextlib
 import json
 import shutil
 import subprocess
@@ -17,10 +18,42 @@ except ImportError:
     yaml = None
 
 try:
+    from ansible import constants as ansible_constants
     from ansible.parsing.dataloader import DataLoader
     from ansible.template import Templar, trust_as_template
+    from ansible.utils.collection_loader._collection_finder import _AnsibleCollectionFinder
 except ImportError:
     DataLoader = Templar = trust_as_template = None
+
+
+def _has_json_query():
+    try:
+        import jmespath  # noqa: F401
+    except ImportError:
+        return False
+    return any(
+        (Path(base) / "ansible_collections" / "community" / "general" / "plugins" / "filter" / "json_query.py").is_file()
+        for base in ansible_constants.COLLECTIONS_PATHS
+    )
+
+
+@contextlib.contextmanager
+def _collection_finder():
+    """Expose installed collections to Templar despite ansible_collections stubs from other test modules."""
+    saved = {
+        name: sys.modules.pop(name)
+        for name in list(sys.modules)
+        if name == "ansible_collections" or name.startswith("ansible_collections.")
+    }
+    _AnsibleCollectionFinder(paths=ansible_constants.COLLECTIONS_PATHS)._install()
+    try:
+        yield
+    finally:
+        _AnsibleCollectionFinder._remove()
+        for name in list(sys.modules):
+            if name == "ansible_collections" or name.startswith("ansible_collections."):
+                del sys.modules[name]
+        sys.modules.update(saved)
 
 
 def _load_tasks(path):
@@ -236,18 +269,51 @@ class RoleGuardrailsTest(unittest.TestCase):
         ])
         self.assertNotIn("groups[pve_ceph_mon_group][0]", (ROLES / "ceph" / "tasks" / "main.yml").read_text(encoding="utf-8"))
 
-    def test_ceph_wait_mds_accepts_active_by_rank_or_standby(self):
-        until = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")["Wait for standby MDS"]["until"]
+    def test_ceph_wait_mds_accepts_active_or_standby_state_or_standbys(self):
+        tasks = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")
+        self.assertNotIn("Wait for standby MDS", tasks)
+        until = tasks["Wait for active or standby MDS"]["until"]
+        self.assertNotIn("by_rank", until)
+        if not _has_json_query():
+            self.skipTest("community.general and jmespath are required for json_query")
 
-        def ready(fsmap):
-            return self.eval_cond(until, _ceph_mds_stat={"stdout": json.dumps({"fsmap": fsmap})})
+        def mds_stat(states=(), standbys=()):
+            info = {
+                str(4120 + idx): {"gid": 4120 + idx, "name": "mon%d" % idx, "state": state, "rank": idx}
+                for idx, state in enumerate(states)
+            }
+            return {"stdout": json.dumps({
+                "fsmap": {
+                    "epoch": 5,
+                    "filesystems": [{"mdsmap": {"epoch": 5, "info": info, "up": {"0": 4120}}}],
+                    "standbys": list(standbys),
+                }
+            })}
 
-        self.assertTrue(ready({"by_rank": [{"rank": 0, "state": "active"}], "standbys": []}))
-        self.assertTrue(ready({"by_rank": [], "standbys": ["mon2"]}))
-        self.assertTrue(ready({"by_rank": [{"rank": 0, "state": "standby"}], "standbys": []}))
-        self.assertTrue(ready({"by_rank": [{"rank": 0, "state": "active"}]}))
-        self.assertFalse(ready({"by_rank": [{"rank": 0, "state": "starting"}], "standbys": []}))
-        self.assertFalse(ready({}))
+        with _collection_finder():
+            def ready(stat):
+                return self.eval_cond(until, _ceph_mds_stat=stat)
+
+            self.assertTrue(ready(mds_stat(states=["up:active"])))
+            self.assertTrue(ready(mds_stat(states=["up:standby"])))
+            self.assertTrue(ready(mds_stat(states=["up:standby_replay"])))
+            self.assertTrue(ready(mds_stat(states=["up:starting", "up:active"])))
+            self.assertTrue(ready(mds_stat(standbys=[{"gid": 4125, "name": "mon2", "state": "up:standby"}])))
+            self.assertFalse(ready(mds_stat(states=["up:starting"])))
+            self.assertFalse(ready(mds_stat()))
+
+            for payload in (
+                {},
+                {"fsmap": None},
+                {"fsmap": {}},
+                {"fsmap": {"filesystems": None, "standbys": None}},
+                {"fsmap": {"filesystems": [{}], "standbys": []}},
+                {"fsmap": {"filesystems": [{"mdsmap": None}], "standbys": []}},
+                {"fsmap": {"filesystems": [{"mdsmap": {"info": None}}], "standbys": []}},
+                {"fsmap": {"filesystems": [{"mdsmap": {"info": {"1": None, "2": {"state": None}}}}], "standbys": []}},
+            ):
+                with self.subTest(payload=payload):
+                    self.assertFalse(ready({"stdout": json.dumps(payload)}))
 
     def test_repository_components_normalization_preserves_enterprise(self):
         tasks = _load_tasks(ROLES / "repository" / "tasks" / "main.yml")
@@ -285,6 +351,7 @@ class RoleGuardrailsTest(unittest.TestCase):
 
     def test_repository_replaces_apt_key_with_copy_of_existing_keys(self):
         tasks = list(_load_tasks(ROLES / "repository" / "tasks" / "main.yml").values())
+        repo_defaults = yaml.safe_load((ROLES / "repository" / "defaults" / "main.yml").read_text(encoding="utf-8"))
         for task in tasks:
             self.assertNotIn("ansible.builtin.apt_key", task, task["name"])
         by_name = {task["name"]: task for task in tasks}
@@ -297,15 +364,18 @@ class RoleGuardrailsTest(unittest.TestCase):
         self.assertFalse(self.eval_when(pve_key, ansible_facts={"distribution_major_version": "12"}))
         ceph_key = by_name["Trust Ceph packaging key on Debian < 12"]
         ceph_copy_args = ceph_key["ansible.builtin.copy"]
-        self.assertEqual(ceph_copy_args["src"], "{{ pve_ceph_repository.key }}")
+        self.assertEqual(ceph_copy_args["src"], "{{ pve_release_key }}")
         self.assertEqual(ceph_copy_args["dest"], "{{ pve_ceph_repository.signed_by }}")
         self.assertEqual(ceph_copy_args["mode"], "0644")
+        self.assertEqual(ceph_key["when"], [
+            "ansible_facts['distribution_major_version'] | int < 12",
+            "pve_ceph_enabled | bool",
+        ])
         ceph_key_12 = by_name["Trust Ceph packaging key on Debian >= 12"]
         self.assertEqual(ceph_key_12["ansible.builtin.copy"]["src"], "{{ pve_ceph_repository.key }}")
         ceph_repo = {"key": "proxmox-release-bullseye.gpg"}
         self.assertTrue(self.eval_when(
-            ceph_key, ansible_facts={"distribution_major_version": "11"}, pve_ceph_enabled=True,
-            pve_ceph_repository=ceph_repo
+            ceph_key, ansible_facts={"distribution_major_version": "11"}, pve_ceph_enabled=True
         ))
         self.assertFalse(self.eval_when(
             ceph_key, ansible_facts={"distribution_major_version": "12"}, pve_ceph_enabled=True,
@@ -326,12 +396,21 @@ class RoleGuardrailsTest(unittest.TestCase):
                     ctx = {"ansible_facts": {"distribution_major_version": major}, "pve_ceph_enabled": enabled}
                     if repo is not None:
                         ctx["pve_ceph_repository"] = repo
-                    self.assertFalse(self.eval_when(ceph_key, **ctx))
+                    self.assertEqual(self.eval_when(ceph_key, **ctx), major == "11" and enabled)
                     self.assertFalse(self.eval_when(ceph_key_12, **ctx))
         for release in ("bullseye", "buster"):
-            vars_text = (ROLES / "repository" / "vars" / ("debian-%s.yml" % release)).read_text(encoding="utf-8")
-            key_file = [line.split(":", 1)[1].strip() for line in vars_text.splitlines() if line.startswith("pve_release_key:")][0]
-            self.assertTrue((ROLES / "repository" / "files" / key_file).is_file())
+            repo_vars = yaml.safe_load((ROLES / "repository" / "vars" / ("debian-%s.yml" % release)).read_text(encoding="utf-8"))
+            self.assertTrue((ROLES / "repository" / "files" / repo_vars["pve_release_key"]).is_file())
+            scoped = self.templar.copy_with_new_env(available_variables={"ansible_facts": {"distribution_release": release}})
+            pve_signed_by = scoped.template(trust_as_template(repo_defaults["pve_repository"]["signed_by"]))
+            ceph_signed_by = scoped.template(trust_as_template(repo_defaults["pve_ceph_repository"]["signed_by"]))
+            self.assertEqual(pve_signed_by, ceph_signed_by)
+
+    def test_pve_release_key_id_removed_from_role_vars(self):
+        for vars_file in ROLES.glob("*/vars/*.yml"):
+            with self.subTest(vars_file=vars_file):
+                data = yaml.safe_load(vars_file.read_text(encoding="utf-8")) or {}
+                self.assertNotIn("pve_release_key_id", data)
 
     def test_grub_handlers_do_not_mask_arbitrary_nonzero_rc(self):
         benign = "/usr/sbin/grub-probe: error: unknown filesystem."
@@ -362,6 +441,12 @@ class RoleGuardrailsTest(unittest.TestCase):
             ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": ["node1"]}, "node2", False),
             ({"pool": "rpool", "type": "zfspool", "nodes": []}, "node2", True),
             ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": []}, "node1", True),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": None}, "node1", True),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": None}, "node2", True),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": "node1"}, "node1", True),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": "node1"}, "node2", False),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": {"node1": True}}, "node1", True),
+            ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": {"node1": True}}, "node2", False),
             ({"pool": "rpool", "type": "zfspool", "state": "absent"}, "node1", False),
             ({"pool": "rpool", "type": "zfspool", "state": "absent", "nodes": []}, "node1", False),
             ({"pool": "rpool", "type": "zfspool", "state": "absent", "nodes": ["node1"]}, "node1", False),
@@ -382,6 +467,12 @@ class RoleGuardrailsTest(unittest.TestCase):
             ({"name": "rpool/iso"}, "node2", True, "rpool/iso"),
             ({"name": "rpool/iso", "nodes": []}, "node2", True, "rpool/iso"),
             ({"name": "rpool/iso", "state": "present", "nodes": []}, "node1", True, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": None}, "node1", True, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": None}, "node2", True, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": "node1"}, "node1", True, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": "node1"}, "node2", False, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": {"node1": True}}, "node1", True, "rpool/iso"),
+            ({"name": "rpool/iso", "state": "present", "nodes": {"node1": True}}, "node2", False, "rpool/iso"),
             ({"name": "rpool/iso", "state": "present", "nodes": ["node1"]}, "node1", True, "rpool/iso"),
             ({"name": "rpool/iso", "state": "present", "nodes": ["node1"]}, "node2", False, "rpool/iso"),
             ({"name": "rpool/iso", "state": "absent"}, "node1", False, "rpool/iso"),

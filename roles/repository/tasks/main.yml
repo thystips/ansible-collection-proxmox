@@ -37,14 +37,12 @@
 
 - name: Trust Ceph packaging key on Debian < 12
   ansible.builtin.copy:
-    src: "{{ pve_ceph_repository.key }}"
+    src: "{{ pve_release_key }}"
     dest: "{{ pve_ceph_repository.signed_by }}"
     mode: "0644"
   when:
     - ansible_facts['distribution_major_version'] | int < 12
     - pve_ceph_enabled | bool
-    - pve_ceph_repository.key is defined
-    - pve_ceph_repository.key | length > 0
 
 - name: Split pve_repository_line into parts
   ansible.builtin.set_fact:

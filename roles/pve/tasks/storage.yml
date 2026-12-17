@@ -7,7 +7,7 @@
   when:
     - "item.type == 'zfspool'"
     - "item.state | default('present') == 'present'"
-    - "item.nodes is not defined or item.nodes | length == 0 or inventory_hostname in item.nodes"
+    - "item.nodes is not defined or item.nodes | default([], true) | length == 0 or inventory_hostname in item.nodes"
   tags: storage
 
 - name: Create ZFS Volumes specified by user
@@ -17,7 +17,7 @@
   with_items: "{{ pve_zfs_create_volumes }}"
   when:
     - "item.state | default('present') == 'present'"
-    - "item.nodes is not defined or item.nodes | length == 0 or inventory_hostname in item.nodes"
+    - "item.nodes is not defined or item.nodes | default([], true) | length == 0 or inventory_hostname in item.nodes"
   tags: storage
 
 - name: Configure Proxmox Storage

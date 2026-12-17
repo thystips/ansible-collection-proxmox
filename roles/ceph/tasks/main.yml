@@ -210,14 +210,14 @@
   register: _ceph_mds_create
   when: "inventory_hostname in groups[pve_ceph_mds_group] and pve_ceph_fs | length > 0"
 
-- name: Wait for standby MDS
+- name: Wait for active or standby MDS
   ansible.builtin.command: ceph mds stat -f json
   changed_when: false
   register: _ceph_mds_stat
   until: >-
-    (_ceph_mds_stat.stdout | from_json).fsmap.by_rank | default([])
-    | selectattr('state', 'in', ['active', 'standby', 'standby_replay']) | list | length > 0
-    or (_ceph_mds_stat.stdout | from_json).fsmap.standbys | default([]) | length > 0
+    (_ceph_mds_stat.stdout | from_json | json_query('fsmap.standbys') | default([], true) | length > 0)
+    or (_ceph_mds_stat.stdout | from_json | json_query('fsmap.filesystems[].mdsmap.info.*.state') | default([], true) | flatten
+    | intersect(['up:active', 'up:standby', 'up:standby_replay']) | length > 0)
   retries: 10
   delay: 2
   when: "_ceph_mds_create is changed"

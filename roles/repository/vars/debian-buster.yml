@@ -1,6 +1,5 @@
 ---
 pve_release_key: proxmox-ve-release-6.x.asc
-pve_release_key_id: 7BF2812E8A6E88E0
 # Keep in sync with roles/proxmox/vars/debian-buster.yml (umbrella interface).
 pve_ceph_default_version: nautilus
 pve_ceph_debian_component: main
