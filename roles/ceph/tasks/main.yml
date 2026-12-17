@@ -266,6 +266,7 @@
       changed_when: '"added key" in _ceph_fs_auth.stdout'
       when: "item.mountpoint is defined"
       loop: "{{ pve_ceph_fs }}"
+      no_log: "{{ pve_no_log }}"
   when: "inventory_hostname == _ceph_init_mon"
 
 - name: Fetch Ceph filesystem key
@@ -275,6 +276,7 @@
   register: _ceph_fs_key
   when: "item.mountpoint is defined"
   loop: "{{ pve_ceph_fs }}"
+  no_log: "{{ pve_no_log }}"
 
 - name: Save Ceph filesystem key
   ansible.builtin.copy:
@@ -286,7 +288,8 @@
   when: "item is changed"
   loop: "{{ _ceph_fs_key.results }}"
   loop_control:
-    label: "{{ item.item }}"
+    label: "{{ item.item.name }}"
+  no_log: "{{ pve_no_log }}"
 
 - name: Mount Ceph filesystems
   ansible.posix.mount:

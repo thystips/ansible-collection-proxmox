@@ -1,14 +1,7 @@
 ---
-- name: Select ldap-based realms with sync
-  ansible.builtin.set_fact:
-    pve_ldap_realms_with_sync: |
-      {{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap'])
-                         | selectattr('sync', 'defined') }}
-  no_log: "{{ pve_no_log }}"
-
 - name: Sync ldap-based realms
   ansible.builtin.include_tasks: realms_sync.yml
-  loop: "{{ pve_ldap_realms_with_sync | flatten(levels=1) }}"
+  loop: "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('sync', 'defined') | list }}"
   loop_control:
     loop_var: pve_ldap_realm
   when:

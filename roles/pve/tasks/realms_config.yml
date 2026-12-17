@@ -35,13 +35,6 @@
 
   no_log: "{{ pve_no_log }}"
 
-- name: Select ldap-based realms with bind_password
-  ansible.builtin.set_fact:
-    pve_ldap_realms_with_bind_pw: |
-      {{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap'])
-                         | selectattr('attributes.bind_password', 'defined') }}
-  no_log: "{{ pve_no_log }}"
-
 - name: Ensure /etc/pve/priv/realm/ exists
   ansible.builtin.file:
     path: /etc/pve/priv/realm
@@ -49,7 +42,7 @@
     owner: root
     group: www-data
     mode: "0700"
-  when: pve_ldap_realms_with_bind_pw | length > 0
+  when: pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list | length > 0
 
 - name: Ensure ldap-based realm secret files exists
   ansible.builtin.file:
@@ -58,8 +51,7 @@
     modification_time: preserve
     state: touch
     mode: "0600"
-  with_items:
-    - "{{ pve_ldap_realms_with_bind_pw }}"
+  with_items: "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list }}"
   no_log: "{{ pve_no_log }}"
 
 - name: Update ldap-based realm secret files
@@ -69,6 +61,5 @@
     owner: root
     group: www-data
     mode: "0600"
-  with_items:
-    - "{{ pve_ldap_realms_with_bind_pw }}"
+  with_items: "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list }}"
   no_log: "{{ pve_no_log }}"

@@ -17,3 +17,5 @@ pve_ceph_osds: []
 pve_ceph_pools: []
 pve_ceph_fs: []
 pve_ceph_crush_rules: []
+# Misc
+pve_no_log: true

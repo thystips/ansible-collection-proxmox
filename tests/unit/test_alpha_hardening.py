@@ -110,7 +110,6 @@ class AlphaHardeningTest(unittest.TestCase):
                 "realms_config.yml",
                 (
                     "Configure domains.cfg",
-                    "Select ldap-based realms with bind_password",
                     "Ensure ldap-based realm secret files exists",
                     "Update ldap-based realm secret files",
                 ),
@@ -118,7 +117,6 @@ class AlphaHardeningTest(unittest.TestCase):
             (
                 "realms.yml",
                 (
-                    "Select ldap-based realms with sync",
                     "Sync ldap-based realms",
                 ),
             ),
@@ -127,6 +125,8 @@ class AlphaHardeningTest(unittest.TestCase):
             for name in names:
                 with self.subTest(file=filename, task=name):
                     self.assertTrue(_has_no_log(tasks[name]))
+            text = (TASKS_DIR / filename).read_text(encoding="utf-8")
+            self.assertNotIn("pve_ldap_realms_with_", text)
 
     def test_metric_server_task_is_no_log(self):
         tasks = _load_tasks(TASKS_DIR / "metrics.yml")
