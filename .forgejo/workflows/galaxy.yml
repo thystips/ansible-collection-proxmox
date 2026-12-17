@@ -6,6 +6,9 @@
 # SECRET: "GALAXY_API_KEY" must be created in the repo settings
 # (Forgejo: Settings > Secrets). It replaces the old MILKY_WAY GitHub
 # secret, which was used for the previous role-based publish flow.
+# Passed via env into ~/.ansible/galaxy_token (0600), never on argv.
+# Scoping it to a protected Forgejo environment is tracked separately
+# (card e75f7381-6787-4932-9817-7fb20b59ae04).
 name: galaxy
 
 "on":
@@ -13,13 +16,18 @@ name: galaxy
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    container: ghcr.io/catthehacker/ubuntu:act-24.04
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Install ansible-core
         run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0"
@@ -28,4 +36,12 @@ jobs:
         run: ansible-galaxy collection build --force
 
       - name: Publish the collection to Galaxy
-        run: ansible-galaxy collection publish --token "${{ secrets.GALAXY_API_KEY }}" thystips-proxmox-*.tar.gz
+        env:
+          GALAXY_API_KEY: ${{ secrets.GALAXY_API_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          install -d -m 700 "${HOME}/.ansible"
+          printf 'token: %s\n' "${GALAXY_API_KEY}" > "${HOME}/.ansible/galaxy_token"
+          chmod 600 "${HOME}/.ansible/galaxy_token"
+          ansible-galaxy collection publish thystips-proxmox-*.tar.gz

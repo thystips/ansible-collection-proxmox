@@ -9,7 +9,7 @@ galaxy_info:
   description: Manage Proxmox VE cluster formation - pre-install SSH trust and hosts file setup, cluster initialization, node joins and HA groups
   license: MIT
 
-  min_ansible_version: "2.15"
+  min_ansible_version: "2.21"
 
   platforms:
     - name: Debian

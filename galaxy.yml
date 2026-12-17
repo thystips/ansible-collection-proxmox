@@ -24,9 +24,9 @@ tags:
   - lxc
   - debian
 dependencies:
-  "ansible.posix": ">=1.5.0"
-  "community.general": ">=10.0.0"
-  "ansible.utils": ">=4.0.0"
+  "ansible.posix": ">=2.2.2,<3"
+  "community.general": ">=14.0.1,<15"
+  "ansible.utils": ">=6.1.1,<7"
 repository: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
 documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/feat/collection/docs
 homepage: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
@@ -44,5 +44,14 @@ build_ignore:
   - tests
   - extensions
   - '*.tar.gz'
+  - build.log
+  - '*.key'
+  - '*.pem'
+  - .env
+  - .env.*
+  - '*/.env'
+  - '*/.env.*'
+  - secrets
+  - '*/secrets'
   - __pycache__
   - '*.pyc'

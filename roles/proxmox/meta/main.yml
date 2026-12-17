@@ -9,7 +9,7 @@ galaxy_info:
   description: Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian servers.
   license: MIT
 
-  min_ansible_version: "2.15"
+  min_ansible_version: "2.21"
 
   platforms:
     - name: Debian
