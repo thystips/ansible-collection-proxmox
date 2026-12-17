@@ -11,9 +11,8 @@ class ProxmoxShellError(Exception):
     def __init__(self, response):
         self.status_code = response["status"]
         self.message = response["message"]
-
-        if "data" in response:
-            self.data = response["data"]
+        self.data = response.get("data")
+        super().__init__(self.message)
 
 
 def run_command(handler, resource, **params):
@@ -56,7 +55,7 @@ def run_command(handler, resource, **params):
     if len(stderr) >= 1:
         # This will occur when a param's value is invalid
         if stderr[0] == "400 Parameter verification failed.":
-            return {u"status": 400, u"message": "\n".join(stderr[1:-1])}
+            return {u"status": 400, u"message": "\n".join(stderr[1:])}
 
         if stderr[0] == "no '{}' handler for '{}'".format(handler, resource):
             return {u"status": 405, u"message": stderr[0]}
@@ -69,8 +68,8 @@ def run_command(handler, resource, **params):
                 return {u"status": 404, u"message": stderr[0]}
 
         # This will occur when a param is invalid
-        if len(stderr) >= 2 and stderr[-2].startswith("400 unable to parse"):
-            return {u"status": 400, u"message": "\n".join(stderr[:-1])}
+        if any(line.startswith("400 unable to parse") for line in stderr):
+            return {u"status": 400, u"message": "\n".join(stderr)}
 
         return {u"status": 500, u"message": u"\n".join(stderr), u"data": result}
 

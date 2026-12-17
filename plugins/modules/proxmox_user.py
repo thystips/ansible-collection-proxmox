@@ -208,7 +208,11 @@ class ProxmoxUser(object):
             if key == 'groups':
                 # Since staged_user['groups'] is already converted to a string,
                 # we check our object instead
-                if set(self.groups) != set(lookup['groups']):
+                if set(self.groups) != set(lookup.get('groups') or []):
+                    updated_fields.append(key)
+            elif key in ('enable', 'expire'):
+                # PVE may return these as strings, booleans, or None
+                if int(staged_user[key] or 0) != int(lookup.get(key) or 0):
                     updated_fields.append(key)
             else:
                 staged_value = to_text(staged_user[key]) if isinstance(staged_user[key], str) else staged_user[key]

@@ -140,10 +140,10 @@ class ProxmoxACL(object):
         args['path'] = self.path
         args['roles'] = ','.join(self.roles)
 
-        if self.groups is not None:
+        if self.groups:
             args['groups'] = ','.join(self.groups)
 
-        if self.users is not None:
+        if self.users:
             args['users'] = ','.join(self.users)
 
         if self.tokens:
@@ -175,6 +175,9 @@ def main():
         required_one_of=[["groups", "users", "tokens"]],
         supports_check_mode=True
     )
+
+    if not (module.params['groups'] or module.params['users'] or module.params['tokens']):
+        module.fail_json(msg="One of 'groups', 'users', or 'tokens' must contain at least one entry.")
 
     acl = ProxmoxACL(module)
 
