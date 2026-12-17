@@ -36,7 +36,7 @@ Après :
 
 Les variables `pve_*` sont conservées par le rôle umbrella et ses 8 sous-rôles
 (`repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`),
-déjà extraits en `2.0.0-alpha.x`.
+déjà extraits en `0.0.1-alpha.x`.
 
 Seules exceptions et adaptations à connaître :
 
@@ -57,9 +57,9 @@ double support et des notes de deprecation.
 
 ## Roadmap de deprecation
 
-1. `2.0.0-alpha.x` : packaging collection, extraction des 8 sous-rôles orchestrés
+1. `0.0.1-alpha.x` : packaging collection, extraction des 8 sous-rôles orchestrés
    par `thystips.proxmox.proxmox`, tests unitaires, sanity et scénarios Molecule.
-2. `2.0.0-beta.x` : stabilisation des interfaces et de la documentation des sous-rôles.
-3. `2.0.0` : interface compatible stable.
-4. `2.x` suivants : dépréciations annoncées et documentées.
-5. `3.0.0` : retrait possible du rôle umbrella ou des variables legacy.
+2. `0.0.1-beta.x` : stabilisation des interfaces et de la documentation des sous-rôles.
+3. `0.0.1` : interface compatible stable.
+4. `0.x` suivants : dépréciations annoncées et documentées.
+5. `1.0.0` : retrait possible du rôle umbrella ou des variables legacy.

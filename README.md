@@ -5,7 +5,7 @@ nodes and clusters on Debian servers.
 
 This collection is the successor of the community role
 [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) (by Musee Ullah), repackaged
-under the `thystips` namespace. It is currently in alpha (`2.0.0-alpha.1`): the
+under the `thystips` namespace. It is currently in alpha (`0.0.1-alpha.1`): the
 monolithic role has been extracted into eight focused sub-roles, orchestrated by
 the `proxmox` umbrella role while keeping the `pve_*` variables so existing
 playbooks keep working with a one-line change.
@@ -138,6 +138,11 @@ ce qui rend impossible son remplacement atomique (EBUSY dans `prepare.yml`),
 et PVE veut de toute façon un vrai conteneur système. Pour tester le kernel
 réel (ZFS, watchdog IPMI, modules), le scénario `vm` remplace désormais
 le `Vagrantfile` (libvirt) à la racine du dépôt.
+
+## Release
+
+Voir [docs/release.md](docs/release.md) pour la préparation du changelog, les
+gates CI avant publication et les validations requises (ThysTips / E2E).
 
 ## License
 

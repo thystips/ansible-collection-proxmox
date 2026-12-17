@@ -7,7 +7,7 @@ Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian se
 
 Part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection, imported from the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
-role by Musee Ullah. In `2.0.0-alpha.1`, this umbrella role orchestrates the
+role by Musee Ullah. In `0.0.1-alpha.1`, this umbrella role orchestrates the
 collection's eight sub-roles (`repository`, `install`, `cluster`, `kernel`,
 `pcie`, `ceph`, `pve`, `ssl`) via `include_role` while keeping the `pve_*`
 variables documented below.

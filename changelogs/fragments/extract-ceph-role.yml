@@ -1,8 +1,0 @@
----
-minor_changes:
-  - ceph sub-role - extract Ceph management (cluster initialization via
-    pveceph init, monitor/manager creation, OSD provisioning via the
-    pve_ceph_volume collection module, CRUSH rules, pools, MDS servers,
-    Ceph filesystems and CephFS mounts) from the umbrella proxmox role
-    into the new thystips.proxmox.ceph sub-role. The umbrella role now
-    includes it via include_role, preserving order and conditions.

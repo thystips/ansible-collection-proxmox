@@ -10,6 +10,8 @@ name: lint
   push:
     branches:
       - feat/collection
+  # Reused by galaxy.yml to gate tag publishes on lint.
+  workflow_call:
 
 permissions:
   contents: read

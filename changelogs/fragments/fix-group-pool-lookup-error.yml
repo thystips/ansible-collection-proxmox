@@ -1,6 +1,0 @@
----
-bugfixes:
-  - >-
-    proxmox_group / proxmox_pool - report the underlying ``pvesh`` error via
-    ``fail_json`` when looking up a group or pool fails instead of crashing
-    with an undefined ``result`` ``NameError``.

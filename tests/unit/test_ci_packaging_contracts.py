@@ -118,7 +118,7 @@ class CiPackagingContractsTest(unittest.TestCase):
         for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
             workflow = _load_yaml(workflow_path)
             for job in workflow["jobs"].values():
-                for step in job["steps"]:
+                for step in job.get("steps", []):
                     run = step.get("run", "")
                     if "pip install" not in run:
                         continue
@@ -216,7 +216,7 @@ class CiPackagingContractsTest(unittest.TestCase):
             )
             for job in workflow["jobs"].values():
                 self.assertNotIn("permissions", job, workflow_path.name)
-                for step in job["steps"]:
+                for step in job.get("steps", []):
                     if step.get("uses", "").startswith("actions/checkout@"):
                         checkout_count += 1
                         self.assertIs(
@@ -224,6 +224,8 @@ class CiPackagingContractsTest(unittest.TestCase):
                             False,
                             workflow_path.name,
                         )
+                        # Omitting `ref` checks out the event's tag/SHA on push.
+                        self.assertNotIn("ref", step.get("with", {}), workflow_path.name)
         self.assertEqual(checkout_count, 4)
 
     def test_workflows_pin_action_sha_and_container_digest(self):
@@ -234,12 +236,22 @@ class CiPackagingContractsTest(unittest.TestCase):
             uses_lines = [
                 line.strip()
                 for line in raw.splitlines()
-                if line.strip().startswith("uses:")
+                if line.strip().startswith("uses: actions/checkout@")
             ]
-            self.assertEqual(len(uses_lines), len(workflow["jobs"]), workflow_path.name)
+            checkout_steps = sum(
+                1
+                for job in workflow["jobs"].values()
+                for step in job.get("steps", [])
+                if step.get("uses", "").startswith("actions/checkout@")
+            )
+            self.assertEqual(len(uses_lines), checkout_steps, workflow_path.name)
             for line in uses_lines:
                 self.assertEqual(line, "uses: actions/checkout@%s # v4.4.0" % CHECKOUT_SHA)
             for job in workflow["jobs"].values():
+                if "uses" in job:
+                    self.assertNotIn("container", job, workflow_path.name)
+                    self.assertNotIn("steps", job, workflow_path.name)
+                    continue
                 self.assertEqual(job.get("container"), ACT_IMAGE, workflow_path.name)
                 for step in job["steps"]:
                     if "uses" in step:
@@ -295,7 +307,7 @@ class CiPackagingContractsTest(unittest.TestCase):
     def test_galaxy_publish_uses_token_file_without_argv_or_interpolation(self):
         for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
             for job in _load_yaml(workflow_path)["jobs"].values():
-                for step in job["steps"]:
+                for step in job.get("steps", []):
                     self.assertNotIn("${{", step.get("run", ""), workflow_path.name)
 
         publish = next(
@@ -317,7 +329,7 @@ class CiPackagingContractsTest(unittest.TestCase):
             token_file = ansible_dir / "galaxy_token"
             token_file.write_text("token: stale\n", encoding="utf-8")
             os.chmod(token_file, 0o644)
-            (root / "thystips-proxmox-2.0.0-alpha.1.tar.gz").write_bytes(b"fake")
+            (root / "thystips-proxmox-0.0.1-alpha.1.tar.gz").write_bytes(b"fake")
 
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -347,7 +359,7 @@ class CiPackagingContractsTest(unittest.TestCase):
             argv = (root / "argv.txt").read_text(encoding="utf-8").splitlines()
             self.assertEqual(
                 argv,
-                ["collection", "publish", "thystips-proxmox-2.0.0-alpha.1.tar.gz"],
+                ["collection", "publish", "thystips-proxmox-0.0.1-alpha.1.tar.gz"],
             )
             for output in (result.stdout, result.stderr, "\n".join(argv)):
                 self.assertNotIn(fake_token, output)
@@ -475,6 +487,129 @@ class CiPackagingContractsTest(unittest.TestCase):
                 self.assertNotIn(directory, names)
             for rel in apt_keys + ["LICENSE", "LICENSE_IMPORTS", "README.md"]:
                 self.assertIn(rel, names)
+
+    def test_galaxy_publish_gated_by_reused_ci_and_lint_without_secrets(self):
+        galaxy_wf = _load_yaml(WORKFLOWS / "galaxy.yml")
+        self.assertEqual(galaxy_wf["on"], {"push": {"tags": ["v*"]}})
+        self.assertEqual(galaxy_wf["permissions"], {"contents": "read"})
+
+        jobs = galaxy_wf["jobs"]
+        self.assertEqual(set(jobs), {"ci", "lint", "publish"})
+        for name, target in (
+            ("ci", "./.forgejo/workflows/ci.yml"),
+            ("lint", "./.forgejo/workflows/lint.yml"),
+        ):
+            self.assertEqual(jobs[name], {"uses": target})
+            reused = _load_yaml(WORKFLOWS / Path(target).name)
+            self.assertIn("workflow_call", reused["on"])
+            self.assertEqual(reused["permissions"], {"contents": "read"})
+            reused_text = (WORKFLOWS / Path(target).name).read_text(encoding="utf-8")
+            self.assertNotIn("GALAXY_API_KEY", reused_text)
+
+        publish = jobs["publish"]
+        self.assertEqual(publish["needs"], ["ci", "lint"])
+        self.assertEqual(publish["environment"], "release")
+        self.assertNotIn("if", publish)
+
+    def test_galaxy_publish_verifies_tag_matches_galaxy_version(self):
+        steps = _steps("galaxy.yml", "publish")
+        step_names = [step["name"] for step in steps]
+        check_index = step_names.index("Verify tag matches galaxy.yml version")
+        self.assertLess(check_index, step_names.index("Build the collection"))
+        self.assertLess(check_index, step_names.index("Publish the collection to Galaxy"))
+
+        run = steps[check_index]["run"]
+        self.assertNotIn("${{", run)
+        self.assertIn("GITHUB_REF_NAME", run)
+
+        bin_dir = str(Path(sys.executable).parent)
+        cases = [
+            ("0.0.1-alpha.1", "v0.0.1-alpha.1", 0),
+            ("0.0.1-alpha.1", "v0.0.1-alpha.2", 1),
+            ("0.0.1-alpha.1", "0.0.1-alpha.1", 1),
+            ("0.0.1-alpha.1", "v0.0.1", 1),
+            ("0.0.1-alpha.1", "v2.0.0-alpha.1", 1),
+            ("0.0.1-alpha.1", "feat/collection", 1),
+            ("0.0.1-alpha.1", None, 1),
+            ("0.0.1-rc.1", "v0.0.1-rc.1", 0),
+            ("0.0.1-alpha.1", "v0.0.1-alpha.1$(touch pwned)", 1),
+        ]
+        for version, ref_name, expected_rc in cases:
+            with self.subTest(version=version, ref_name=ref_name):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    (root / "galaxy.yml").write_text(
+                        "namespace: thystips\nname: proxmox\nversion: %s\n" % version,
+                        encoding="utf-8",
+                    )
+                    env = {
+                        **os.environ,
+                        "PATH": "%s:%s" % (bin_dir, os.environ["PATH"]),
+                    }
+                    env.pop("GITHUB_REF_NAME", None)
+                    if ref_name is not None:
+                        env["GITHUB_REF_NAME"] = ref_name
+                    result = subprocess.run(
+                        ["bash", "-c", run],
+                        cwd=root,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        result.returncode, expected_rc, result.stdout + result.stderr
+                    )
+                    self.assertFalse((root / "pwned").exists())
+                    if expected_rc:
+                        self.assertIn("Refusing to publish", result.stderr)
+
+    def test_changelog_release_notes_and_plugin_cache_exclusions(self):
+        galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
+        self.assertEqual(galaxy["version"], "0.0.1-alpha.1")
+        self.assertIn("changelogs/.plugin-cache.yaml", galaxy["build_ignore"])
+
+        gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertIn("changelogs/.plugin-cache.yaml", gitignore)
+        check = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(REPO_ROOT),
+                "check-ignore",
+                "--no-index",
+                "changelogs/.plugin-cache.yaml",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
+
+        changelog = _load_yaml(REPO_ROOT / "changelogs" / "changelog.yaml")
+        changes = changelog["releases"]["0.0.1-alpha.1"]["changes"]
+        self.assertIsInstance(changes["release_summary"], str)
+        self.assertTrue(changes["release_summary"].strip())
+        self.assertTrue(changes["breaking_changes"])
+        self.assertTrue(changes["security_fixes"])
+
+        rst = (REPO_ROOT / "changelogs" / "CHANGELOG-v0.0.rst").read_text(
+            encoding="utf-8"
+        )
+        for heading in (
+            "Release Summary",
+            "Breaking Changes / Porting Guide",
+            "Security Fixes",
+        ):
+            self.assertIn(heading, rst)
+
+        fragments_dir = REPO_ROOT / "changelogs" / "fragments"
+        leftovers = [
+            path
+            for pattern in ("*.yml", "*.yaml")
+            for path in fragments_dir.glob(pattern)
+        ]
+        self.assertEqual(leftovers, [])
 
 
 if __name__ == "__main__":

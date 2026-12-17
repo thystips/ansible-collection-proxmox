@@ -1,5 +1,0 @@
----
-minor_changes:
-  - proxmox_storage module - new ``blocksize`` option to set the block size
-    of ZFS volumes on ``zfspool`` storages (only applies to newly created
-    volumes; ported from lae/ansible-role-proxmox#371).

@@ -1,4 +1,0 @@
----
-minor_changes:
-  - ssl role - extracted PVE TLS certificate management out of the umbrella
-    ``proxmox`` role into a new standalone ``thystips.proxmox.ssl`` sub-role.
