@@ -291,7 +291,7 @@ def main():
         disable=dict(type="bool", default=False),
         organization=dict(type="str"),
         bucket=dict(type="str"),
-        token=dict(type="str"),
+        token=dict(type="str", no_log=True),
         force_token=dict(type="bool", default=False),
         path=dict(type="str"),
         api_path_prefix=dict(type="str"),
