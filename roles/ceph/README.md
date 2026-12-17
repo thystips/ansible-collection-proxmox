@@ -37,6 +37,7 @@ this role only drives the already-installed `pveceph`/`ceph` tooling.
 | `pve_ceph_pools` | list | `[]` | Pools to create via `pveceph pool create` (supports replication or erasure-coding with `k`/`m`) |
 | `pve_ceph_fs` | list | `[]` | Ceph filesystems to create (`name`, `storage`, `pgs`, optional `rule`, `mountpoint`) |
 | `pve_ceph_crush_rules` | list | `[]` | CRUSH rules to create/tune (`name`, optional `type`, `class`, `min_size`, `max_size`) |
+| `pve_no_log` | bool | `true` | Hide sensitive output, including CephFS keys, from logs |
 
 ## Example usage
 
