@@ -42,13 +42,13 @@ options:
         description:
             - Specifies whether this storage should exist or not.
     content:
-        required: true
         aliases: [ "storagecontent" ]
         type: list
         elements: str
         choices: [ "images", "rootdir", "vztmpl", "backup", "iso", "snippets" ]
         description:
             - Contents supported by the storage, not all storage types support all content types.
+            - Required when O(state=present).
     nodes:
         required: false
         type: list
@@ -215,6 +215,11 @@ options:
         description:
             - Specifies Realm to use for NTLM/LDAPS authentication if using an AD-enabled share
 
+notes:
+    - PVE does not return C(password) or C(encryption_key) in storage lookups.
+      A change to only one of these secrets on an existing storage cannot be
+      detected and is not applied; recreate the storage to rotate them.
+
 author:
     - Fabien Brachere (@fbrachere)
 '''
@@ -228,7 +233,7 @@ EXAMPLES = '''
     content: [ "images", "iso", "backup" ]
     prune_backups:
       - option: keep-all
-        value: 1
+        value: true
 - name: Create an RBD storage type
   proxmox_storage:
     name: ceph1
@@ -323,6 +328,25 @@ import re
 from json import JSONDecodeError, loads as parse_json, dumps as to_json
 
 
+REQUIRED_PARAMS = {
+    'dir': ('path',),
+    'rbd': ('pool',),
+    'nfs': ('server', 'export'),
+    'lvm': ('vgname',),
+    'lvmthin': ('vgname', 'thinpool'),
+    'zfspool': ('pool',),
+    'btrfs': ('path',),
+    'pbs': ('server', 'username', 'password', 'datastore'),
+    'cifs': ('server', 'share'),
+}
+
+# Boolean PVE API keys omitted from storage lookups when disabled (0).
+BOOL_KEYS = frozenset({
+    'disable', 'shared', 'krbd', 'sparse', 'snapshot-as-volume-chain',
+    'is_mountpoint', 'create-subdirs',
+})
+
+
 class ProxmoxStorage(object):
     def __init__(self, module):
         self.module = module
@@ -372,24 +396,31 @@ class ProxmoxStorage(object):
             self.module.fail_json(msg=(f"fingerprint must be of the format, "
                                        f"{fingerprint_re.pattern}."))
 
-        if self.type == 'pbs':
-            if self.content != ['backup']:
-                self.module.fail_json(msg="PBS storage type only supports the "
-                                          "'backup' content type.")
-            try:
-                if self.encryption_key not in ["autogen", None]:
-                    if isinstance(self.encryption_key, dict):
-                        self.encryption_key = to_json(self.encryption_key)
-                    parse_json(self.encryption_key)
-            except JSONDecodeError:
-                self.module.fail_json(msg=("encryption_key needs to be valid "
-                                           "JSON or set to 'autogen'."))
+        if self.state == 'present':
+            missing = ([param for param in REQUIRED_PARAMS.get(self.type, ()) if module.params.get(param) is None]
+                       + (['content'] if self.content is None else []))
+            if missing:
+                self.module.fail_json(msg="type is {} but all of the following are missing: {}".format(
+                    self.type, ", ".join(missing)))
 
-        if self.krbd is not None and self.type != 'rbd':
-            self.module.fail_json(msg="krbd is only allowed with 'rbd' storage type")
+            if self.type == 'pbs':
+                if self.content != ['backup']:
+                    self.module.fail_json(msg="PBS storage type only supports the "
+                                              "'backup' content type.")
+                try:
+                    if self.encryption_key not in ["autogen", None]:
+                        if isinstance(self.encryption_key, dict):
+                            self.encryption_key = to_json(self.encryption_key)
+                        parse_json(self.encryption_key)
+                except JSONDecodeError:
+                    self.module.fail_json(msg=("encryption_key needs to be valid "
+                                               "JSON or set to 'autogen'."))
 
-        if self.snapshot_as_volume_chain is not None and self.type != 'lvm':
-            self.module.fail_json(msg="snapshot_as_volume_chain is only allowed with 'lvm' storage type")
+            if self.krbd is not None and self.type != 'rbd':
+                self.module.fail_json(msg="krbd is only allowed with 'rbd' storage type")
+
+            if self.snapshot_as_volume_chain is not None and self.type != 'lvm':
+                self.module.fail_json(msg="snapshot_as_volume_chain is only allowed with 'lvm' storage type")
 
         # Attempt to retrieve current/live storage definitions
         try:
@@ -400,10 +431,6 @@ class ProxmoxStorage(object):
     def lookup(self):
         for item in self.existing_storages:
             if item['storage'] == self.name:
-                # pvesh doesn't return the disable param value if it's false,
-                # so we set it to 0, which is what PVE would normally use.
-                if item.get('disable') is None:
-                    item['disable'] = 0
                 return item
         return None
 
@@ -450,8 +477,6 @@ class ProxmoxStorage(object):
             args['username'] = self.username
         if self.krbd is not None:
             args['krbd'] = 1 if self.krbd else 0
-        if self.maxfiles is not None:
-            args['maxfiles'] = self.maxfiles
         if self.server is not None:
             args['server'] = self.server
         if self.export is not None:
@@ -489,6 +514,7 @@ class ProxmoxStorage(object):
                 self.module.fail_json(
                     msg="'maxfiles' parameter is not allowed when there is no 'backup' in 'content' parameter"
                 )
+            args['maxfiles'] = self.maxfiles
         if self.prune_backups is not None:
             # order is important for prune_backups, hence we accept a list of options instead of a dict
             keep_all_entry, other_entries = self.validate_storage_prune_backups_option()
@@ -542,6 +568,38 @@ class ProxmoxStorage(object):
         except ProxmoxShellError as e:
             return e.message
 
+    @staticmethod
+    def normalize_list(value):
+        if value is None:
+            return set()
+        items = value.split(',') if isinstance(value, str) else value
+        return {to_text(item).strip() for item in items if item is not None and to_text(item).strip()}
+
+    @staticmethod
+    def normalize_prune_backups(value):
+        if value is None:
+            return {}
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                return {}
+            if value.startswith('{'):
+                try:
+                    value = parse_json(value)
+                except JSONDecodeError:
+                    pass
+            if isinstance(value, str):
+                value = dict(
+                    (key.strip(), val.strip())
+                    for key, val in (entry.split('=', 1) for entry in value.split(',') if '=' in entry)
+                )
+        if not isinstance(value, dict):
+            return {}
+        return {
+            to_text(key): to_text(int(item) if isinstance(item, bool) else item)
+            for key, item in value.items()
+        }
+
     def modify_storage(self):
         lookup = self.lookup()
         new_storage = self.prepare_storage_args()
@@ -551,17 +609,26 @@ class ProxmoxStorage(object):
         error = None
 
         for key in new_storage:
-            if key == 'content':
-                if set(new_storage['content'].split(',')) \
-                        != set(lookup.get('content', '').split(',')):
+            if key in ('content', 'nodes', 'monhost'):
+                if self.normalize_list(new_storage[key]) != self.normalize_list(lookup.get(key)):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
-            elif key == 'monhost':
-                if set(self.monhost) != set(lookup.get('monhost', '').split(',')):
+            elif key == 'prune-backups':
+                if self.normalize_prune_backups(new_storage[key]) != self.normalize_prune_backups(lookup.get(key)):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
-            elif key == 'nodes':
-                if set(self.nodes) != set(lookup.get('nodes', '').split(',')):
+            elif key in ('password', 'encryption-key') and not lookup.get(key):
+                # PVE omits write-only secrets from lookups, so they cannot be diffed.
+                continue
+            elif key in BOOL_KEYS:
+                old_value = lookup.get(key)
+                old_value = 0 if old_value in (None, '') else int(old_value)
+                if new_storage[key] != old_value:
+                    updated_fields.append(key)
+                    staged_storage[key] = new_storage[key]
+            elif key == 'fingerprint':
+                old_value = lookup.get(key)
+                if old_value is None or to_text(new_storage[key]).upper() != to_text(old_value).upper():
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
             else:
@@ -598,11 +665,11 @@ def main():
         name=dict(type='str', required=True, aliases=['storage', 'storageid']),
         state=dict(default='present', choices=['present', 'absent'], type='str'),
         # Globally applicable PVE API arguments
-        content=dict(type='list', required=True, aliases=['storagetype']),
+        content=dict(type='list', required=False, aliases=['storagecontent']),
         disable=dict(required=False, type='bool', default=False),
         nodes=dict(type='list', required=False, default=None),
         shared=dict(type='bool', required=False, default=None),
-        type=dict(default=None, type='str', required=True,
+        type=dict(type='str', required=True, aliases=['storagetype'],
                   choices=["dir", "nfs", "rbd", "lvm", "lvmthin", "cephfs",
                            "zfspool", "btrfs", "pbs", "cifs"]),
         # Remaining PVE API arguments (depending on type) past this point
@@ -658,18 +725,6 @@ def main():
     module = AnsibleModule(
         argument_spec=module_args,
         supports_check_mode=True,
-        required_if=[
-            ["type", "cephfs", ["content"]],
-            ["type", "dir", ["path", "content"]],
-            ["type", "rbd", ["pool", "content"]],
-            ["type", "nfs", ["server", "content", "export"]],
-            ["type", "lvm", ["vgname", "content"]],
-            ["type", "lvmthin", ["vgname", "thinpool", "content"]],
-            ["type", "zfspool", ["pool", "content"]],
-            ["type", "btrfs", ["path", "content"]],
-            ["type", "pbs", ["server", "username", "password", "datastore"]],
-            ["type", "cifs", ["server", "share"]],
-        ],
         required_by={
             "master_pubkey": "encryption_key"
         },
