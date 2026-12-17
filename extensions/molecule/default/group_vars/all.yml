@@ -8,7 +8,8 @@
 #                                 real links between nodes)
 #   - pve_watchdog: none        (stops and disables watchdog-mux, removes
 #                                 WATCHDOG_MODULE and unloads softdog; the
-#                                 unload is tagged `skiponlxc`)
+#                                 unload is tagged `skiponlxc`; prepare.yml
+#                                 keeps pve-ha-lrm/crm stopped via policy-rc.d)
 #   - pve_zfs_enabled: no       (no zpool possible in a container; the
 #                                 modprobe is tagged `skiponlxc`)
 #   - pve_ceph_enabled: false   (mon/osd topology impossible on one node)

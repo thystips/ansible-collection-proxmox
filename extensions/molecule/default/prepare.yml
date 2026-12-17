@@ -58,6 +58,35 @@
         - "127.0.1.1    {{ ansible_facts['fqdn'] }} {{ ansible_facts['hostname'] }}"
         - "10.22.33.44    {{ ansible_facts['hostname'] }} {{ ansible_facts['fqdn'] }}"
 
+    - name: Check for an existing invoke-rc.d policy
+      ansible.builtin.stat:
+        path: /usr/sbin/policy-rc.d
+      register: _policy_rc_d
+
+    - name: Refuse to overwrite an existing invoke-rc.d policy
+      ansible.builtin.assert:
+        that:
+          - "not _policy_rc_d.stat.exists"
+        fail_msg: >-
+          /usr/sbin/policy-rc.d already exists in this instance; refusing to
+          overwrite it. Adjust it to keep pve-ha-lrm and pve-ha-crm stopped
+          before running this scenario.
+
+    # Keep pve-ha-lrm/pve-ha-crm stopped when converge installs pve-ha-manager
+    # (pve_watchdog: none): invoke-rc.d and deb-systemd-invoke treat exit 101
+    # from policy-rc.d as success (0), whereas systemd presets are ignored by
+    # maintainer scripts and masks block systemctl enable/start.
+    - name: Prevent PVE HA services from starting during package installation
+      ansible.builtin.copy:
+        dest: /usr/sbin/policy-rc.d
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          case "$1" in
+              pve-ha-lrm|pve-ha-lrm.service|pve-ha-crm|pve-ha-crm.service) exit 101 ;;
+          esac
+          exit 0
+
     - name: Generate per-host TLS material signed by the test CA
       become: false  # never sudo on localhost when delegated from `become: true` play
       block:

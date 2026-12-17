@@ -1,6 +1,9 @@
 """Targeted static checks for the Molecule Incus scenario guardrails."""
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -118,6 +121,98 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                     ).group(0)
                     self.assertIn("become: false", block)
                     self.assertIn("delegate_to: localhost", block)
+
+    def test_prepare_keeps_ha_stopped_for_none_watchdog(self):
+        task_name = "Prevent PVE HA services from starting during package installation"
+        ha_units = ("pve-ha-lrm", "pve-ha-lrm.service", "pve-ha-crm", "pve-ha-crm.service")
+        expected_script = (
+            "#!/bin/sh\n"
+            'case "$1" in\n'
+            "    pve-ha-lrm|pve-ha-lrm.service|pve-ha-crm|pve-ha-crm.service) exit 101 ;;\n"
+            "esac\n"
+            "exit 0\n"
+        )
+
+        for scenario in INSTANCES:
+            with self.subTest(scenario=scenario):
+                group_vars_path = SCENARIOS / scenario / "group_vars" / "all.yml"
+                prepare_path = SCENARIOS / scenario / "prepare.yml"
+                if yaml is not None:
+                    group_vars = yaml.safe_load(group_vars_path.read_text(encoding="utf-8"))
+                    self.assertEqual(group_vars["pve_watchdog"], "none")
+                    play, _text = _load_play(prepare_path)
+                    self.assertEqual(play[0]["hosts"], "localhost")
+                    self.assertNotIn("policy-rc.d", str(play[0]["tasks"]))
+                    self.assertEqual(play[1]["hosts"], "pve")
+                    self.assertIs(play[1]["become"], True)
+                    stat = _task_named(play[1], "Check for an existing invoke-rc.d policy")
+                    self.assertEqual(
+                        stat["ansible.builtin.stat"], {"path": "/usr/sbin/policy-rc.d"}
+                    )
+                    self.assertEqual(stat["register"], "_policy_rc_d")
+                    refuse = _task_named(
+                        play[1], "Refuse to overwrite an existing invoke-rc.d policy"
+                    )
+                    self.assertEqual(
+                        refuse["ansible.builtin.assert"]["that"],
+                        ["not _policy_rc_d.stat.exists"],
+                    )
+                    copy_args = _task_named(play[1], task_name)["ansible.builtin.copy"]
+                    self.assertEqual(copy_args["dest"], "/usr/sbin/policy-rc.d")
+                    self.assertEqual(copy_args["mode"], "0755")
+                    script = copy_args["content"]
+                else:
+                    self.assertIn("pve_watchdog: none", group_vars_path.read_text(encoding="utf-8"))
+                    match = re.search(
+                        r"(?m)^    - name: " + re.escape(task_name) + r"\n"
+                        r"      ansible\.builtin\.copy:\n"
+                        r"        dest: /usr/sbin/policy-rc\.d\n"
+                        r'        mode: "0755"\n'
+                        r"        content: \|\n"
+                        r"((?:^          .*\n)+)",
+                        prepare_path.read_text(encoding="utf-8"),
+                    )
+                    self.assertIsNotNone(match)
+                    script = "".join(line[10:] + "\n" for line in match.group(1).splitlines())
+
+                self.assertEqual(script, expected_script)
+                self.assertTrue(script.startswith("#!/bin/sh\n"), script)
+                with tempfile.TemporaryDirectory() as tmp:
+                    policy = Path(tmp) / "policy-rc.d"
+                    policy.write_text(script, encoding="utf-8")
+                    policy.chmod(0o755)
+
+                    syntax = subprocess.run(["sh", "-n", str(policy)], capture_output=True, text=True)
+                    self.assertEqual(syntax.returncode, 0, syntax.stderr)
+
+                    for unit in ha_units:
+                        for action in ("start", "restart", "stop"):
+                            rc = subprocess.run([str(policy), unit, action], check=False).returncode
+                            self.assertEqual(rc, 101, (unit, action))
+                    for unit in ("watchdog-mux", "pveproxy", "ssh"):
+                        rc = subprocess.run([str(policy), unit, "start"], check=False).returncode
+                        self.assertEqual(rc, 0, unit)
+
+                    # Exercise the real Debian maintainer-script helper against the
+                    # generated policy via DPKG_ROOT (no systemd or PVE required).
+                    invoke = Path("/usr/bin/deb-systemd-invoke")
+                    if invoke.is_file():
+                        root = Path(tmp) / "root"
+                        root_policy = root / "usr" / "sbin" / "policy-rc.d"
+                        root_policy.parent.mkdir(parents=True)
+                        root_policy.write_text(script, encoding="utf-8")
+                        root_policy.chmod(0o755)
+                        env = {**os.environ, "DPKG_ROOT": str(root)}
+                        for unit in ("pve-ha-lrm.service", "pve-ha-crm.service"):
+                            res = subprocess.run(
+                                [str(invoke), "start", unit],
+                                env=env,
+                                capture_output=True,
+                                text=True,
+                                check=False,
+                            )
+                            self.assertEqual(res.returncode, 0, res.stderr)
+                            self.assertIn("returned 101, not running", res.stderr)
 
     def test_molecule_inventory_and_gitignore_pin_local_and_ignore_certs(self):
         molecule_yml = yaml is not None
