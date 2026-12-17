@@ -42,14 +42,13 @@
   no_log: "{{ pve_no_log }}"
   when: not ansible_check_mode
 
-- name: Install PVE SSL certificate chain and key
+- name: Install PVE SSL certificate chain and key # noqa: risky-file-permissions
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ item.dest }}"
     remote_src: true
-    owner: root
-    group: www-data
-    mode: "0640"
+    # pmxcfs manages /etc/pve permissions by path and rejects chmod/chown with EPERM.
+    unsafe_writes: true
   no_log: "{{ pve_no_log }}"
   with_items:
     - src: "/etc/ssl/pveproxy-ssl.key"

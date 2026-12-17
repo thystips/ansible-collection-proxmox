@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    ssl role - fix certificate installation on pmxcfs by copying into
+    ``/etc/pve/local/`` with ``unsafe_writes: true`` and without
+    ``owner``/``group``/``mode``, since pmxcfs manages permissions by path
+    and rejects ``chmod``/``chown`` with ``EPERM``.

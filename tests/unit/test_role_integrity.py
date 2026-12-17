@@ -242,10 +242,13 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         ssl_names = [task["name"] for task in ssl_list]
         for task in ssl_tasks.values():
             self.assertNotIn("ansible.builtin.shell", task)
-        stage_copy = ssl_tasks["Copy PVE SSL certificate chain and key to /etc/ssl"]["ansible.builtin.copy"]
+        stage_copy_task = ssl_tasks["Copy PVE SSL certificate chain and key to /etc/ssl"]
+        stage_copy = stage_copy_task["ansible.builtin.copy"]
         self.assertEqual(stage_copy["owner"], "root")
         self.assertEqual(stage_copy["group"], "www-data")
         self.assertEqual(stage_copy["mode"], "0640")
+        self.assertNotIn("unsafe_writes", stage_copy)
+        self.assertEqual(stage_copy_task["no_log"], NO_LOG)
 
         cert_cmd = next(t for t in ssl_list if "openssl x509 -in /etc/ssl/pveproxy-ssl.pem -noout -pubkey" in t.get("ansible.builtin.command", ""))
         key_cmd = next(t for t in ssl_list if "openssl pkey -in /etc/ssl/pveproxy-ssl.key -pubout" in t.get("ansible.builtin.command", ""))
@@ -259,9 +262,10 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         final_copy_task = ssl_tasks["Install PVE SSL certificate chain and key"]
         final_copy = final_copy_task["ansible.builtin.copy"]
         self.assertIs(final_copy["remote_src"], True)
-        self.assertEqual(final_copy["owner"], "root")
-        self.assertEqual(final_copy["group"], "www-data")
-        self.assertEqual(final_copy["mode"], "0640")
+        self.assertIs(final_copy["unsafe_writes"], True)
+        for attr in ("owner", "group", "mode"):
+            self.assertNotIn(attr, final_copy)
+        self.assertEqual(final_copy_task["no_log"], NO_LOG)
         self.assertEqual(final_copy_task["notify"], ["Restart pveproxy"])
 
         add_node = yaml.safe_load((ROLES / "cluster" / "tasks" / "pve_add_node.yml").read_text(encoding="utf-8"))
@@ -366,6 +370,13 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         local = self.workdir / "pve-local"
         stage.mkdir()
         local.mkdir()
+        # Simulate pmxcfs path-managed 0640 targets: ansible-core atomic_move applies
+        # umask (0644) to newly created files when no mode is set, while pmxcfs
+        # manages /etc/pve permissions by path and rejects chmod/chown.
+        for name in ("pveproxy-ssl.key", "pveproxy-ssl.pem"):
+            target = local / name
+            target.write_text("stale\n", encoding="utf-8")
+            target.chmod(0o640)
         handler_marker = self.workdir / "pveproxy-restarted"
         raw_tasks = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
         # Raw task lists run outside a role; the leading meta: end_role guard is covered in test_role_guards.py.

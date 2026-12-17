@@ -488,6 +488,13 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(list(local.iterdir()), [])
 
         # Real pair install + PR25 validation/idempotence via rewritten task list and a local handler.
+        # Simulate pmxcfs path-managed 0640 targets: ansible-core atomic_move applies
+        # umask (0644) to newly created files when no mode is set, while pmxcfs
+        # manages /etc/pve permissions by path and rejects chmod/chown.
+        for name in ("pveproxy-ssl.key", "pveproxy-ssl.pem"):
+            target = local / name
+            target.write_text("stale\n", encoding="utf-8")
+            target.chmod(0o640)
         handler_marker = self.workdir / "pveproxy-restarted"
         handlers = [{
             "name": "Restart pveproxy",
