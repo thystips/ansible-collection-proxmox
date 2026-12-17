@@ -34,16 +34,32 @@ Après :
 
 ## Variables
 
-À ce stade, les variables `pve_*` sont conservées telles quelles par le rôle de
-compatibilité.
+Les variables `pve_*` sont conservées par le rôle umbrella et ses 8 sous-rôles
+(`repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`),
+déjà extraits en `2.0.0-alpha.x`.
 
-Les renommages éventuels seront introduits seulement lors de l’extraction des
-sous-rôles, avec une période de double support et des notes de deprecation.
+Seules exceptions et adaptations à connaître :
+
+- `pve_check_for_kernel_update` a été retirée des defaults et de la
+  documentation : elle était sans effet depuis le remplacement du script
+  upstream `check_kernel_update.sh` par le module `collect_kernel_info` (le
+  reboot reste piloté par `pve_reboot_on_kernel_update`). La définir dans un
+  playbook existant est sans danger, la variable est simplement ignorée.
+- Les handlers ont été renommés en casse capitalisée (`Update GRUB`,
+  `Update initramfs`, `Restart pveproxy`, `Restart watchdog-mux`, `Restart zfs-zed`,
+  `Reload SSH server configuration`). Tout `notify` externe utilisant les anciens
+  noms en minuscules doit être mis à jour.
+- Les appels aux modules custom utilisent désormais le FQCN
+  `thystips.proxmox.<module>` ; les modules sont dans `plugins/modules/`.
+
+Les renommages éventuels de variables seront introduits avec une période de
+double support et des notes de deprecation.
 
 ## Roadmap de deprecation
 
-1. `2.0.0-alpha.x` : packaging collection, rôle compat.
-2. `2.0.0-beta.x` : extraction progressive des sous-rôles.
+1. `2.0.0-alpha.x` : packaging collection, extraction des 8 sous-rôles orchestrés
+   par `thystips.proxmox.proxmox`, tests unitaires, sanity et scénarios Molecule.
+2. `2.0.0-beta.x` : stabilisation des interfaces et de la documentation des sous-rôles.
 3. `2.0.0` : interface compatible stable.
 4. `2.x` suivants : dépréciations annoncées et documentées.
-5. `3.0.0` : retrait possible du rôle monolithique ou des variables legacy.
+5. `3.0.0` : retrait possible du rôle umbrella ou des variables legacy.

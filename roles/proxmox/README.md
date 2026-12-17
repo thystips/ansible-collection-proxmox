@@ -1,9 +1,16 @@
-[![Galaxy Role](https://img.shields.io/badge/ansible--galaxy-proxmox-blue.svg)](https://galaxy.ansible.com/lae/proxmox/)
+[![Forgejo Collection](https://img.shields.io/badge/Forgejo-thystips.proxmox-blue.svg)](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 
-lae.proxmox
-===========
+thystips.proxmox.proxmox
+=======================
 
 Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian servers.
+
+Part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
+collection, imported from the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
+role by Musee Ullah. In `2.0.0-alpha.1`, this umbrella role orchestrates the
+collection's eight sub-roles (`repository`, `install`, `cluster`, `kernel`,
+`pcie`, `ceph`, `pve`, `ssl`) via `include_role` while keeping the `pve_*`
+variables documented below.
 
 This role allows you to deploy and manage single-node PVE installations and PVE
 clusters (3+ nodes) on Debian Buster (10), Bullseye (11), Bookworm (12) and Trixie (13). You are able to
@@ -50,14 +57,16 @@ Copy the following playbook to a file like `install_proxmox.yml`:
               - clock.sjc.he.net,
               - clock.fmt.he.net,
               - clock.nyc.he.net
-        - role: lae.proxmox
+        - role: thystips.proxmox.proxmox
           vars:
             pve_group: all
             pve_reboot_on_kernel_update: true
 
-Install this role and a role for configuring NTP:
+Install the collection and a role for configuring NTP (use the Git URL while
+in alpha):
 
-    ansible-galaxy install lae.proxmox geerlingguy.ntp
+    ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+    ansible-galaxy role install geerlingguy.ntp
 
 Now you can perform the installation:
 
@@ -127,12 +136,17 @@ cluster. Now, let's specify our role requirements in `roles/requirements.yml`:
 ```
 ---
 - src: geerlingguy.ntp
-- src: lae.proxmox
 ```
 
 We need an NTP role to configure NTP, so we're using Jeff Geerling's role to do
 so. You wouldn't need it if you already have NTP configured or have a different
 method for configuring NTP.
+
+Install the collection separately from Git (while in alpha), then the role from
+`roles/requirements.yml`:
+
+    ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+    ansible-galaxy role install -r roles/requirements.yml
 
 Now, let's specify some group variables. First off, let's create `group_vars/all`
 for setting NTP-related variables:
@@ -307,7 +321,7 @@ Finally, let's write our playbook. `site.yml` will look something like this:
 - hosts: pve01
   become: True
   roles:
-    - lae.proxmox
+    - thystips.proxmox.proxmox
 ```
 
 Basically, we run the NTP role across all hosts (you might want to add some
@@ -366,7 +380,7 @@ serially during a maintenance period.) It will also enable the IPMI watchdog.
               - clock.sjc.he.net,
               - clock.fmt.he.net,
               - clock.nyc.he.net
-        - role: lae.proxmox
+        - role: thystips.proxmox.proxmox
             pve_group: pve01
             pve_cluster_enabled: yes
             pve_reboot_on_kernel_update: true
@@ -389,7 +403,6 @@ pve_remove_subscription_warning: true # patches the subscription warning message
 pve_extra_packages: [] # Any extra packages you may want to install, e.g. ngrep
 pve_run_system_upgrades: false # Let role perform system upgrades
 pve_run_proxmox_upgrades: true # Let role perform Proxmox VE upgrades
-pve_check_for_kernel_update: true # Runs a script on the host to check kernel versions
 pve_reboot_on_kernel_update: false # If set to true, will automatically reboot the machine on kernel updates
 pve_reboot_on_kernel_update_delay: 60 # Number of seconds to wait before and after a reboot process to proceed with next task in cluster mode
 pve_remove_old_kernels: true # Currently removes kernel from main Debian repository
@@ -429,10 +442,12 @@ pve_ceph_fs: [] # List of CephFS filesystems to create
 pve_ceph_crush_rules: [] # List of CRUSH rules to create
 # pve_ssl_private_key: "" # Should be set to the contents of the private key to use for HTTPS
 # pve_ssl_certificate: "" # Should be set to the contents of the certificate to use for HTTPS
+pve_pools: [] # List of pools to manage in PVE. See section on User Management.
 pve_roles: [] # Added more roles with specific privileges. See section on User Management.
 pve_groups: [] # List of group definitions to manage in PVE. See section on User Management.
 pve_users: [] # List of user definitions to manage in PVE. See section on User Management.
 pve_user_tokens: [] # List of user API tokens to manage in PVE. See section on User Management.
+pve_acls: [] # List of ACL definitions to manage in PVE. See section on User Management.
 pve_storages: [] # List of storages to manage in PVE. See section on Storage Management.
 pve_metric_servers: [] # List of metric servers to configure in PVE.
 pve_datacenter_cfg: {} # Dictionary to configure the PVE datacenter.cfg config file.
@@ -585,8 +600,8 @@ pve_users:
     lastname: User
 ```
 
-Refer to `library/proxmox_user.py` [link][user-module] and
-`library/proxmox_group.py` [link][group-module] for module documentation.
+Refer to `plugins/modules/proxmox_user.py` [link][user-module] and
+`plugins/modules/proxmox_group.py` [link][group-module] for module documentation.
 
 API tokens can be managed for existing users with `pve_user_tokens`:
 
@@ -627,7 +642,7 @@ somewhere afterwards, e.g.:
   no_log: true
 ```
 
-Refer to `library/proxmox_user_token.py` [link][user-token-module] for module
+Refer to `plugins/modules/proxmox_user_token.py` [link][user-token-module] for module
 documentation.
 
 For managing roles and ACLs, a similar module is employed, but the main
@@ -659,8 +674,8 @@ pve_acls:
       - pveapi@pve!monitoring
 ```
 
-Refer to `library/proxmox_role.py` [link][user-module] and
-`library/proxmox_acl.py` [link][acl-module] for module documentation.
+Refer to `plugins/modules/proxmox_role.py` [link][role-module] and
+`plugins/modules/proxmox_acl.py` [link][acl-module] for module documentation.
 
 ## Storage Management
 
@@ -763,7 +778,7 @@ pve_storages:
     content: [ "iso" ]
 ```
 
-Refer to `library/proxmox_storage.py` [link][storage-module] for module
+Refer to `plugins/modules/proxmox_storage.py` [link][storage-module] for module
 documentation.
 
 ## Ceph configuration
@@ -1063,11 +1078,12 @@ Antoine Thys ([@thystips](https://github.com/thystips)) - Metric Servers Support
 [pvecm-network]: https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_separate_cluster_network
 [pvecm-network-priority]: https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_Corosync_Redundancy
 [pvesm]: https://pve.proxmox.com/pve-docs/chapter-pvesm.html
-[user-module]: https://github.com/lae/ansible-role-proxmox/blob/master/library/proxmox_user.py
-[group-module]: https://github.com/lae/ansible-role-proxmox/blob/master/library/proxmox_group.py
-[user-token-module]: https://github.com/lae/ansible-role-proxmox/blob/master/library/proxmox_user_token.py
-[acl-module]: https://github.com/lae/ansible-role-proxmox/blob/master/library/proxmox_group.py
-[storage-module]: https://github.com/lae/ansible-role-proxmox/blob/master/library/proxmox_storage.py
+[user-module]: ../../plugins/modules/proxmox_user.py
+[group-module]: ../../plugins/modules/proxmox_group.py
+[user-token-module]: ../../plugins/modules/proxmox_user_token.py
+[role-module]: ../../plugins/modules/proxmox_role.py
+[acl-module]: ../../plugins/modules/proxmox_acl.py
+[storage-module]: ../../plugins/modules/proxmox_storage.py
 [datacenter-cfg]: https://pve.proxmox.com/wiki/Manual:_datacenter.cfg
 [ceph_volume]: https://github.com/ceph/ceph-ansible/blob/master/library/ceph_volume.py
 [ha-group]: https://pve.proxmox.com/wiki/High_Availability#ha_manager_groups

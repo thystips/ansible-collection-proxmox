@@ -11,7 +11,6 @@ pve_repository:
 # pve_repository_line: ""
 pve_remove_subscription_warning: true
 pve_extra_packages: []
-pve_check_for_kernel_update: true
 pve_reboot_on_kernel_update: false
 pve_reboot_on_kernel_update_delay: 60
 pve_remove_old_kernels: true

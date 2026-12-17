@@ -5,18 +5,31 @@ nodes and clusters on Debian servers.
 
 This collection is the successor of the community role
 [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) (by Musee Ullah), repackaged
-under the `thystips` namespace. The original role is shipped verbatim — for now — as
-the `proxmox` role of this collection, so existing playbooks keep working with a
-one-line change.
+under the `thystips` namespace. It is currently in alpha (`2.0.0-alpha.1`): the
+monolithic role has been extracted into eight focused sub-roles, orchestrated by
+the `proxmox` umbrella role while keeping the `pve_*` variables so existing
+playbooks keep working with a one-line change.
 
 ## Roles
 
+The umbrella role [`thystips.proxmox.proxmox`](roles/proxmox/README.md) orchestrates
+the eight sub-roles below via `include_role` (see
+[docs/architecture.md](docs/architecture.md)). Each sub-role can also be used
+standalone.
+
 | Role | Description |
 |------|-------------|
-| [`thystips.proxmox.proxmox`](roles/proxmox/README.md) | Full PVE installation & configuration (monolithic, imported from `lae.proxmox`). Kept as the compatibility role. |
+| [`thystips.proxmox.proxmox`](roles/proxmox/README.md) | Umbrella orchestrator: runs the eight sub-roles in order, preserving `lae.proxmox` compatibility (`pve_*` variables). |
+| [`thystips.proxmox.repository`](roles/repository/README.md) | Proxmox VE and Ceph APT repositories (deb822) and packaging keys. |
+| [`thystips.proxmox.install`](roles/install/README.md) | Distribution variables, system upgrades, kernel pinning, and PVE package installation. |
+| [`thystips.proxmox.cluster`](roles/cluster/README.md) | Pre-install SSH/hosts setup, cluster creation/join (`pvecm`), and HA groups. |
+| [`thystips.proxmox.kernel`](roles/kernel/README.md) | Kernel updates/reboots, old kernel cleanup, IPMI/NMI watchdog, and ZFS module setup. |
+| [`thystips.proxmox.pcie`](roles/pcie/README.md) | PCIe passthrough (VFIO, IOMMU, GVT-g mediated devices). |
+| [`thystips.proxmox.ceph`](roles/ceph/README.md) | Ceph monitors/managers, OSDs, CRUSH rules, pools, and CephFS. |
+| [`thystips.proxmox.pve`](roles/pve/README.md) | PVE API configuration: access (pools, roles, groups, users, tokens, ACLs), realms, storage, `datacenter.cfg`, and metric servers. |
+| [`thystips.proxmox.ssl`](roles/ssl/README.md) | TLS certificate and private key installation for `pveproxy`. |
 
-Sub-roles (`repository`, `install`, `cluster`, …) will be extracted progressively from
-the monolithic role — see [docs/architecture.md](docs/architecture.md).
+See [docs/roles.md](docs/roles.md) for the full inventory of role files and collection modules.
 
 ## Migration from `lae.proxmox`
 
@@ -35,9 +48,9 @@ Install the collection:
 ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
 ```
 
-Variable names (`pve_*`) are unchanged at this stage — the compatibility role consumes
-them as-is. See [docs/migration.md](docs/migration.md) for the full mapping and the
-deprecation roadmap.
+Variable names (`pve_*`) are unchanged at this stage — the umbrella role and its
+sub-roles consume them as-is. See [docs/migration.md](docs/migration.md) for the full
+mapping and the deprecation roadmap.
 
 ## Requirements
 
@@ -49,9 +62,9 @@ deprecation roadmap.
 
 Deux scénarios Molecule « globaux » (`extensions/molecule/default/` et
 `extensions/molecule/vm/`) appliquent le rôle umbrella
-`thystips.proxmox.proxmox` complet (installation PVE, repository,
-kernel, cluster pré-install, configuration API, SSL). Le pilote Molecule
-est `default` (anciennement `delegated`, renommé dans Molecule 26) : les
+`thystips.proxmox.proxmox` complet (orchestration des huit sous-rôles :
+`repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`).
+Le pilote Molecule est `default` (anciennement `delegated`, renommé dans Molecule 26) : les
 playbooks `create.yml` / `destroy.yml` pilotent le CLI `incus` local.
 
 **Scénario `default` — itération rapide (conteneur)** :
