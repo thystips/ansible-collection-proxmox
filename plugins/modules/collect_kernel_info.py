@@ -62,7 +62,7 @@ def main():
     booted_kernel = "/lib/modules/{}".format(to_text(
         subprocess.run(["uname", "-r"], capture_output=True, check=False).stdout).strip())
 
-    booted_kernel_packages = ""
+    booted_kernel_packages = []
     old_kernel_packages = []
     if params['lookup_packages']:
         dpkg_env = dict(os.environ)
@@ -79,19 +79,22 @@ def main():
                 if e.stderr.startswith(b"dpkg-query: no path found matching"):
                     continue
                 raise e
-            pkgs = to_text(sp.stdout).split(":")[0].split(", ")
+            pkgs = []
+            for line in to_text(sp.stdout).splitlines():
+                if ":" in line:
+                    pkgs.extend(pkg.strip() for pkg in line.split(":", 1)[0].split(",") if pkg.strip())
             if kernel.split("/")[-1] == booted_kernel.split("/")[-1]:
-                booted_kernel_packages = pkgs
+                booted_kernel_packages.extend(pkgs)
             elif kernel != latest_kernel:
                 old_kernel_packages.extend(pkgs)
 
     # returns True if we're not booted into the latest kernel
-    new_kernel_exists = booted_kernel.split("/")[-1] != latest_kernel.split("/")[-1]
+    new_kernel_exists = bool(latest_kernel) and booted_kernel.split("/")[-1] != latest_kernel.split("/")[-1]
     module.exit_json(
         changed=False,
         new_kernel_exists=new_kernel_exists,
-        old_packages=old_kernel_packages,
-        booted_packages=booted_kernel_packages
+        old_packages=sorted(set(old_kernel_packages)),
+        booted_packages=sorted(set(booted_kernel_packages))
     )
 
 

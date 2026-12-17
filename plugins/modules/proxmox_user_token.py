@@ -159,9 +159,12 @@ class ProxmoxUserToken(object):
 
         for key in staged_token:
             # pvesh may return these as strings, so normalize before comparing
-            current = lookup.get(key) or (0 if key != 'comment' else None)
-            if key != 'comment' and current is not None:
-                current = int(current)
+            current = lookup.get(key)
+            if key == 'comment':
+                # PVE returns '' or omits comment when empty; None means unset.
+                current = '' if current is None else current
+            else:
+                current = 0 if current is None else int(current)
             if staged_token[key] != current:
                 updated_fields.append(key)
 

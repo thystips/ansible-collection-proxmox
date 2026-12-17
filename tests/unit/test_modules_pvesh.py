@@ -1,10 +1,11 @@
-"""Unit tests running module main() with real AnsibleModule validation and mocked pvesh."""
+"""Unit tests running module main() with real AnsibleModule validation and mocked transport."""
 
 import contextlib
 import importlib
 import importlib.machinery
 import io
 import json
+import subprocess
 import sys
 import types
 import unittest
@@ -129,6 +130,64 @@ class ProxmoxUserTokenTest(unittest.TestCase):
         self.assertEqual(result["expected_changes"], ["privsep", "comment"])
         set_mock.assert_not_called()
 
+    def test_empty_comment_reloaded_from_pve_is_idempotent(self):
+        for existing in (
+                {"tokenid": "terraform", "comment": "", "expire": "0", "privsep": "1"},
+                {"tokenid": "terraform", "expire": 0, "privsep": True}):
+            with self.subTest(existing=existing), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                    mock.patch.object(self.module.pvesh, "set") as set_mock:
+                code, result = run_module(self.module, {
+                    "userid": "pveapi@pve",
+                    "tokenid": "terraform",
+                    "comment": "",
+                })
+
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+    def test_clear_comment_to_empty_string_updates_and_check_mode(self):
+        existing = [{"tokenid": "terraform", "comment": "old", "expire": "0", "privsep": "1"}]
+        params = {
+            "userid": "pveapi@pve",
+            "tokenid": "terraform",
+            "comment": "",
+            "_ansible_check_mode": True,
+        }
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            self.assertEqual(result["expected_changes"], ["comment"])
+            set_mock.assert_not_called()
+
+            params["_ansible_check_mode"] = False
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            self.assertEqual(result["updated_fields"], ["comment"])
+            set_mock.assert_called_once_with(
+                "access/users/pveapi@pve/token/terraform",
+                expire=0,
+                privsep=1,
+                comment="",
+            )
+
+    def test_omitted_comment_keeps_existing_comment(self):
+        existing = [{"tokenid": "terraform", "comment": "keep", "expire": "0", "privsep": "1"}]
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "userid": "pveapi@pve",
+                "tokenid": "terraform",
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
     def test_lookup_error_fails_json(self):
         with mock.patch.object(
                 self.module.pvesh, "get",
@@ -205,11 +264,16 @@ class ProxmoxMetricServerTest(unittest.TestCase):
             "port": 8089,
             "server": "metrics.example.com",
             "type": "influxdb",
-            "influxdbproto": "udp",
+            "influxdbproto": "http",
+            "organization": "org",
+            "bucket": "bkt",
         }
         params = {
             "id": "influxdb",
             "server": "metrics.example.com",
+            "protocol": "http",
+            "organization": "org",
+            "bucket": "bkt",
             "token": "rotated",
             "_ansible_check_mode": True,
         }
@@ -227,6 +291,163 @@ class ProxmoxMetricServerTest(unittest.TestCase):
             self.assertTrue(result["changed"])
             self.assertEqual(result["expected_changes"], ["token"])
             set_mock.assert_not_called()
+
+    def test_absent_http_https_does_not_require_influx_secrets(self):
+        for protocol in ("http", "https"):
+            for check_mode in (False, True):
+                with self.subTest(protocol=protocol, check_mode=check_mode), \
+                        mock.patch.object(self.module.pvesh, "get", return_value=[{"id": "influxdb"}]), \
+                        mock.patch.object(self.module.pvesh, "delete") as delete:
+                    code, result = run_module(self.module, {
+                        "id": "influxdb",
+                        "server": "metrics.example.com",
+                        "protocol": protocol,
+                        "state": "absent",
+                        "_ansible_check_mode": check_mode,
+                    })
+
+                    self.assertEqual(code, 0, result)
+                    self.assertTrue(result["changed"])
+                    if check_mode:
+                        delete.assert_not_called()
+                    else:
+                        delete.assert_called_once_with("cluster/metrics/server/influxdb")
+
+    def test_present_http_requires_organization_bucket_token(self):
+        with mock.patch.object(self.module.pvesh, "get") as get_mock:
+            code, result = run_module(self.module, {
+                "id": "influxdb",
+                "server": "metrics.example.com",
+                "protocol": "https",
+                "organization": "org",
+            })
+
+        self.assertEqual(code, 1)
+        self.assertIn("bucket", result["msg"])
+        self.assertIn("token", result["msg"])
+        get_mock.assert_not_called()
+
+    def test_type_change_on_existing_server_is_refused(self):
+        detail = {
+            "id": "metrics",
+            "type": "influxdb",
+            "influxdbproto": "udp",
+            "server": "metrics.example.com",
+            "port": 8089,
+        }
+        for check_mode in (False, True):
+            with self.subTest(check_mode=check_mode), \
+                    mock.patch.object(
+                        self.module.pvesh, "get",
+                        side_effect=[[{"id": "metrics"}], detail]), \
+                    mock.patch.object(self.module.pvesh, "set") as set_mock, \
+                    mock.patch.object(self.module.pvesh, "create") as create:
+                code, result = run_module(self.module, {
+                    "id": "metrics",
+                    "server": "metrics.example.com",
+                    "type": "graphite",
+                    "protocol": "udp",
+                    "_ansible_check_mode": check_mode,
+                })
+
+                self.assertEqual(code, 1)
+                self.assertIn("'type'", result["msg"])
+                set_mock.assert_not_called()
+                create.assert_not_called()
+
+    def test_protocol_change_on_existing_server_is_refused(self):
+        detail = {
+            "id": "influxdb",
+            "type": "influxdb",
+            "influxdbproto": "http",
+            "organization": "org",
+            "bucket": "bkt",
+            "server": "metrics.example.com",
+            "port": 8086,
+        }
+        for new_protocol, extra in (("udp", {}), ("https", {"verify_certificate": True})):
+            params = {
+                "id": "influxdb",
+                "server": "metrics.example.com",
+                "port": 8086,
+                "protocol": new_protocol,
+                **extra,
+            }
+            if new_protocol == "https":
+                params.update({"organization": "org", "bucket": "bkt", "token": "s3cret"})
+            for check_mode in (False, True):
+                with self.subTest(protocol=new_protocol, check_mode=check_mode), \
+                        mock.patch.object(
+                            self.module.pvesh, "get",
+                            side_effect=[[{"id": "influxdb"}], detail]), \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, dict(params, _ansible_check_mode=check_mode))
+
+                    self.assertEqual(code, 1)
+                    self.assertIn("'protocol'", result["msg"])
+                    set_mock.assert_not_called()
+
+    def test_http_only_options_rejected_for_non_http_protocols(self):
+        for protocol, extra in (("udp", {}), ("tcp", {"type": "graphite"})):
+            for option in ("organization", "bucket", "token", "api_path_prefix"):
+                with self.subTest(protocol=protocol, option=option), \
+                        mock.patch.object(self.module.pvesh, "get") as get_mock:
+                    code, result = run_module(self.module, {
+                        "id": "metrics",
+                        "server": "metrics.example.com",
+                        "protocol": protocol,
+                        option: "value",
+                        **extra,
+                    })
+
+                    self.assertEqual(code, 1)
+                    self.assertIn("http v2", result["msg"])
+                    get_mock.assert_not_called()
+
+    def test_force_token_without_token_fails(self):
+        with mock.patch.object(self.module.pvesh, "get") as get_mock:
+            code, result = run_module(self.module, {
+                "id": "influxdb",
+                "server": "metrics.example.com",
+                "protocol": "http",
+                "organization": "org",
+                "bucket": "bkt",
+                "force_token": True,
+            })
+
+        self.assertEqual(code, 1)
+        self.assertIn("force_token", result["msg"])
+        get_mock.assert_not_called()
+
+    def test_https_server_with_http_v2_options_is_accepted(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "id": "influxdb",
+                "server": "metrics.example.com",
+                "protocol": "https",
+                "organization": "org",
+                "bucket": "bkt",
+                "token": "s3cret",
+                "api_path_prefix": "influx",
+                "verify_certificate": True,
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertNotIn("s3cret", json.dumps(result))
+        create.assert_called_once_with(
+            "cluster/metrics/server/influxdb",
+            port=8089,
+            server="metrics.example.com",
+            type="influxdb",
+            influxdbproto="https",
+            disable=0,
+            organization="org",
+            bucket="bkt",
+            token="s3cret",
+            **{"api-path-prefix": "influx", "verify-certificate": 1},
+        )
 
     def test_invalid_protocol_combination_fails_before_pvesh(self):
         with mock.patch.object(self.module.pvesh, "get") as get_mock:
@@ -1128,6 +1349,211 @@ class ProxmoxLookupErrorTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(result["failed"])
         self.assertEqual(result["msg"], "permission denied")
+
+
+class ProxmoxRoleTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("proxmox_role")
+
+    def test_short_description_mentions_roles(self):
+        self.assertIn("roles", self.module.DOCUMENTATION)
+        self.assertNotIn("Manages the Access Control List", self.module.DOCUMENTATION)
+
+    def test_lookup_does_not_reset_roles(self):
+        fake_module = mock.Mock()
+        fake_module.params = {"name": "monitoring", "privileges": ["Sys.Audit"], "state": "present"}
+        with mock.patch.object(
+                self.module.pvesh, "get",
+                return_value=[{"roleid": "monitoring", "privs": "Sys.Audit"}]):
+            role = self.module.ProxmoxRole(fake_module)
+            self.assertTrue(role.exists())
+            self.assertEqual(role.lookup(), {"roleid": "monitoring", "privs": "Sys.Audit"})
+            self.assertTrue(role.exists())
+
+    def test_duplicate_privileges_deduplicated_on_create(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "monitoring",
+                "privileges": ["VM.Monitor", "Sys.Audit", "VM.Monitor"],
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create.assert_called_once_with(
+            "access/roles", roleid="monitoring", privs="Sys.Audit,VM.Monitor"
+        )
+
+    def test_duplicate_privileges_are_idempotent(self):
+        existing = [{"roleid": "monitoring", "privs": "VM.Monitor,Sys.Audit"}]
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "name": "monitoring",
+                "privileges": ["Sys.Audit", "VM.Monitor", "Sys.Audit"],
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_privilege_change_detected_and_check_mode(self):
+        existing = [{"roleid": "monitoring", "privs": "Sys.Audit"}]
+        params = {
+            "name": "monitoring",
+            "privileges": ["VM.Monitor", "Sys.Audit", "VM.Monitor"],
+            "_ansible_check_mode": True,
+        }
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            self.assertEqual(result["expected_changes"], ["privs"])
+            set_mock.assert_not_called()
+
+            params["_ansible_check_mode"] = False
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            self.assertEqual(result["updated_fields"], ["privs"])
+            set_mock.assert_called_once_with("access/roles/monitoring", privs="Sys.Audit,VM.Monitor")
+
+
+class CollectKernelInfoTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("collect_kernel_info")
+
+    def _run_kernel_module(self, kernels, uname, params=None, compare=None, query=None):
+        def fake_run(cmd, **_kwargs):
+            if cmd == ["uname", "-r"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=uname, stderr=b"")
+            if query is not None:
+                return query(cmd[2])
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+
+        with mock.patch.object(self.module.glob, "glob", return_value=kernels), \
+                mock.patch.object(self.module.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(
+                    self.module.subprocess, "call",
+                    side_effect=compare or (lambda cmd: 0 if cmd[2] == "6.8.12-1-pve" else 1)):
+            return run_module(self.module, params or {})
+
+    def test_no_modules_directory_avoids_false_reboot_and_returns_lists(self):
+        for params in ({}, {"lookup_packages": False}):
+            with self.subTest(params=params):
+                code, result = self._run_kernel_module([], b"6.8.12-1-pve\n", params=params)
+
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                self.assertIs(result["new_kernel_exists"], False)
+                self.assertEqual(result["booted_packages"], [])
+                self.assertEqual(result["old_packages"], [])
+
+    def test_new_kernel_exists_with_lookup_disabled_returns_empty_lists(self):
+        code, result = self._run_kernel_module(
+            ["/lib/modules/6.8.11-1-pve", "/lib/modules/6.8.12-1-pve"],
+            b"6.8.11-1-pve\n",
+            params={"lookup_packages": False},
+        )
+
+        self.assertEqual(code, 0, result)
+        self.assertIs(result["new_kernel_exists"], True)
+        self.assertEqual(result["booted_packages"], [])
+        self.assertEqual(result["old_packages"], [])
+
+    def test_dpkg_query_parses_all_lines_and_multiple_packages(self):
+        outputs = {
+            "/lib/modules/6.8.11-1-pve": (
+                b"linux-image-6.8.11-1-pve, linux-image-amd64: /lib/modules/6.8.11-1-pve\n"
+                b"linux-headers-6.8.11-1-pve: /lib/modules/6.8.11-1-pve/build\n"
+            ),
+            "/lib/modules/6.8.10-1-pve": b"linux-image-6.8.10-1-pve: /lib/modules/6.8.10-1-pve\n",
+        }
+        code, result = self._run_kernel_module(
+            ["/lib/modules/6.8.11-1-pve", "/lib/modules/6.8.12-1-pve", "/lib/modules/6.8.10-1-pve"],
+            b"6.8.11-1-pve\n",
+            query=lambda path: subprocess.CompletedProcess(
+                ["dpkg-query", "-S", path], 0, stdout=outputs.get(path, b""), stderr=b""),
+        )
+
+        self.assertEqual(code, 0, result)
+        self.assertIs(result["new_kernel_exists"], True)
+        self.assertEqual(result["booted_packages"], [
+            "linux-headers-6.8.11-1-pve",
+            "linux-image-6.8.11-1-pve",
+            "linux-image-amd64",
+        ])
+        self.assertEqual(result["old_packages"], ["linux-image-6.8.10-1-pve"])
+
+    def test_dpkg_query_unowned_directory_is_ignored(self):
+        def query(path):
+            raise subprocess.CalledProcessError(
+                1, ["dpkg-query", "-S", path],
+                stderr=b'dpkg-query: no path found matching directory "/lib/modules/6.8.10-1-pve".')
+
+        code, result = self._run_kernel_module(
+            ["/lib/modules/6.8.11-1-pve", "/lib/modules/6.8.12-1-pve"],
+            b"6.8.11-1-pve\n",
+            query=query,
+        )
+
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["booted_packages"], [])
+        self.assertEqual(result["old_packages"], [])
+
+
+class PveCephVolumeTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("pve_ceph_volume")
+
+    def test_documentation_data_optional_and_fqcn_examples(self):
+        self.assertRegex(self.module.DOCUMENTATION, r"data:\n(?:.*\n)*?\s+required: false")
+        self.assertIn("thystips.proxmox.pve_ceph_volume:", self.module.EXAMPLES)
+        self.assertNotIn("\n  ceph_volume:", self.module.EXAMPLES)
+
+    def test_check_mode_executes_read_only_command_and_returns_stdout(self):
+        stdout = '[{"devices": ["/dev/sdc"]}]\n'
+        with mock.patch.object(
+                self.module.AnsibleModule, "run_command",
+                return_value=(0, stdout, "")) as run_cmd:
+            code, result = run_module(self.module, {"_ansible_check_mode": True})
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        self.assertEqual(result["rc"], 0)
+        self.assertEqual(result["stdout"], '[{"devices": ["/dev/sdc"]}]')
+        self.assertEqual(result["cmd"], ["ceph-volume", "--cluster", "ceph", "lvm", "list", "--format=json"])
+        run_cmd.assert_called_once()
+
+    def test_data_vg_builds_expected_command(self):
+        with mock.patch.object(
+                self.module.AnsibleModule, "run_command",
+                return_value=(0, "[]\n", "")) as run_cmd:
+            code, result = run_module(self.module, {
+                "cluster": "test",
+                "data": "lv1",
+                "data_vg": "vg1",
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["stdout"], "[]")
+        run_cmd.assert_called_once_with(
+            ["ceph-volume", "--cluster", "test", "lvm", "list", "vg1/lv1", "--format=json"],
+            data=None,
+            binary_data=False,
+        )
+
+    def test_nonzero_rc_fails_json(self):
+        with mock.patch.object(
+                self.module.AnsibleModule, "run_command",
+                return_value=(1, "", "boom")):
+            code, result = run_module(self.module, {})
+
+        self.assertEqual(code, 1)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "non-zero return code")
+        self.assertEqual(result["stderr"], "boom")
 
 
 if __name__ == "__main__":

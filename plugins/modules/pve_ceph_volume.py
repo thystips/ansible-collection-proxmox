@@ -26,7 +26,8 @@ options:
     data:
         description:
             - The logical volume name or device to use for the OSD data.
-        required: true
+            - If omitted, all OSDs in the cluster are listed.
+        required: false
     data_vg:
         description:
             - If data is a lv, this must be the name of the volume group it belongs to.
@@ -39,10 +40,10 @@ author:
 
 EXAMPLES = '''
 - name: query all osds
-  ceph_volume:
+  thystips.proxmox.pve_ceph_volume:
 
 - name: query single osd on test cluster
-  ceph_volume:
+  thystips.proxmox.pve_ceph_volume:
     cluster: test
     data: /dev/sdc
 '''
@@ -111,9 +112,6 @@ def run_module():
         end='',
         delta='',
     )
-
-    if module.check_mode:
-        module.exit_json(**result)
 
     # start execution
     startd = datetime.datetime.now()
