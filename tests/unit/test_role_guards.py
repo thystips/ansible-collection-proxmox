@@ -115,6 +115,25 @@ if actions and not module.check_mode:
 module.exit_json(changed=bool(actions))
 '''
 
+FAKE_SERVICE_FACTS_MODULE = '''"""Hermetic stand-in for ansible.builtin.service_facts (never calls systemctl/service)."""
+import json
+import os
+from ansible.module_utils.basic import AnsibleModule
+
+module = AnsibleModule(argument_spec={}, supports_check_mode=True)
+with open(os.environ["FAKE_SERVICE_FACTS"], encoding="utf-8") as fh:
+    services = json.load(fh)
+if os.environ.get("FAKE_ORDER_LOG"):
+    with open(os.environ["FAKE_ORDER_LOG"], "a", encoding="utf-8") as fh:
+        fh.write("service_facts\\n")
+module.exit_json(ansible_facts={"services": services})
+'''
+
+FAKE_SERVICE_MODULES = {
+    "ansible.builtin.service": "thystips.proxmox.fake_service",
+    "ansible.builtin.service_facts": "thystips.proxmox.fake_service_facts",
+}
+
 FAKE_TOOL = '''#!/usr/bin/env bash
 echo "$0 $@" >> "$FAKE_TOOL_LOG"
 exit 0
@@ -173,10 +192,10 @@ def _rewrite_tmp(value, replacements):
 
 
 def _use_fake_service(value):
-    """Route ansible.builtin.service to the hermetic fake module in the /tmp collection."""
+    """Route service and service_facts to the hermetic fake modules in the /tmp collection."""
     if isinstance(value, dict):
         return {
-            ("thystips.proxmox.fake_service" if key == "ansible.builtin.service" else key): _use_fake_service(item)
+            (FAKE_SERVICE_MODULES.get(key, key)): _use_fake_service(item)
             for key, item in value.items()
         }
     if isinstance(value, list):
@@ -233,6 +252,7 @@ class RoleGuardsTest(unittest.TestCase):
             modules = coll / "plugins" / "modules"
             modules.mkdir(parents=True, exist_ok=True)
             (modules / "fake_service.py").write_text(FAKE_SERVICE_MODULE, encoding="utf-8")
+            (modules / "fake_service_facts.py").write_text(FAKE_SERVICE_FACTS_MODULE, encoding="utf-8")
         if storage_mock:
             module_utils = coll / "plugins" / "module_utils"
             module_utils.mkdir(parents=True, exist_ok=True)
@@ -510,6 +530,52 @@ class RoleGuardsTest(unittest.TestCase):
                 variables = {} if value == "__missing__" else {"pve_watchdog": value}
                 self.assertEqual(_eval_when(self.templar, check, variables), expected, tasks[0])
 
+    def test_watchdog_ha_guard_static(self):
+        raw = yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8"))
+        self.assertIn("ansible.builtin.assert", raw[0], "allowlist must stay first")
+        facts_task, guard_task = raw[1], raw[2]
+        self.assertIn("ansible.builtin.service_facts", facts_task)
+        self.assertIn("ansible.builtin.assert", guard_task)
+
+        none_when = "pve_watchdog is none or pve_watchdog | lower == 'none'"
+        for task in (facts_task, guard_task):
+            self.assertEqual(task.get("when"), none_when)
+            for value in (None, "none", "None"):
+                self.assertTrue(_eval_when(self.templar, task["when"], {"pve_watchdog": value}))
+            for value in ("softdog", "ipmi", "i6300esb", "iTCO_wdt"):
+                self.assertFalse(_eval_when(self.templar, task["when"], {"pve_watchdog": value}))
+
+        conditions = guard_task["ansible.builtin.assert"]["that"]
+        for services, expected in (
+            ({}, True),
+            ({"pve-ha-lrm": {"state": "stopped"}, "pve-ha-crm": {"state": "stopped"}}, True),
+            ({"pve-ha-lrm.service": {"state": "stopped"}, "pve-ha-crm.service": {"state": "stopped"}}, True),
+            ({"pve-ha-lrm": {"state": "running"}}, False),
+            ({"pve-ha-crm": {"state": "running"}}, False),
+            ({"pve-ha-lrm.service": {"state": "running"}}, False),
+            ({"pve-ha-crm.service": {"state": "running"}}, False),
+        ):
+            with self.subTest(services=services):
+                variables = {"pve_watchdog": "none", "ansible_facts": {"services": services}}
+                self.assertEqual(_eval_when(self.templar, conditions, variables), expected)
+
+        fail_msg = guard_task["ansible.builtin.assert"]["fail_msg"]
+        for needle in ("pve-ha-lrm", "pve-ha-crm", "Drain and disable HA", "pve_watchdog: none"):
+            self.assertIn(needle, fail_msg)
+
+        flat = list(_walk_tasks(raw))
+        mutating_modules = (
+            "ansible.builtin.file", "ansible.builtin.lineinfile", "ansible.builtin.copy",
+            "ansible.builtin.blockinfile", "ansible.builtin.service", "community.general.modprobe",
+        )
+        mutating = [
+            t for t in flat
+            if any(m in t for m in mutating_modules) or "notify" in t
+        ]
+        self.assertTrue(mutating)
+        for task in mutating:
+            self.assertLess(flat.index(guard_task), flat.index(task), "HA guard must precede %s" % task["name"])
+
     def test_watchdog_disable_static(self):
         raw = yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8"))
         flat = list(_walk_tasks(raw))
@@ -562,6 +628,8 @@ class RoleGuardsTest(unittest.TestCase):
         loaded_file = self.workdir / "loaded-modules"
         service_state = self.workdir / "service-state.json"
         service_log = self.workdir / "service.log"
+        service_facts_file = self.workdir / "service-facts.json"
+        service_facts_file.write_text("{}", encoding="utf-8")
         order_log = self.workdir / "order.log"
         coll = self.make_skeleton(
             ["kernel"],
@@ -578,6 +646,7 @@ class RoleGuardsTest(unittest.TestCase):
             "FAKE_MODPROBE_LOADED": str(loaded_file),
             "FAKE_SERVICE_STATE": str(service_state),
             "FAKE_SERVICE_LOG": str(service_log),
+            "FAKE_SERVICE_FACTS": str(service_facts_file),
             "FAKE_ORDER_LOG": str(order_log),
         }
         wd_restarted = self.workdir / "wd-restarted"
@@ -606,6 +675,7 @@ class RoleGuardsTest(unittest.TestCase):
         rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
         self.assertEqual(rc, 0, out)
         self.assertEqual(read_lines(order_log), [
+            "service_facts",
             "service watchdog-mux disable",
             "service watchdog-mux stop",
             "modprobe absent softdog",
@@ -636,6 +706,149 @@ class RoleGuardsTest(unittest.TestCase):
                 self.assertNotIn("WATCHDOG_MODULE", ha_file.read_text(encoding="utf-8"))
                 self.assertFalse(wd_restarted.exists())
 
+    def test_watchdog_ha_guard_runtime(self):
+        etc = self.workdir / "etc"
+        for sub in ("default", "modprobe.d", "modules-load.d"):
+            (etc / sub).mkdir(parents=True)
+        grub_file = etc / "default" / "grub"
+        (etc / "modules").write_text("# modules\n", encoding="utf-8")
+        ha_file = etc / "default" / "pve-ha-manager"
+        ipmi_conf = etc / "modprobe.d" / "ipmi_watchdog.conf"
+        zfs_modprobe = etc / "modprobe.d" / "zfs.conf"
+        zfs_load = etc / "modules-load.d" / "zfs.conf"
+        modprobe_log = self.workdir / "modprobe.log"
+        loaded_file = self.workdir / "loaded-modules"
+        service_state = self.workdir / "service-state.json"
+        service_log = self.workdir / "service.log"
+        facts_file = self.workdir / "service-facts.json"
+        order_log = self.workdir / "order.log"
+        coll = self.make_skeleton([], mock_modprobe=True, mock_service=True)
+        replacements = {
+            "/etc/default/grub": str(grub_file),
+            "/etc/default/pve-ha-manager": str(ha_file),
+            "/etc/modprobe.d": str(etc / "modprobe.d"),
+            "/etc/modules-load.d": str(etc / "modules-load.d"),
+            "/etc/modules": str(etc / "modules"),
+        }
+        raw_tasks = yaml.safe_load(
+            (ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8")
+        )
+        cleanup_tasks = _use_fake_service(_rewrite_tmp(raw_tasks, replacements))
+        defaults = yaml.safe_load((ROLES / "kernel" / "defaults" / "main.yml").read_text(encoding="utf-8"))
+        env = {
+            "FAKE_MODPROBE_LOG": str(modprobe_log),
+            "FAKE_MODPROBE_LOADED": str(loaded_file),
+            "FAKE_SERVICE_STATE": str(service_state),
+            "FAKE_SERVICE_LOG": str(service_log),
+            "FAKE_SERVICE_FACTS": str(facts_file),
+            "FAKE_ORDER_LOG": str(order_log),
+        }
+        wd_restarted = self.workdir / "wd-restarted"
+        grub_updated = self.workdir / "grub-updated"
+        initramfs_updated = self.workdir / "initramfs-updated"
+        handlers = [
+            {"name": "Restart watchdog-mux", "ansible.builtin.file": {"path": str(wd_restarted), "state": "touch"}},
+            {"name": "Update GRUB", "ansible.builtin.file": {"path": str(grub_updated), "state": "touch"}},
+            {"name": "Update initramfs", "ansible.builtin.file": {"path": str(initramfs_updated), "state": "touch"}},
+        ]
+        grub_busy = 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nmi_watchdog=0"\n'
+
+        def seed_active_watchdog(services):
+            grub_file.write_text(grub_busy, encoding="utf-8")
+            ha_file.write_text("WATCHDOG_MODULE=softdog\n", encoding="utf-8")
+            ipmi_conf.write_text("options ipmi_watchdog\n", encoding="utf-8")
+            zfs_modprobe.write_text("options zfs\n", encoding="utf-8")
+            zfs_load.write_text("zfs\n", encoding="utf-8")
+            loaded_file.write_text("softdog\n", encoding="utf-8")
+            service_state.write_text(json.dumps({"active": True, "enabled": True}), encoding="utf-8")
+            facts_file.write_text(json.dumps(services), encoding="utf-8")
+            for path in (modprobe_log, service_log, order_log, wd_restarted, grub_updated, initramfs_updated):
+                path.unlink(missing_ok=True)
+
+        def read_lines(path):
+            return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+        running_ha = {
+            "pve-ha-lrm.service": {"name": "pve-ha-lrm.service", "state": "running", "source": "systemd"},
+            "pve-ha-crm.service": {"name": "pve-ha-crm.service", "state": "running", "source": "systemd"},
+        }
+        stopped_ha = {
+            "pve-ha-lrm.service": {"name": "pve-ha-lrm.service", "state": "stopped", "source": "systemd"},
+            "pve-ha-crm.service": {"name": "pve-ha-crm.service", "state": "stopped", "source": "systemd"},
+        }
+
+        # 1. Active HA (systemd .service and bare sysv keys) refuses none/unset/null before any write or stop.
+        for services in (running_ha, {"pve-ha-lrm": {"state": "running"}}, {"pve-ha-crm": {"state": "running"}}):
+            for value in ("__missing__", None, "none"):
+                with self.subTest(services=services, pve_watchdog=value):
+                    seed_active_watchdog(services)
+                    variables = {} if value == "__missing__" else {"pve_watchdog": value}
+                    rc, out = self.run_play(
+                        cleanup_tasks, {**defaults, **variables},
+                        handlers=handlers, extra_env=env, collections=coll.parents[2],
+                    )
+                    self.assertNotEqual(rc, 0, out)
+                    self.assertIn("Drain and disable HA", out)
+                    self.assertIn("pve_watchdog: none", out)
+                    self.assertEqual(read_lines(order_log), ["service_facts"])
+                    self.assertFalse(service_log.exists(), "active HA must fail before watchdog-mux stop/disable")
+                    self.assertFalse(modprobe_log.exists(), "active HA must fail before modprobe")
+                    self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog\n")
+                    self.assertEqual(grub_file.read_text(encoding="utf-8"), grub_busy)
+                    self.assertTrue(ipmi_conf.exists())
+                    self.assertTrue(zfs_modprobe.exists())
+                    self.assertTrue(zfs_load.exists())
+                    self.assertEqual(loaded_file.read_text(encoding="utf-8"), "softdog\n")
+                    self.assertEqual(
+                        json.loads(service_state.read_text(encoding="utf-8")),
+                        {"active": True, "enabled": True},
+                    )
+                    self.assertFalse(wd_restarted.exists())
+                    self.assertFalse(grub_updated.exists())
+                    self.assertFalse(initramfs_updated.exists())
+
+        # 2. Check mode also refuses active HA before any change.
+        seed_active_watchdog(running_ha)
+        rc, out = self.run_play(
+            cleanup_tasks, defaults, ("--check",),
+            handlers=handlers, extra_env=env, collections=coll.parents[2],
+        )
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("Drain and disable HA", out)
+        self.assertEqual(read_lines(order_log), ["service_facts"])
+        self.assertFalse(service_log.exists())
+        self.assertFalse(modprobe_log.exists())
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog\n")
+        self.assertFalse(wd_restarted.exists())
+
+        # 3. Stopped or absent HA keeps the existing disable path.
+        for services in (stopped_ha, {}):
+            with self.subTest(services=services):
+                seed_active_watchdog(services)
+                rc, out = self.run_play(
+                    cleanup_tasks, defaults, handlers=handlers, extra_env=env, collections=coll.parents[2],
+                )
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(read_lines(order_log), [
+                    "service_facts",
+                    "service watchdog-mux disable",
+                    "service watchdog-mux stop",
+                    "modprobe absent softdog",
+                ])
+                self.assertEqual(ha_file.read_text(encoding="utf-8"), "")
+                self.assertFalse(wd_restarted.exists())
+
+        # 4. Non-none drivers are unchanged even while HA is running.
+        seed_active_watchdog(running_ha)
+        rc, out = self.run_play(
+            cleanup_tasks, {**defaults, "pve_watchdog": "softdog"},
+            handlers=handlers, extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read_lines(order_log), ["modprobe present softdog"])
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog")
+        self.assertTrue(wd_restarted.exists())
+
     def test_watchdog_cleanup_runtime(self):
         etc = self.workdir / "etc"
         for sub in ("default", "modprobe.d", "modules-load.d"):
@@ -645,11 +858,14 @@ class RoleGuardsTest(unittest.TestCase):
         modprobe_log = self.workdir / "modprobe.log"
         service_state = self.workdir / "service-state.json"
         service_state.write_text(json.dumps({"active": False, "enabled": False}), encoding="utf-8")
+        service_facts_file = self.workdir / "service-facts.json"
+        service_facts_file.write_text("{}", encoding="utf-8")
         coll = self.make_skeleton([], mock_modprobe=True, mock_service=True)
         env = {
             "FAKE_MODPROBE_LOG": str(modprobe_log),
             "FAKE_SERVICE_STATE": str(service_state),
             "FAKE_SERVICE_LOG": str(self.workdir / "service.log"),
+            "FAKE_SERVICE_FACTS": str(service_facts_file),
         }
         handlers = [
             {"name": "Restart watchdog-mux", "ansible.builtin.file": {"path": str(self.workdir / "wd-restarted"), "state": "touch"}},

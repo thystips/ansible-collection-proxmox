@@ -15,7 +15,12 @@ bugfixes:
     stopping and disabling ``watchdog-mux``, unloading ``softdog`` and
     removing any ``WATCHDOG_MODULE`` line from ``/etc/default/pve-ha-manager``
     without restarting ``watchdog-mux`` (writing ``WATCHDOG_MODULE=none`` did
-    not stop ``watchdog-mux`` from opening ``/dev/watchdog``), and validate
+    not stop ``watchdog-mux`` from opening ``/dev/watchdog``), refuse ``none``
+    before any file write or service stop while ``pve-ha-lrm`` or
+    ``pve-ha-crm`` is running (detected via ``ansible.builtin.service_facts``,
+    including systemd ``.service`` unit names; drain and disable HA or stop
+    both services first to avoid an unsafe watchdog-mux exit without
+    magic-close/fencing and loss of the watchdog socket), and validate
     ``pve_watchdog`` against the documented allowlist (``none``, ``softdog``,
     ``ipmi``, ``i6300esb``, ``iTCO_wdt``) before any file write (R-F11).
   - >-

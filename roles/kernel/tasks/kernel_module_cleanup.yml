@@ -10,6 +10,25 @@
       Unsupported pve_watchdog value '{{ pve_watchdog | default('<undefined>') }}'.
       Allowed values: none, softdog, ipmi, i6300esb, iTCO_wdt.
 
+- name: Collect service facts before disabling the HA watchdog
+  ansible.builtin.service_facts:
+  when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
+# service_facts reports systemd units as <name>.service and sysv services as <name>.
+- name: Refuse to disable the HA watchdog while PVE HA services are running
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts.services.get('pve-ha-lrm', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-lrm.service', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-crm', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-crm.service', {}).get('state') != 'running'
+    fail_msg: >-
+      PVE HA services (pve-ha-lrm/pve-ha-crm) are still running.
+      Drain and disable HA (stop pve-ha-lrm and pve-ha-crm) before setting pve_watchdog: none;
+      stopping watchdog-mux while HA is active can exit without magic-close/fencing and lose the watchdog socket.
+  when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
 - name: Remove ZFS modprobe configuration
   ansible.builtin.file:
     dest: /etc/modprobe.d/zfs.conf
