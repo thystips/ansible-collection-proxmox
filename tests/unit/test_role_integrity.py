@@ -253,9 +253,27 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         cert_cmd = next(t for t in ssl_list if "openssl x509 -in /etc/ssl/pveproxy-ssl.pem -noout -pubkey" in t.get("ansible.builtin.command", ""))
         key_cmd = next(t for t in ssl_list if "openssl pkey -in /etc/ssl/pveproxy-ssl.key -pubout" in t.get("ansible.builtin.command", ""))
         pair_assert = next(t for t in ssl_list if "ansible.builtin.assert" in t)
+        precreate_name = "Pre-create PVE SSL certificate chain and key in /etc/pve/local"
+        precreate_task = ssl_tasks[precreate_name]
+        precreate = precreate_task["ansible.builtin.file"]
+        self.assertEqual(precreate["path"], "{{ item }}")
+        self.assertEqual(precreate["state"], "touch")
+        self.assertEqual(precreate["mode"], "0640")
+        self.assertEqual(precreate["modification_time"], "preserve")
+        self.assertEqual(precreate["access_time"], "preserve")
+        for attr in ("owner", "group"):
+            self.assertNotIn(attr, precreate)
+        self.assertEqual(precreate_task["no_log"], NO_LOG)
+        self.assertEqual(precreate_task["when"], "not ansible_check_mode")
+        self.assertEqual(
+            precreate_task["with_items"],
+            ["/etc/pve/local/pveproxy-ssl.key", "/etc/pve/local/pveproxy-ssl.pem"],
+        )
+
         for validation_task in (cert_cmd, key_cmd, pair_assert):
             self.assertEqual(validation_task.get("no_log"), NO_LOG, validation_task["name"])
-            self.assertLess(ssl_names.index(validation_task["name"]), ssl_names.index("Install PVE SSL certificate chain and key"))
+            self.assertLess(ssl_names.index(validation_task["name"]), ssl_names.index(precreate_name))
+        self.assertLess(ssl_names.index(precreate_name), ssl_names.index("Install PVE SSL certificate chain and key"))
         self.assertIs(cert_cmd["changed_when"], False)
         self.assertIs(key_cmd["changed_when"], False)
 
@@ -266,6 +284,7 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         for attr in ("owner", "group", "mode"):
             self.assertNotIn(attr, final_copy)
         self.assertEqual(final_copy_task["no_log"], NO_LOG)
+        self.assertEqual(final_copy_task["when"], "not ansible_check_mode")
         self.assertEqual(final_copy_task["notify"], ["Restart pveproxy"])
 
         add_node = yaml.safe_load((ROLES / "cluster" / "tasks" / "pve_add_node.yml").read_text(encoding="utf-8"))
@@ -370,13 +389,8 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         local = self.workdir / "pve-local"
         stage.mkdir()
         local.mkdir()
-        # Simulate pmxcfs path-managed 0640 targets: ansible-core atomic_move applies
-        # umask (0644) to newly created files when no mode is set, while pmxcfs
-        # manages /etc/pve permissions by path and rejects chmod/chown.
-        for name in ("pveproxy-ssl.key", "pveproxy-ssl.pem"):
-            target = local / name
-            target.write_text("stale\n", encoding="utf-8")
-            target.chmod(0o640)
+        # Destinations start absent, as on a fresh PVE node without SSL overrides.
+        self.assertEqual(list(local.iterdir()), [])
         handler_marker = self.workdir / "pveproxy-restarted"
         raw_tasks = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
         # Raw task lists run outside a role; the leading meta: end_role guard is covered in test_role_guards.py.
@@ -417,14 +431,22 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         self.assertEqual((local / "pveproxy-ssl.key").read_text(encoding="utf-8"), key_a)
         self.assertFalse(handler_marker.exists())
 
-        # Missing destination directory must fail with a real copy error.
+        # Missing destination directory must fail before /etc/pve/local is populated.
         for path in local.iterdir():
             path.unlink()
         local.rmdir()
         rc, out = self.run_play(tasks, variables, ("-v", "--diff"), handlers=handlers)
         self.assertNotEqual(rc, 0, out)
-        self.assertIn("does not exist", out)
+        self.assertIn("could not touch target", out)
         self.assertFalse(handler_marker.exists())
+
+        # Without the pre-create task, copy's atomic_move chmods absent targets to 0666 & ~umask (0644).
+        local.mkdir()
+        no_precreate = [t for t in tasks if t.get("ansible.builtin.file", {}).get("state") != "touch"]
+        rc, out = self.run_play(no_precreate, variables, ("-v", "--diff"), handlers=handlers)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(stat.S_IMODE((local / "pveproxy-ssl.key").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE((local / "pveproxy-ssl.pem").stat().st_mode), 0o644)
 
     def test_f5_f6_ssl_check_mode_does_not_write_or_restart(self):
         key_a, cert_a = self._make_ssl_pair("check")

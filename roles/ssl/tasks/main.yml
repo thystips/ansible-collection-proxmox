@@ -42,6 +42,21 @@
   no_log: "{{ pve_no_log }}"
   when: not ansible_check_mode
 
+# pmxcfs manages /etc/pve permissions by path and rejects chmod/chown with EPERM;
+# copy's atomic_move chmods new files to 0666 & ~umask (0644), so pre-create 0640 targets.
+- name: Pre-create PVE SSL certificate chain and key in /etc/pve/local
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: touch
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  no_log: "{{ pve_no_log }}"
+  with_items:
+    - /etc/pve/local/pveproxy-ssl.key
+    - /etc/pve/local/pveproxy-ssl.pem
+  when: not ansible_check_mode
+
 - name: Install PVE SSL certificate chain and key # noqa: risky-file-permissions
   ansible.builtin.copy:
     src: "{{ item.src }}"

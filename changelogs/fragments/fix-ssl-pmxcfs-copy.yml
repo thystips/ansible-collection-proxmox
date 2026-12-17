@@ -1,7 +1,9 @@
 ---
 bugfixes:
   - >-
-    ssl role - fix certificate installation on pmxcfs by copying into
-    ``/etc/pve/local/`` with ``unsafe_writes: true`` and without
+    ssl role - fix certificate installation on fresh pmxcfs nodes by
+    pre-creating ``/etc/pve/local/pveproxy-ssl.{key,pem}`` with mode
+    ``0640`` before copying with ``unsafe_writes: true`` and without
     ``owner``/``group``/``mode``, since pmxcfs manages permissions by path
-    and rejects ``chmod``/``chown`` with ``EPERM``.
+    and rejects the umask-based ``chmod`` (``0644``) that ``copy`` runs on
+    newly created files.
