@@ -35,7 +35,7 @@ and fall back to `pve_group`'s first host.
 | `pve_zfs_create_volumes` | list | `[]` | Additional ZFS volumes to create |
 | `pve_datacenter_cfg` | dict | `{}` | Key/value options written to `/etc/pve/datacenter.cfg` |
 | `pve_metric_servers` | list | `[]` | Metric servers (Graphite/InfluxDB) via `proxmox_metric_server` |
-| `pve_no_log` | bool | `true` | Hide storage configuration output (may contain credentials) from logs |
+| `pve_no_log` | bool | `true` | Hide storage, LDAP/AD realm, and metric server output (may contain credentials) from logs |
 
 ## Example usage
 

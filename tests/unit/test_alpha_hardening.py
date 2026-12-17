@@ -105,15 +105,28 @@ class AlphaHardeningTest(unittest.TestCase):
         self.assertIs(spec["token"].get("no_log"), True)
 
     def test_realm_secret_tasks_are_no_log(self):
-        tasks = _load_tasks(TASKS_DIR / "realms_config.yml")
-        for name in (
-            "Configure domains.cfg",
-            "Select ldap-based realms with bind_password",
-            "Ensure ldap-based realm secret files exists",
-            "Update ldap-based realm secret files",
+        for filename, names in (
+            (
+                "realms_config.yml",
+                (
+                    "Configure domains.cfg",
+                    "Select ldap-based realms with bind_password",
+                    "Ensure ldap-based realm secret files exists",
+                    "Update ldap-based realm secret files",
+                ),
+            ),
+            (
+                "realms.yml",
+                (
+                    "Select ldap-based realms with sync",
+                    "Sync ldap-based realms",
+                ),
+            ),
         ):
-            with self.subTest(task=name):
-                self.assertTrue(_has_no_log(tasks[name]))
+            tasks = _load_tasks(TASKS_DIR / filename)
+            for name in names:
+                with self.subTest(file=filename, task=name):
+                    self.assertTrue(_has_no_log(tasks[name]))
 
     def test_metric_server_task_is_no_log(self):
         tasks = _load_tasks(TASKS_DIR / "metrics.yml")

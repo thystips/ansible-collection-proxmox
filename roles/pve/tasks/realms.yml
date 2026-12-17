@@ -4,6 +4,7 @@
     pve_ldap_realms_with_sync: |
       {{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap'])
                          | selectattr('sync', 'defined') }}
+  no_log: "{{ pve_no_log }}"
 
 - name: Sync ldap-based realms
   ansible.builtin.include_tasks: realms_sync.yml
@@ -14,3 +15,4 @@
     - not pve_cluster_enabled | bool or (pve_cluster_enabled | bool and inventory_hostname == _init_node)
     - pve_domains_cfg | length > 0
     - pve_ldap_realm.sync | bool
+  no_log: "{{ pve_no_log }}"
