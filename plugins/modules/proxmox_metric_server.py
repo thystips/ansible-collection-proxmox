@@ -95,10 +95,10 @@ options:
             - Only available for "influxdb" with http v2 api or Graphite TCP socket.
     max_body_size:
         type: bytes
-        default: 25000000
         description:
             - Maximum body size in bytes.
             - Only available for "influxdb" with http v2 api.
+            - PVE defaults to 25000000 bytes when omitted.
     mtu:
         type: int
         description:

@@ -19,12 +19,14 @@ options:
     name:
         required: true
         aliases: [ "user", "userid" ]
+        type: str
         description:
             - Name and realm of the user to create, e.g. C(operator@pam) and
               C(pveapi@pve).
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether the user should exist or not.
@@ -37,26 +39,32 @@ options:
     groups:
         required: false
         type: list
+        elements: str
         description:
             - Specifies a list of PVE groups that this user should belong to.
     comment:
         required: false
+        type: str
         description:
             - Optionally sets the user's comment in PVE.
     email:
         required: false
+        type: str
         description:
             - Optionally sets the user's email in PVE.
     firstname:
         required: false
+        type: str
         description:
             - Optionally sets the user's first name in PVE.
     lastname:
         required: false
+        type: str
         description:
             - Optionally sets the user's last name in PVE.
     password:
         required: false
+        type: str
         description:
             - Optionally sets the user's password in PVE. Note that this is only
               used during the creation of a user to specify their initial
@@ -110,9 +118,13 @@ RETURN = '''
 updated_fields:
     description: Fields that were modified for an existing user
     type: list
+    returned: when an existing user is modified
 user:
-    description: Information about the user fetched from PVE after this task completed.
-    type: json
+    description:
+        - Information about the user fetched from PVE after this task completed.
+        - Omitted in check mode when changes are needed.
+    type: dict
+    returned: when state=present
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -244,7 +256,7 @@ def main():
             name=dict(type='str', required=True, aliases=['user', 'userid']),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
             enable=dict(default='yes', type='bool'),
-            groups=dict(default=None, type='list'),
+            groups=dict(default=None, type='list', elements='str'),
             comment=dict(default=None, type='str'),
             email=dict(default=None, type='str'),
             firstname=dict(default=None, type='str'),

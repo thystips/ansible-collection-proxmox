@@ -1,0 +1,23 @@
+---
+bugfixes:
+  - >-
+    pvesh - return ``None`` instead of raising ``KeyError: 'data'`` when
+    ``pvesh`` exits successfully with empty stdout.
+  - >-
+    proxmox_acl - reject an empty ``roles`` list before calling PVE instead of
+    silently skipping ``state: present`` or sending an empty ``roles``
+    parameter on ``state: absent``.
+  - >-
+    proxmox_group / proxmox_pool - reuse the initial lookup when modifying an
+    existing group or pool and only re-read after a successful create or
+    update, avoiding redundant API reads on unchanged, absent, and check-mode
+    runs.
+  - >-
+    proxmox_acl, proxmox_role, proxmox_storage, proxmox_user - declare
+    ``elements: str`` on string list options so invalid non-string elements
+    fail with a clear validation error instead of a ``TypeError`` during
+    argument joining.
+trivial:
+  - >-
+    Align ``DOCUMENTATION`` and ``RETURN`` blocks with ``argument_spec``
+    across modules and reduce ``tests/sanity/ignore-2.21.txt`` ignores.

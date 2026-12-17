@@ -13,18 +13,21 @@ options:
     userid:
         required: true
         aliases: [ "user" ]
+        type: str
         description:
             - Name and realm of the user owning the token, e.g. C(pveapi@pve).
               The user must already exist.
     tokenid:
         required: true
         aliases: [ "name" ]
+        type: str
         description:
             - Identifier of the token, e.g. C(terraform). The full token ID
               will be C(userid!tokenid).
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether the token should exist or not.
@@ -83,15 +86,21 @@ RETURN = '''
 full_tokenid:
     description: The full token ID, in the C(userid!tokenid) format.
     type: str
+    returned: always
 value:
     description: The token secret. Only returned when the token was created.
     type: str
+    returned: when a new token is created
 updated_fields:
     description: Fields that were modified for an existing token.
     type: list
+    returned: when an existing token is modified
 token:
-    description: Information about the token fetched from PVE after this task completed.
+    description:
+        - Information about the token fetched from PVE after this task completed.
+        - Omitted in check mode when changes are needed.
     type: dict
+    returned: when state=present
 '''
 
 from ansible.module_utils.basic import AnsibleModule

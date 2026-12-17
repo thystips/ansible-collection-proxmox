@@ -19,16 +19,19 @@ options:
     name:
         required: true
         aliases: [ "group", "groupid" ]
+        type: str
         description:
             - Name of the PVE group to manage.
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether the group should exist or not.
     comment:
         required: false
+        type: str
         description:
             - Optionally sets the group's comment in PVE.
 
@@ -50,9 +53,13 @@ RETURN = '''
 updated_fields:
     description: Fields that were modified for an existing group
     type: list
+    returned: when an existing group is modified
 group:
-    description: Information about the group fetched from PVE after this task completed.
-    type: json
+    description:
+        - Information about the group fetched from PVE after this task completed.
+        - Omitted in check mode when changes are needed.
+    type: dict
+    returned: when state=present
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -92,8 +99,7 @@ class ProxmoxGroup(object):
         except ProxmoxShellError as e:
             return (False, e.message)
 
-    def modify_group(self):
-        lookup = self.lookup()
+    def modify_group(self, lookup):
         staged_group = {}
 
         if self.comment is not None:
@@ -141,8 +147,10 @@ def main():
     result['name'] = group.name
     result['state'] = group.state
 
+    lookup = group.lookup()
+
     if group.state == 'absent':
-        if group.lookup() is not None:
+        if lookup is not None:
             if module.check_mode:
                 module.exit_json(changed=True)
 
@@ -150,24 +158,28 @@ def main():
 
             if error is not None:
                 module.fail_json(name=group.name, msg=error)
+            lookup = None
     elif group.state == 'present':
-        if not group.lookup():
+        if not lookup:
             if module.check_mode:
                 module.exit_json(changed=True)
 
             (changed, error) = group.create_group()
+            if error is None:
+                lookup = group.lookup()
         else:
             # modify group (note: this function is check mode aware)
-            (updated_fields, error) = group.modify_group()
+            (updated_fields, error) = group.modify_group(lookup)
 
             if updated_fields:
                 changed = True
                 result['updated_fields'] = updated_fields
+                if error is None:
+                    lookup = group.lookup()
 
         if error is not None:
             module.fail_json(name=group.name, msg=error)
 
-    lookup = group.lookup()
     if lookup is not None:
         result['group'] = lookup
 

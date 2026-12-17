@@ -83,7 +83,7 @@ def get(resource):
         return None
 
     if response["status"] == 200:
-        return response["data"]
+        return response.get("data")
 
     raise ProxmoxShellError(response)
 

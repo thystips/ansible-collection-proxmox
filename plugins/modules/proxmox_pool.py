@@ -19,16 +19,19 @@ options:
     name:
         required: true
         aliases: [ "pool", "poolid" ]
+        type: str
         description:
             - Name of the PVE pool to manage.
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether the pool should exist or not.
     comment:
         required: false
+        type: str
         description:
             - Optionally sets the pool's comment in PVE.
 
@@ -50,9 +53,13 @@ RETURN = '''
 updated_fields:
     description: Fields that were modified for an existing pool
     type: list
+    returned: when an existing pool is modified
 pool:
-    description: Information about the pool fetched from PVE after this task completed.
-    type: json
+    description:
+        - Information about the pool fetched from PVE after this task completed.
+        - Omitted in check mode when changes are needed.
+    type: dict
+    returned: when state=present
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -92,8 +99,7 @@ class ProxmoxPool(object):
         except ProxmoxShellError as e:
             return (False, e.message)
 
-    def modify_pool(self):
-        lookup = self.lookup()
+    def modify_pool(self, lookup):
         staged_pool = {}
 
         if self.comment is not None:
@@ -141,8 +147,10 @@ def main():
     result['name'] = pool.name
     result['state'] = pool.state
 
+    lookup = pool.lookup()
+
     if pool.state == 'absent':
-        if pool.lookup() is not None:
+        if lookup is not None:
             if module.check_mode:
                 module.exit_json(changed=True)
 
@@ -150,24 +158,28 @@ def main():
 
             if error is not None:
                 module.fail_json(name=pool.name, msg=error)
+            lookup = None
     elif pool.state == 'present':
-        if not pool.lookup():
+        if not lookup:
             if module.check_mode:
                 module.exit_json(changed=True)
 
             (changed, error) = pool.create_pool()
+            if error is None:
+                lookup = pool.lookup()
         else:
             # modify pool (note: this function is check mode aware)
-            (updated_fields, error) = pool.modify_pool()
+            (updated_fields, error) = pool.modify_pool(lookup)
 
             if updated_fields:
                 changed = True
                 result['updated_fields'] = updated_fields
+                if error is None:
+                    lookup = pool.lookup()
 
         if error is not None:
             module.fail_json(name=pool.name, msg=error)
 
-    lookup = pool.lookup()
     if lookup is not None:
         result['pool'] = lookup
 

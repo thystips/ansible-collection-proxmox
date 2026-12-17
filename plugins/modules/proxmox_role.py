@@ -16,16 +16,19 @@ description:
 options:
     name:
         required: true
+        type: str
         description:
             - name of the role.
     privileges:
         required: true
         type: list
+        elements: str
         description:
             - Specifies a list of PVE privileges for the given role.
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether this role should exist or not.
@@ -143,7 +146,7 @@ def main():
     module = AnsibleModule(
         argument_spec=dict(
             name=dict(type='str', required=True),
-            privileges=dict(type='list', required=True),
+            privileges=dict(type='list', elements='str', required=True),
             state=dict(default='present', choices=['present', 'absent'], type='str')
         ),
         supports_check_mode=True

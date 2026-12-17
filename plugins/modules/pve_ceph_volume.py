@@ -23,15 +23,18 @@ options:
             - The ceph cluster name.
         required: false
         default: ceph
+        type: str
     data:
         description:
             - The logical volume name or device to use for the OSD data.
             - If omitted, all OSDs in the cluster are listed.
         required: false
+        type: str
     data_vg:
         description:
             - If data is a lv, this must be the name of the volume group it belongs to.
         required: false
+        type: str
 
 author:
     - Andrew Schoen (@andrewschoen)

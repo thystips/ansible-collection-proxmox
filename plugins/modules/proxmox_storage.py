@@ -26,7 +26,7 @@ options:
         required: true
         aliases: [ "storagetype" ]
         type: str
-        choices: [ "dir", "nfs", "rbd", "lvm", "lvmthin", "cephfs", "zfspool", "btrfs" ]
+        choices: [ "dir", "nfs", "rbd", "lvm", "lvmthin", "cephfs", "zfspool", "btrfs", "pbs", "cifs" ]
         description:
             - Type of storage, must be supported by Proxmox.
     disable:
@@ -45,9 +45,9 @@ options:
         aliases: [ "storagecontent" ]
         type: list
         elements: str
-        choices: [ "images", "rootdir", "vztmpl", "backup", "iso", "snippets" ]
         description:
             - Contents supported by the storage, not all storage types support all content types.
+            - Common values are C(images), C(rootdir), C(vztmpl), C(backup), C(iso) and C(snippets).
             - Required when O(state=present).
     nodes:
         required: false
@@ -89,16 +89,43 @@ options:
         type: str
         description:
             - User name (RBD) who access to ceph cluster.
+    datastore:
+        required: false
+        type: str
+        description:
+            - Datastore name on the Proxmox Backup Server.
+            - Required when O(type=pbs).
+    encryption_key:
+        required: false
+        type: raw
+        description:
+            - Encryption key for Proxmox Backup Server, either C(autogen) or a JSON string or dictionary.
+            - Only sent on storage creation.
+    fingerprint:
+        required: false
+        type: str
+        description:
+            - SHA-256 fingerprint of the Proxmox Backup Server certificate, as colon-separated hex pairs.
+    master_pubkey:
+        required: false
+        type: str
+        description:
+            - Master public key for Proxmox Backup Server key recovery.
+            - Requires O(encryption_key).
+    password:
+        required: false
+        type: str
+        description:
+            - Password for C(pbs), C(cifs) or C(rbd) storage.
+            - Only sent on storage creation.
     krbd:
         required: false
         type: bool
-        default: false
         description:
             - Always access rbd through krbd kernel module.
     maxfiles:
         required: false
         type: int
-        default: 0
         description:
             - Maximal number of backup files per VM. 0 for unlimited.
             - Deprecated, use O(prune_backups) instead. Replace either by C(keep-last) or, in case C(maxfiles) was C(0) for unlimited retention, by C(keep-all).
@@ -114,6 +141,7 @@ options:
         suboptions:
             option:
                 required: true
+                type: str
                 choices:
                     - keep-all
                     - keep-last
@@ -137,6 +165,7 @@ options:
                     - "C(keep-yearly): Keep backups for the last n years. If there is more than one backup for a single year, only the latest is kept."
             value:
                 required: true
+                type: raw
                 description:
                     - The number of backups to keep.
                     - For C(keep-all) option, this value must be a C(bool). For all other options, this value must be an C(int).
@@ -179,7 +208,6 @@ options:
     snapshot_as_volume_chain:
         required: false
         type: bool
-        default: false
         description:
             - Enable support for creating storage-vendor agnostic snapshot through volume backing-chains.
             - Only supported for LVM storage type.
@@ -665,9 +693,9 @@ def main():
         name=dict(type='str', required=True, aliases=['storage', 'storageid']),
         state=dict(default='present', choices=['present', 'absent'], type='str'),
         # Globally applicable PVE API arguments
-        content=dict(type='list', required=False, aliases=['storagecontent']),
+        content=dict(type='list', elements='str', required=False, aliases=['storagecontent']),
         disable=dict(required=False, type='bool', default=False),
-        nodes=dict(type='list', required=False, default=None),
+        nodes=dict(type='list', elements='str', required=False, default=None),
         shared=dict(type='bool', required=False, default=None),
         type=dict(type='str', required=True, aliases=['storagetype'],
                   choices=["dir", "nfs", "rbd", "lvm", "lvmthin", "cephfs",
@@ -681,7 +709,7 @@ def main():
         path=dict(default=None, required=False, type='str'),
         data_pool=dict(default=None, type='str', required=False),
         pool=dict(default=None, type='str', required=False),
-        monhost=dict(default=None, type='list', required=False),
+        monhost=dict(default=None, type='list', elements='str', required=False),
         username=dict(default=None, type='str', required=False),
         krbd=dict(default=None, type='bool', required=False),
         maxfiles=dict(default=None, type='int', required=False),

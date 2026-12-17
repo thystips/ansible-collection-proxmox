@@ -18,6 +18,7 @@ options:
     query:
         required: true
         aliases: [ "name" ]
+        type: str
         description:
             - Specifies what resource to query
 
@@ -41,7 +42,8 @@ EXAMPLES = '''
 RETURN = '''
 response:
     description: JSON response from pvesh provided by a query
-    type: json
+    type: raw
+    returned: always
 '''
 
 from ansible.module_utils.basic import AnsibleModule
