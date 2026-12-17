@@ -122,7 +122,7 @@ updated_fields:
 user:
     description:
         - Information about the user fetched from PVE after this task completed.
-        - Omitted in check mode when changes are needed.
+        - Omitted in check mode.
     type: dict
     returned: when state=present
 '''

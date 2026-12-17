@@ -57,7 +57,7 @@ updated_fields:
 group:
     description:
         - Information about the group fetched from PVE after this task completed.
-        - Omitted in check mode when changes are needed.
+        - Omitted in check mode.
     type: dict
     returned: when state=present
 '''

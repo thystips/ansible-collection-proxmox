@@ -14,9 +14,8 @@ bugfixes:
     runs.
   - >-
     proxmox_acl, proxmox_role, proxmox_storage, proxmox_user - declare
-    ``elements: str`` on string list options so invalid non-string elements
-    fail with a clear validation error instead of a ``TypeError`` during
-    argument joining.
+    ``elements: str`` on string list options so Ansible normalizes elements
+    to strings and avoids a local ``TypeError`` during argument joining.
 trivial:
   - >-
     Align ``DOCUMENTATION`` and ``RETURN`` blocks with ``argument_spec``
