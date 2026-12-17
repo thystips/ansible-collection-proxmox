@@ -1,8 +1,17 @@
 """Static contract checks for CI workflows, Vagrant packaging, and metadata."""
 
 import fnmatch
+import os
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     import yaml
@@ -11,6 +20,27 @@ except ImportError:
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".forgejo" / "workflows"
+CHECKOUT_SHA = "11d5960a326750d5838078e36cf38b85af677262"  # v4.4.0
+ACT_IMAGE = (
+    "ghcr.io/catthehacker/ubuntu:act-24.04@"
+    "sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741"
+)
+GALAXY_DEPENDENCIES = {
+    "ansible.posix": ">=2.2.2,<3",
+    "community.general": ">=14.0.1,<15",
+    "ansible.utils": ">=6.1.1,<7",
+}
+ROLES = (
+    "ceph",
+    "cluster",
+    "install",
+    "kernel",
+    "pcie",
+    "proxmox",
+    "pve",
+    "repository",
+    "ssl",
+)
 
 
 def _load_yaml(path):
@@ -45,8 +75,44 @@ class CiPackagingContractsTest(unittest.TestCase):
         for line in run.splitlines():
             if "ansible-galaxy collection build" in line and "| tee" in line:
                 self.assertIn("2>&1 | tee", line)
-        self.assertIn("if grep -E '^\\[WARNING\\]:' build.log; then", run)
+        self.assertIn(
+            "if grep -E $'^(\\033\\[[0-9;]*m)*\\[WARNING\\]:' build.log; then", run
+        )
         self.assertNotIn('grep -i "warning"', run)
+
+    def test_ci_build_warning_gate_handles_ansi_and_python_warnings(self):
+        run = _step_run(
+            _steps("ci.yml", "build-and-syntax-check"),
+            "Build the collection (fail on Ansible collection warnings)",
+        )
+        gate = run[run.index("if grep") :]
+        cases = {
+            "plain-warning": ("[WARNING]: fake packaging issue\n", 1),
+            "ansi-warning": ("\x1b[1;35m[WARNING]: fake packaging issue\x1b[0m\n", 1),
+            "multi-ansi-warning": (
+                "\x1b[0m\x1b[1m\x1b[35m[WARNING]: fake packaging issue\x1b[0m\n",
+                1,
+            ),
+            "python-deprecation": (
+                "site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: "
+                "CryptographyDeprecationWarning: DSA is deprecated\n"
+                "  from cryptography.hazmat.primitives.asymmetric.dsa import (\n",
+                0,
+            ),
+            "clean": ("Created collection artifact\n", 0),
+        }
+        for label, (content, expected_rc) in cases.items():
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as tmp:
+                    Path(tmp, "build.log").write_text(content, encoding="utf-8")
+                    result = subprocess.run(
+                        ["bash", "-c", gate],
+                        cwd=tmp,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, expected_rc, result.stdout)
 
     def test_workflows_pin_ansible_versions_and_keep_sanity_aligned(self):
         for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
@@ -56,10 +122,15 @@ class CiPackagingContractsTest(unittest.TestCase):
                     run = step.get("run", "")
                     if "pip install" not in run:
                         continue
+                    tokens = shlex.split(run)
                     if "ansible-core" in run:
-                        self.assertIn('"ansible-core~=2.21.0"', run, workflow_path.name)
+                        self.assertIn("ansible-core~=2.21.0", tokens, workflow_path.name)
                     if "ansible-lint" in run:
-                        self.assertIn('"ansible-lint~=26.6.0"', run, workflow_path.name)
+                        self.assertIn("ansible-lint~=26.6.0", tokens, workflow_path.name)
+                    if "jmespath" in run:
+                        self.assertIn("jmespath==1.1.0", tokens, workflow_path.name)
+                    if "pyyaml" in run.lower():
+                        self.assertIn("pyyaml==6.0.5", tokens, workflow_path.name)
 
         ci_text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("tests/sanity/ignore-X.Y.txt", ci_text)
@@ -133,6 +204,277 @@ class CiPackagingContractsTest(unittest.TestCase):
 
         lint_ignore = (REPO_ROOT / ".ansible-lint-ignore").read_text(encoding="utf-8")
         self.assertNotIn("roles/proxmox/handlers/main.yml", lint_ignore)
+
+    def test_workflows_restrict_permissions_and_checkout_credentials(self):
+        workflow_paths = sorted(WORKFLOWS.glob("*.yml"))
+        self.assertEqual(len(workflow_paths), 3)
+        checkout_count = 0
+        for workflow_path in workflow_paths:
+            workflow = _load_yaml(workflow_path)
+            self.assertEqual(
+                workflow.get("permissions"), {"contents": "read"}, workflow_path.name
+            )
+            for job in workflow["jobs"].values():
+                self.assertNotIn("permissions", job, workflow_path.name)
+                for step in job["steps"]:
+                    if step.get("uses", "").startswith("actions/checkout@"):
+                        checkout_count += 1
+                        self.assertIs(
+                            step.get("with", {}).get("persist-credentials"),
+                            False,
+                            workflow_path.name,
+                        )
+        self.assertEqual(checkout_count, 4)
+
+    def test_workflows_pin_action_sha_and_container_digest(self):
+        self.assertFalse((REPO_ROOT / ".github" / "dependabot.yml").exists())
+        for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
+            workflow = _load_yaml(workflow_path)
+            raw = workflow_path.read_text(encoding="utf-8")
+            uses_lines = [
+                line.strip()
+                for line in raw.splitlines()
+                if line.strip().startswith("uses:")
+            ]
+            self.assertEqual(len(uses_lines), len(workflow["jobs"]), workflow_path.name)
+            for line in uses_lines:
+                self.assertEqual(line, "uses: actions/checkout@%s # v4.4.0" % CHECKOUT_SHA)
+            for job in workflow["jobs"].values():
+                self.assertEqual(job.get("container"), ACT_IMAGE, workflow_path.name)
+                for step in job["steps"]:
+                    if "uses" in step:
+                        self.assertRegex(step["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+
+    def test_dependency_metadata_matches_tested_floors(self):
+        runtime = _load_yaml(REPO_ROOT / "meta" / "runtime.yml")
+        self.assertEqual(runtime["requires_ansible"], ">=2.21.0")
+        lint_config = _load_yaml(REPO_ROOT / ".ansible-lint.yml")
+        self.assertIn("2.21.", lint_config["supported_ansible_also"])
+        galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
+        self.assertEqual(galaxy["dependencies"], GALAXY_DEPENDENCIES)
+        for role in ROLES:
+            meta = _load_yaml(REPO_ROOT / "roles" / role / "meta" / "main.yml")
+            self.assertEqual(meta["galaxy_info"]["min_ansible_version"], "2.21", role)
+        self.assertIn(
+            "Ansible >= 2.21 ", (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        )
+
+        expected_specs = [
+            ("%s:%s" % (name, spec), '"%s:%s"' % (name, spec))
+            for name, spec in GALAXY_DEPENDENCIES.items()
+        ]
+        for workflow_name, job_name in (
+            ("ci.yml", "build-and-syntax-check"),
+            ("lint.yml", "ansible-lint"),
+        ):
+            run = _step_run(_steps(workflow_name, job_name), "Install dependent collections")
+            tokens = shlex.split(run)
+            for token, quoted in expected_specs:
+                self.assertIn(quoted, run, workflow_name)
+                self.assertIn(token, tokens, workflow_name)
+            for name in GALAXY_DEPENDENCIES:
+                self.assertNotIn(name, tokens, workflow_name)
+
+        sanity_run = _step_run(
+            _steps("ci.yml", "sanity-and-unit-tests"),
+            "Install collection providing json_query for role unit tests",
+        )
+        self.assertIn('"community.general:>=14.0.1,<15"', sanity_run)
+        self.assertIn("community.general:>=14.0.1,<15", shlex.split(sanity_run))
+        for scenario in ("default", "vm"):
+            molecule = _load_yaml(
+                REPO_ROOT / "extensions" / "molecule" / scenario / "molecule.yml"
+            )
+            command = molecule["dependency"]["command"]
+            self.assertIn('"community.general:>=14.0.1,<15"', command, scenario)
+            tokens = shlex.split(command)
+            self.assertIn("community.general:>=14.0.1,<15", tokens, scenario)
+            self.assertIn("${MOLECULE_PROJECT_DIRECTORY}", tokens, scenario)
+            self.assertNotIn("community.general", tokens, scenario)
+
+    def test_galaxy_publish_uses_token_file_without_argv_or_interpolation(self):
+        for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
+            for job in _load_yaml(workflow_path)["jobs"].values():
+                for step in job["steps"]:
+                    self.assertNotIn("${{", step.get("run", ""), workflow_path.name)
+
+        publish = next(
+            step
+            for step in _steps("galaxy.yml", "publish")
+            if step["name"] == "Publish the collection to Galaxy"
+        )
+        self.assertEqual(
+            publish.get("env"), {"GALAXY_API_KEY": "${{ secrets.GALAXY_API_KEY }}"}
+        )
+        self.assertNotIn("--token", publish["run"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            ansible_dir = home / ".ansible"
+            ansible_dir.mkdir(parents=True)
+            os.chmod(ansible_dir, 0o777)
+            token_file = ansible_dir / "galaxy_token"
+            token_file.write_text("token: stale\n", encoding="utf-8")
+            os.chmod(token_file, 0o644)
+            (root / "thystips-proxmox-2.0.0-alpha.1.tar.gz").write_bytes(b"fake")
+
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            stub = bin_dir / "ansible-galaxy"
+            stub.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGV_OUT"\n', encoding="utf-8"
+            )
+            stub.chmod(0o755)
+
+            fake_token = "fake-galaxy-token-0123456789abcdef"
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "GALAXY_API_KEY": fake_token,
+                "PATH": "%s:%s" % (bin_dir, os.environ["PATH"]),
+                "ARGV_OUT": str(root / "argv.txt"),
+            }
+            result = subprocess.run(
+                ["bash", "-c", publish["run"]],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            argv = (root / "argv.txt").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(
+                argv,
+                ["collection", "publish", "thystips-proxmox-2.0.0-alpha.1.tar.gz"],
+            )
+            for output in (result.stdout, result.stderr, "\n".join(argv)):
+                self.assertNotIn(fake_token, output)
+            self.assertEqual(stat.S_IMODE(ansible_dir.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(token_file.stat().st_mode), 0o600)
+            self.assertEqual(
+                yaml.safe_load(token_file.read_text(encoding="utf-8")),
+                {"token": fake_token},
+            )
+            try:
+                from ansible.galaxy.token import GalaxyToken
+            except ImportError:
+                GalaxyToken = None
+            if GalaxyToken is not None:
+                with mock.patch(
+                    "ansible.galaxy.token.C.GALAXY_TOKEN_PATH", str(token_file)
+                ):
+                    self.assertEqual(
+                        GalaxyToken().headers(),
+                        {"Authorization": "Token %s" % fake_token},
+                    )
+
+    def test_build_log_and_secret_exclusions_in_gitignore_and_tarball(self):
+        gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for pattern in ("build.log", "*.key", "*.pem", ".env", ".env.*", "secrets/"):
+            self.assertIn(pattern, gitignore)
+
+        galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
+        build_ignore = galaxy["build_ignore"]
+        for pattern in (
+            "build.log",
+            "*.key",
+            "*.pem",
+            ".env",
+            ".env.*",
+            "*/.env",
+            "*/.env.*",
+            "secrets",
+            "*/secrets",
+        ):
+            self.assertIn(pattern, build_ignore)
+
+        fake_paths = [
+            "build.log",
+            ".env",
+            ".env.local",
+            "root.key",
+            "root.pem",
+            "secrets/token.txt",
+            "roles/pve/.env",
+            "roles/pve/.env.prod",
+            "roles/pve/secrets/nested.key",
+            "roles/ssl/files/fake.key",
+            "roles/ssl/files/fake.pem",
+            "roles/proxmox/secrets/deep/token.txt",
+        ]
+        apt_keys = [
+            "roles/repository/files/proxmox-release-bookworm.gpg",
+            "roles/repository/files/proxmox-release-trixie.gpg",
+            "roles/repository/files/proxmox-ve-release-6.x.asc",
+            "roles/repository/files/proxmox-ve-release-7.x.asc",
+        ]
+        check = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "check-ignore", "--no-index", "--stdin"],
+            input="\n".join(fake_paths) + "\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertEqual(set(check.stdout.splitlines()), set(fake_paths))
+        check_public = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "check-ignore", "--no-index", "--stdin"],
+            input="\n".join(apt_keys) + "\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(check_public.returncode, 1, check_public.stdout)
+
+        ansible_galaxy = Path(sys.executable).with_name("ansible-galaxy")
+        if not ansible_galaxy.is_file():
+            self.skipTest("ansible-galaxy is required for the real tarball build")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            shutil.copytree(
+                REPO_ROOT,
+                src,
+                ignore=shutil.ignore_patterns(
+                    ".git", ".ansible", "__pycache__", "*.tar.gz"
+                ),
+            )
+            for rel in fake_paths:
+                target = src / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("fake secret material\n", encoding="utf-8")
+            out = root / "out"
+            out.mkdir()
+            home = root / "home"
+            home.mkdir()
+            build = subprocess.run(
+                [
+                    str(ansible_galaxy),
+                    "collection",
+                    "build",
+                    "--force",
+                    "--output-path",
+                    str(out),
+                ],
+                cwd=src,
+                env={**os.environ, "HOME": str(home)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            tarballs = list(out.glob("thystips-proxmox-*.tar.gz"))
+            self.assertEqual(len(tarballs), 1)
+            with tarfile.open(tarballs[0], "r:gz") as tar:
+                names = set(tar.getnames())
+            for rel in fake_paths:
+                self.assertNotIn(rel, names)
+            for directory in ("secrets", "roles/pve/secrets", "roles/proxmox/secrets"):
+                self.assertNotIn(directory, names)
+            for rel in apt_keys + ["LICENSE", "LICENSE_IMPORTS", "README.md"]:
+                self.assertIn(rel, names)
 
 
 if __name__ == "__main__":

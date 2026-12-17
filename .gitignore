@@ -17,4 +17,12 @@ extensions/molecule/**/files/
 **/__pycache__
 
 *.tar.gz
+build.log
 tests/vagrant/collections/
+
+# Local secrets, TLS private keys and environment files
+*.key
+*.pem
+.env
+.env.*
+secrets/

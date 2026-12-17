@@ -17,6 +17,10 @@ skip_list:
   #   of the collection; the prefix convention is part of its public API.
   - var-naming[no-role-prefix]
 
+# ansible-lint 26.6.0 predates ansible-core 2.21 in its default support list.
+supported_ansible_also:
+  - "2.21."
+
 exclude_paths:
   - .github/
   - .forgejo/

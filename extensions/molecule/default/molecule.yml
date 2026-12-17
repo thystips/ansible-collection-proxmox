@@ -18,9 +18,8 @@ dependency:
   # Install the collection under test from the working tree into
   # ~/.ansible/collections so `thystips.proxmox.*` resolves during the run.
   # community.general provides the `incus` connection plugin used in
-  # host_vars below (present since community.general 8.2.0; 13.4.0 is the
-  # oldest version known to carry the current option set).
-  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" community.general --force
+  # host_vars below; keep the tested floor aligned with galaxy.yml.
+  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" "community.general:>=14.0.1,<15" --force
 
 driver:
   name: default

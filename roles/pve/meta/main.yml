@@ -9,7 +9,7 @@ galaxy_info:
   description: Manage Proxmox VE via its API - pools, roles, groups, users, ACLs, authentication realms, storage, datacenter options and metric servers
   license: MIT
 
-  min_ansible_version: "2.15"
+  min_ansible_version: "2.21"
 
   platforms:
     - name: Debian

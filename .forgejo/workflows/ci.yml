@@ -14,27 +14,34 @@ name: ci
     branches:
       - feat/collection
 
+permissions:
+  contents: read
+
 jobs:
   build-and-syntax-check:
     runs-on: ubuntu-latest
-    container: ghcr.io/catthehacker/ubuntu:act-24.04
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Install ansible-core and jmespath
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" jmespath
+        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" "jmespath==1.1.0"
 
       - name: Install dependent collections
         run: >-
           ansible-galaxy collection install
-          ansible.posix community.general ansible.utils
+          "ansible.posix:>=2.2.2,<3"
+          "community.general:>=14.0.1,<15"
+          "ansible.utils:>=6.1.1,<7"
 
       - name: Build the collection (fail on Ansible collection warnings)
         run: |
           set -o pipefail
           ansible-galaxy collection build --force 2>&1 | tee build.log
-          if grep -E '^\[WARNING\]:' build.log; then
+          if grep -E $'^(\033\[[0-9;]*m)*\[WARNING\]:' build.log; then
             echo "::error::collection build emitted warnings"
             exit 1
           fi
@@ -63,19 +70,21 @@ jobs:
 
   sanity-and-unit-tests:
     runs-on: ubuntu-latest
-    container: ghcr.io/catthehacker/ubuntu:act-24.04
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # ansible-core 2.21 supports Python 3.12 (Ubuntu 24.04) and matches
       # tests/sanity/ignore-2.21.txt. Bumping ansible-core to a new minor
       # requires adding the matching tests/sanity/ignore-X.Y.txt file.
       - name: Install ansible-core, PyYAML and jmespath
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" pyyaml jmespath
+        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" "pyyaml==6.0.5" "jmespath==1.1.0"
 
       - name: Install collection providing json_query for role unit tests
-        run: ansible-galaxy collection install community.general
+        run: ansible-galaxy collection install "community.general:>=14.0.1,<15"
 
       - name: Run unit tests
         run: python3 -m unittest discover -s tests/unit -v

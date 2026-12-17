@@ -54,7 +54,7 @@ mapping and the deprecation roadmap.
 
 ## Requirements
 
-- Ansible >= 2.15 (see `meta/runtime.yml`)
+- Ansible >= 2.21 (see `meta/runtime.yml`)
 - Target hosts: Debian buster/bullseye/bookworm/trixie (see the role README for the
   full support matrix)
 

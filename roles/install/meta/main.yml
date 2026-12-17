@@ -9,7 +9,7 @@ galaxy_info:
   description: Install Proxmox VE - variable loading, package facts, repository setup, dist/system upgrades, kernel pinning and PVE package installation
   license: MIT
 
-  min_ansible_version: "2.15"
+  min_ansible_version: "2.21"
 
   platforms:
     - name: Debian
