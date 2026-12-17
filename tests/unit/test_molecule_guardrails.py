@@ -125,6 +125,13 @@ class MoleculeGuardrailsTest(unittest.TestCase):
     def test_prepare_keeps_ha_stopped_for_none_watchdog(self):
         task_name = "Prevent PVE HA services from starting during package installation"
         ha_units = ("pve-ha-lrm", "pve-ha-lrm.service", "pve-ha-crm", "pve-ha-crm.service")
+        expected_script = (
+            "#!/bin/sh\n"
+            'case "$1" in\n'
+            "    pve-ha-lrm|pve-ha-lrm.service|pve-ha-crm|pve-ha-crm.service) exit 101 ;;\n"
+            "esac\n"
+            "exit 0\n"
+        )
 
         for scenario in INSTANCES:
             with self.subTest(scenario=scenario):
@@ -138,6 +145,18 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                     self.assertNotIn("policy-rc.d", str(play[0]["tasks"]))
                     self.assertEqual(play[1]["hosts"], "pve")
                     self.assertIs(play[1]["become"], True)
+                    stat = _task_named(play[1], "Check for an existing invoke-rc.d policy")
+                    self.assertEqual(
+                        stat["ansible.builtin.stat"], {"path": "/usr/sbin/policy-rc.d"}
+                    )
+                    self.assertEqual(stat["register"], "_policy_rc_d")
+                    refuse = _task_named(
+                        play[1], "Refuse to overwrite an existing invoke-rc.d policy"
+                    )
+                    self.assertEqual(
+                        refuse["ansible.builtin.assert"]["that"],
+                        ["not _policy_rc_d.stat.exists"],
+                    )
                     copy_args = _task_named(play[1], task_name)["ansible.builtin.copy"]
                     self.assertEqual(copy_args["dest"], "/usr/sbin/policy-rc.d")
                     self.assertEqual(copy_args["mode"], "0755")
@@ -145,7 +164,7 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                 else:
                     self.assertIn("pve_watchdog: none", group_vars_path.read_text(encoding="utf-8"))
                     match = re.search(
-                        r"(?ms)^    - name: " + re.escape(task_name) + r"\n"
+                        r"(?m)^    - name: " + re.escape(task_name) + r"\n"
                         r"      ansible\.builtin\.copy:\n"
                         r"        dest: /usr/sbin/policy-rc\.d\n"
                         r'        mode: "0755"\n'
@@ -156,6 +175,7 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                     self.assertIsNotNone(match)
                     script = "".join(line[10:] + "\n" for line in match.group(1).splitlines())
 
+                self.assertEqual(script, expected_script)
                 self.assertTrue(script.startswith("#!/bin/sh\n"), script)
                 with tempfile.TemporaryDirectory() as tmp:
                     policy = Path(tmp) / "policy-rc.d"
