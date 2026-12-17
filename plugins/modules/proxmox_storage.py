@@ -349,6 +349,7 @@ RETURN = '''
 '''
 
 from ansible.module_utils.basic import AnsibleModule
+from ansible.module_utils.common.parameters import _return_datastructure_name
 from ansible.module_utils.common.text.converters import to_text
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
 from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
@@ -389,6 +390,7 @@ class ProxmoxStorage(object):
         # Remaining PVE API arguments (depending on type) past this point
         self.datastore = module.params['datastore']
         self.encryption_key = module.params['encryption_key']
+        self.encryption_key_secrets = []
         self.master_pubkey = module.params['master_pubkey']
         self.fingerprint = module.params['fingerprint']
         self.password = module.params['password']
@@ -419,6 +421,8 @@ class ProxmoxStorage(object):
         self.share = module.params['share']
 
         # Validate the parameters given to us
+        if '/' in self.name or self.name.startswith('-'):
+            self.module.fail_json(msg="Invalid 'name': must not contain '/' or start with '-'.")
         fingerprint_re = re.compile('^([A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}$')
         if self.fingerprint is not None and not fingerprint_re.match(self.fingerprint):
             self.module.fail_json(msg=(f"fingerprint must be of the format, "
@@ -437,9 +441,12 @@ class ProxmoxStorage(object):
                                               "'backup' content type.")
                 try:
                     if self.encryption_key not in ["autogen", None]:
-                        if isinstance(self.encryption_key, dict):
+                        if isinstance(self.encryption_key, str):
+                            # no_log registers JSON strings whole; register leaves for core >= 2.22.
+                            self.encryption_key_secrets = list(_return_datastructure_name(parse_json(self.encryption_key)))
+                            pvesh.register_secrets(self.encryption_key_secrets)
+                        elif isinstance(self.encryption_key, dict):
                             self.encryption_key = to_json(self.encryption_key)
-                        parse_json(self.encryption_key)
                 except JSONDecodeError:
                     self.module.fail_json(msg=("encryption_key needs to be valid "
                                                "JSON or set to 'autogen'."))
@@ -594,7 +601,13 @@ class ProxmoxStorage(object):
             pvesh.create("storage", storage=self.name, **new_storage)
             return None
         except ProxmoxShellError as e:
-            return e.message
+            # Scrub leaves echoed in reformatted JSON errors, including on core < 2.22.
+            message = e.message
+            secrets = sorted((to_text(s) for s in self.encryption_key_secrets), key=len, reverse=True)
+            for secret in secrets:
+                if secret:
+                    message = message.replace(secret, '********')
+            return message
 
     @staticmethod
     def normalize_list(value):

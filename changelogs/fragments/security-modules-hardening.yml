@@ -1,0 +1,18 @@
+---
+security_fixes:
+  - >-
+    proxmox_user_token - register newly created token secrets with the
+    ansible-core >= 2.22 controller masker while keeping ``value`` intact;
+    document that task-level ``no_log=true`` is required on older cores.
+  - >-
+    proxmox_storage - register ``encryption_key`` JSON string leaves with the
+    ansible-core >= 2.22 controller masker without altering the string sent to
+    PVE, and scrub leaves from reformatted JSON error echoes on all cores.
+  - >-
+    proxmox_user, proxmox_group, proxmox_pool, proxmox_role,
+    proxmox_metric_server, proxmox_storage, proxmox_user_token - reject ``/``
+    and leading ``-`` in single-segment API identifiers before calling pvesh.
+  - >-
+    proxmox_query - reject empty or leading ``-`` queries and pass the
+    normalized path to pvesh; pve_ceph_volume - reject leading ``-`` in
+    ``cluster``, ``data`` and ``data_vg`` before running ceph-volume.

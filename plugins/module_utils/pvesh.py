@@ -5,6 +5,21 @@ import re
 
 from ansible.module_utils.common.text.converters import to_text
 
+try:
+    from ansible.module_utils.secrets import register_secrets as _core_register_secrets
+except ImportError:  # ansible-core < 2.22
+    _core_register_secrets = None
+
+
+def register_secrets(values):
+    """Register dynamically discovered secrets with the ansible-core >= 2.22 masker.
+
+    Older cores only scrub argument_spec no_log values in module output; tasks
+    returning newly generated secrets must set task-level no_log=true.
+    """
+    if _core_register_secrets is not None:
+        _core_register_secrets([value for value in values if value])
+
 
 class ProxmoxShellError(Exception):
     """Exception raised when an unexpected response code is thrown from pvesh."""

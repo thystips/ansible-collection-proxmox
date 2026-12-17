@@ -106,6 +106,11 @@ def run_module():
         supports_check_mode=True,
     )
 
+    for param in ('cluster', 'data', 'data_vg'):
+        value = module.params.get(param)
+        if value is not None and value.startswith('-'):
+            module.fail_json(msg="Invalid '{}': must not start with '-'.".format(param))
+
     result = dict(
         changed=False,
         stdout='',
