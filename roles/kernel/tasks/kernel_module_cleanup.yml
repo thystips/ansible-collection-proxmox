@@ -1,4 +1,15 @@
 ---
+- name: Validate pve_watchdog against the supported watchdog allowlist
+  ansible.builtin.assert:
+    that:
+      - >-
+        pve_watchdog is defined and
+        (pve_watchdog is none or pve_watchdog | lower == 'none' or
+        pve_watchdog in ['softdog', 'ipmi', 'i6300esb', 'iTCO_wdt'])
+    fail_msg: >-
+      Unsupported pve_watchdog value '{{ pve_watchdog | default('<undefined>') }}'.
+      Allowed values: none, softdog, ipmi, i6300esb, iTCO_wdt.
+
 - name: Remove ZFS modprobe configuration
   ansible.builtin.file:
     dest: /etc/modprobe.d/zfs.conf
@@ -16,11 +27,6 @@
 
 - name: Validate and re-enable the watchdog configuration
   block:
-    - name: Ensure valid watchdog
-      ansible.builtin.set_fact:
-        pve_watchdog: softdog
-      when: pve_watchdog is not defined or pve_watchdog | lower == 'none'
-
     - name: Re-enable nmi_watchdog via GRUB config
       ansible.builtin.lineinfile:
         dest: /etc/default/grub
@@ -41,10 +47,13 @@
       # Module loading from a container targets the host kernel — must be
       # skippable (ANSIBLE_SKIP_TAGS=skiponlxc, same as ipmi_watchdog/zfs).
       tags: skiponlxc
+      when: "pve_watchdog is not none and pve_watchdog | lower != 'none'"
 
     - name: Set PVE HA Manager watchdog to the configured driver
       ansible.builtin.copy:
-        content: "WATCHDOG_MODULE={{ pve_watchdog }}"
+        # Unsetting WATCHDOG_MODULE makes watchdog-mux fall back to softdog;
+        # WATCHDOG_MODULE=none disables the HA watchdog without loading a module.
+        content: "WATCHDOG_MODULE={{ 'none' if pve_watchdog is none or pve_watchdog | lower == 'none' else pve_watchdog }}"
         dest: /etc/default/pve-ha-manager
         mode: "0640"
       notify:

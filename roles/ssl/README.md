@@ -9,7 +9,7 @@ This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTip
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. It does
 nothing unless both `pve_ssl_private_key` and `pve_ssl_certificate` are
-defined.
+defined and non-empty (standalone runs exit before staging any file).
 
 ## Variables
 
@@ -26,6 +26,6 @@ defined.
   ansible.builtin.include_role:
     name: thystips.proxmox.ssl
   when:
-    - pve_ssl_private_key is defined
-    - pve_ssl_certificate is defined
+    - pve_ssl_private_key | default('') | length > 0
+    - pve_ssl_certificate | default('') | length > 0
 ```

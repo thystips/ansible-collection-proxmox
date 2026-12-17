@@ -6,7 +6,8 @@
 # Deliberately tuned for a single-node privileged container (v1):
 #   - pve_cluster_enabled: no   (pvecm asserts >= 2 hosts, corosync needs
 #                                 real links between nodes)
-#   - pve_watchdog: none        (ipmi_watchdog cannot be modprobe'd here)
+#   - pve_watchdog: none        (disables the HA watchdog: no modprobe is
+#                                 run in the container)
 #   - pve_zfs_enabled: no       (no zpool possible in a container; the
 #                                 modprobe is tagged `skiponlxc`)
 #   - pve_ceph_enabled: false   (mon/osd topology impossible on one node)

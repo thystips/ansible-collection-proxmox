@@ -1,4 +1,10 @@
 ---
+- name: Exit when SSL private key or certificate is missing or empty
+  ansible.builtin.meta: end_role
+  when: >
+    (pve_ssl_private_key is not defined or not pve_ssl_private_key) or
+    (pve_ssl_certificate is not defined or not pve_ssl_certificate)
+
 - name: Copy PVE SSL certificate chain and key to /etc/ssl
   ansible.builtin.copy:
     content: "{{ item.content }}"

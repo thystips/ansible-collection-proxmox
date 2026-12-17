@@ -31,7 +31,7 @@ and fall back to `pve_group`'s first host.
 | `pve_user_tokens` | list | `[]` | User API tokens to manage via `proxmox_user_token`; secrets of newly created tokens are exposed in the `pve_user_token_secrets` fact |
 | `pve_acls` | list | `[]` | ACLs to manage via `proxmox_acl` |
 | `pve_domains_cfg` | list | `[]` | Authentication realms written to `/etc/pve/domains.cfg`; entries with `sync` enabled are synced via `pveum realm sync` |
-| `pve_storages` | list | `[]` | Storages to configure via `proxmox_storage`; `zfspool` entries also create the root dataset (e.g. `rpool/data`) in an existing ZFS pool via `community.general.zfs` (the zpool on disk must already exist) |
+| `pve_storages` | list | `[]` | Storages to configure via `proxmox_storage` (including `prune_backups` and PBS `master_pubkey`); `zfspool` entries also create the root dataset (e.g. `rpool/data`) in an existing ZFS pool via `community.general.zfs` (the zpool on disk must already exist) |
 | `pve_zfs_create_volumes` | list | `[]` | Additional ZFS volumes to create |
 | `pve_datacenter_cfg` | dict | `{}` | Key/value options written to `/etc/pve/datacenter.cfg` |
 | `pve_metric_servers` | list | `[]` | Metric servers (Graphite/InfluxDB) via `proxmox_metric_server` |

@@ -14,7 +14,7 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_reboot_on_kernel_update` | bool | `false` | Reboot the node when a newer PVE kernel is installed |
 | `pve_reboot_on_kernel_update_delay` | int | `60` | Pre/post reboot delay (seconds) for the kernel-update reboot |
 | `pve_remove_old_kernels` | bool | `true` | Remove old Debian/PVE kernel packages |
-| `pve_watchdog` | string | `none` | Watchdog driver for the PVE HA Manager (`softdog`, `ipmi`, `none`, …) |
+| `pve_watchdog` | string | `none` | PVE HA Manager watchdog: `none` (disable), `softdog`, `ipmi`, `i6300esb` or `iTCO_wdt` (validated before any write) |
 | `pve_watchdog_ipmi_action` | string | `power_cycle` | `action` parameter of the `ipmi_watchdog` module |
 | `pve_watchdog_ipmi_timeout` | int | `10` | `timeout` parameter of the `ipmi_watchdog` module |
 | `pve_zfs_enabled` | bool | `no` | Load the ZFS module and write its modprobe configuration |
@@ -31,6 +31,20 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_pcie_report_msrs` | bool | `true` | Set `kvm report_ignored_msrs` |
 | `pve_cluster_enabled` | bool | `no` | Throttle kernel-update reboots across the cluster |
 | `pve_hooks` | dict | `{}` | Optional hooks; `zfs_post_install` runs after ZFS configuration |
+
+### Watchdog
+
+`pve_watchdog` is validated against the allowlist above before any file is
+written; unknown values fail the play explicitly.
+
+- `none` (default) writes `WATCHDOG_MODULE=none` to `/etc/default/pve-ha-manager`
+  and loads no kernel module. The file is not deleted because `watchdog-mux`
+  falls back to loading `softdog` when `WATCHDOG_MODULE` is unset.
+- `softdog`, `i6300esb` and `iTCO_wdt` load the named kernel module and set
+  `WATCHDOG_MODULE` accordingly (`iTCO_wdt` is the hardware watchdog module
+  documented in the Proxmox VE HA guide).
+- `ipmi` disables the NMI watchdog, loads `ipmi_watchdog` with the `pve_watchdog_ipmi_*`
+  parameters below and sets `WATCHDOG_MODULE=ipmi_watchdog`.
 
 ## Example usage
 
