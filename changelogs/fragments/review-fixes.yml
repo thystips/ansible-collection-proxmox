@@ -22,7 +22,7 @@ minor_changes:
   - >-
     galaxy.yml - extend ``build_ignore`` (``.forgejo``, ``.ansible``,
     ``*.tar.gz``, ``__pycache__``) so CI and local cache files stay out of
-    the built tarball. The documentation URL now points at the ``main``
+    the built tarball. The documentation URL now points at the ``feat/collection``
     branch.
   - >-
     changelogs - add ``changelogs/config.yaml`` so ``antsibull-changelog

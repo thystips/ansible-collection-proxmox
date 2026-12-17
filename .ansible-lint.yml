@@ -20,8 +20,8 @@ skip_list:
 exclude_paths:
   - .github/
   - .forgejo/
-  # Legacy upstream test harness (lae/travis era, references lae.proxmox and
-  # lae.travis-lxc). Not part of the shipped collection (galaxy.yml
-  # build_ignore excludes tests/) and slated for rework; vagrant local
-  # testing uses tests/vagrant/{package_role,provision}.yml instead.
+  # Unit, sanity and Vagrant harness files are not shipped collection content
+  # (galaxy.yml build_ignore excludes tests/). Molecule scenarios under
+  # extensions/molecule/ and Vagrant under tests/vagrant/ replace the old
+  # upstream Travis/LXC harness.
   - tests/

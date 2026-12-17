@@ -1031,8 +1031,22 @@ While this error is outside the scope of this role to fix, please open an issue 
 ## Developer Notes
 
 When developing new features or fixing something in this role, you can test out
-your changes by using Vagrant (only libvirt is supported currently). The
-playbook can be found in `tests/vagrant` (so be sure to modify group variables
+your changes with Molecule (local Incus) or Vagrant (only libvirt is supported
+currently). Neither harness runs in CI; run them locally on a test machine.
+
+The Molecule scenarios under `extensions/molecule/` apply the full umbrella role
+on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
+
+  - `PVE_MOLECULE_ALLOW_PRIVILEGED=1 molecule test -s default` runs in a
+    privileged Incus container for fast iteration; kernel module loads are
+    skipped (`ANSIBLE_SKIP_TAGS=skiponlxc`). Use only on a dedicated host.
+  - `molecule test -s vm` runs in an Incus VM with a dedicated kernel
+    (`/dev/kvm` required) and exercises kernel/watchdog tasks without skipped tags.
+
+Both scenarios pin `ansible_incus_remote: local` and refuse to adopt existing
+instances; see the root `README.md` ("Tests Molecule") for prerequisites.
+
+The multi-node Vagrant harness playbook can be found in `tests/vagrant` (so be sure to modify group variables
 as needed). Be sure to test any changes on all supported versions of Debian (update the
 Vagrantfile locally to use `debian/bookworm64`, `debian/bullseye64`, or `debian/buster64`) before submitting a PR.
 

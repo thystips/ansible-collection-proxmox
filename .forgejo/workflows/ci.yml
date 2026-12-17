@@ -23,18 +23,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install ansible-core and jmespath
-        run: pip install --break-system-packages --ignore-installed ansible-core jmespath
+        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" jmespath
 
       - name: Install dependent collections
         run: >-
           ansible-galaxy collection install
           ansible.posix community.general ansible.utils
 
-      - name: Build the collection (fail on any warning)
+      - name: Build the collection (fail on Ansible collection warnings)
         run: |
           set -o pipefail
-          ansible-galaxy collection build --force | tee build.log
-          if grep -i "warning" build.log; then
+          ansible-galaxy collection build --force 2>&1 | tee build.log
+          if grep -E '^\[WARNING\]:' build.log; then
             echo "::error::collection build emitted warnings"
             exit 1
           fi
@@ -69,7 +69,8 @@ jobs:
         uses: actions/checkout@v4
 
       # ansible-core 2.21 supports Python 3.12 (Ubuntu 24.04) and matches
-      # tests/sanity/ignore-2.21.txt.
+      # tests/sanity/ignore-2.21.txt. Bumping ansible-core to a new minor
+      # requires adding the matching tests/sanity/ignore-X.Y.txt file.
       - name: Install ansible-core, PyYAML and jmespath
         run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" pyyaml jmespath
 

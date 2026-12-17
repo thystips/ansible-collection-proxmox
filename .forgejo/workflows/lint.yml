@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install ansible-lint and ansible-core
-        run: pip install --break-system-packages --ignore-installed ansible-lint ansible-core
+        run: pip install --break-system-packages --ignore-installed "ansible-lint~=26.6.0" "ansible-core~=2.21.0"
 
       - name: Install dependent collections
         run: >-
