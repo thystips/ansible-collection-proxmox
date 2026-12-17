@@ -8,8 +8,8 @@
 # since the harness never reboots into the PVE kernel):
 #   - pve_cluster_enabled: no   (pvecm asserts >= 2 hosts, corosync needs
 #                                 real links between nodes)
-#   - pve_watchdog: none        (disables the HA watchdog: no modprobe is
-#                                 run in the VM either)
+#   - pve_watchdog: none        (stops and disables watchdog-mux, removes
+#                                 WATCHDOG_MODULE and unloads softdog in the VM)
 #   - pve_zfs_enabled: no       (the stock kernel has no zfs module; enable
 #                                 together with the future reboot phase
 #                                 into the PVE kernel)

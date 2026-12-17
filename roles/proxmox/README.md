@@ -206,11 +206,13 @@ other and are clustered together. Note that the PVE cluster name will be set to
 this group name as well, unless otherwise specified by `pve_cluster_clustername`.
 Leaving this undefined will default to `proxmox`.
 
-`pve_watchdog` selects the PVE HA Manager watchdog: `none` (default)
-disables the HA watchdog without loading a kernel module, `softdog` selects
-Proxmox's software watchdog, `ipmi` enables and configures the IPMI hardware
-watchdog (`ipmi_watchdog`), and `i6300esb` or `iTCO_wdt` load the corresponding
-hardware watchdog module. Any other value is rejected before writing files.
+`pve_watchdog` selects the PVE HA Manager watchdog: `none` (default, also
+unset or `null`) stops and disables `watchdog-mux`, unloads `softdog` and
+removes `WATCHDOG_MODULE` from `/etc/default/pve-ha-manager` (PVE HA then runs
+without a watchdog on the node), `softdog` selects Proxmox's software watchdog,
+`ipmi` enables and configures the IPMI hardware watchdog (`ipmi_watchdog`), and
+`i6300esb` or `iTCO_wdt` load the corresponding hardware watchdog module. Any
+other value is rejected before writing files.
 
 `pve_ssl_private_key` and `pve_ssl_certificate` point to the SSL certificates for
 pvecluster. Here, a file lookup is used to read the contents of a file in the
@@ -419,7 +421,9 @@ pve_pci_device_ids: [] # List of pci device ID's (see https://pve.proxmox.com/wi
 pve_vfio_blacklist_drivers: [] # List of device drivers to blacklist from the Proxmox host (see https://pve.proxmox.com/wiki/PCI(e)_Passthrough).
 pve_pcie_ignore_msrs: false # Set this to true if passing through to Windows machine to prevent VM crashing.
 pve_pcie_report_msrs: true # Set this to false to prevent dmesg system from logging msrs crash reports.
-pve_watchdog: none # Disable the HA watchdog (default). Set to "softdog" for Proxmox's software watchdog, or "ipmi", "i6300esb", "iTCO_wdt" for a hardware watchdog.
+# Disable the HA watchdog (default): stops/disables watchdog-mux and unloads softdog.
+# Set to "softdog" for Proxmox's software watchdog, or "ipmi", "i6300esb", "iTCO_wdt" for a hardware watchdog.
+pve_watchdog: none
 pve_watchdog_ipmi_action: power_cycle # Can be one of "reset", "power_cycle", and "power_off".
 pve_watchdog_ipmi_timeout: 10 # Number of seconds the watchdog should wait
 pve_zfs_enabled: no # Specifies whether or not to install and configure ZFS packages

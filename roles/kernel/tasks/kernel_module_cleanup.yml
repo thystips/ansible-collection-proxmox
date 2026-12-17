@@ -25,7 +25,7 @@
     state: absent
   when: "not pve_zfs_enabled | bool"
 
-- name: Validate and re-enable the watchdog configuration
+- name: Configure the non-IPMI watchdog
   block:
     - name: Re-enable nmi_watchdog via GRUB config
       ansible.builtin.lineinfile:
@@ -39,6 +39,29 @@
         dest: /etc/modprobe.d/ipmi_watchdog.conf
         state: absent
 
+    # WATCHDOG_MODULE=none still lets watchdog-mux open an existing /dev/watchdog;
+    # stop and disable it before unloading softdog, and never restart it here.
+    - name: Disable the HA watchdog when no driver is configured
+      block:
+        - name: Stop and disable watchdog-mux
+          ansible.builtin.service:
+            name: watchdog-mux
+            state: stopped
+            enabled: false
+
+        - name: Unload softdog watchdog module
+          community.general.modprobe:
+            name: softdog
+            state: absent
+          tags: skiponlxc
+
+        - name: Remove WATCHDOG_MODULE from PVE HA Manager configuration
+          ansible.builtin.lineinfile:
+            dest: /etc/default/pve-ha-manager
+            regexp: '^WATCHDOG_MODULE='
+            state: absent
+      when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
     - name: Load watchdog driver
       community.general.modprobe:
         name: "{{ pve_watchdog }}"
@@ -51,13 +74,14 @@
 
     - name: Set PVE HA Manager watchdog to the configured driver
       ansible.builtin.copy:
-        # Unsetting WATCHDOG_MODULE makes watchdog-mux fall back to softdog;
-        # WATCHDOG_MODULE=none disables the HA watchdog without loading a module.
-        content: "WATCHDOG_MODULE={{ 'none' if pve_watchdog is none or pve_watchdog | lower == 'none' else pve_watchdog }}"
+        # watchdog-mux falls back to softdog when WATCHDOG_MODULE is unset,
+        # so only driver names may be written here (never 'none').
+        content: "WATCHDOG_MODULE={{ pve_watchdog }}"
         dest: /etc/default/pve-ha-manager
         mode: "0640"
       notify:
         - Restart watchdog-mux
+      when: "pve_watchdog is not none and pve_watchdog | lower != 'none'"
   when: "pve_watchdog != 'ipmi'"
 
 - name: Modify vfio IOMMU references and configuration in default grub

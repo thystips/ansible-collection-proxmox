@@ -26,6 +26,6 @@ defined and non-empty (standalone runs exit before staging any file).
   ansible.builtin.include_role:
     name: thystips.proxmox.ssl
   when:
-    - pve_ssl_private_key | default('') | length > 0
-    - pve_ssl_certificate | default('') | length > 0
+    - pve_ssl_private_key | default('', true) | length > 0
+    - pve_ssl_certificate | default('', true) | length > 0
 ```

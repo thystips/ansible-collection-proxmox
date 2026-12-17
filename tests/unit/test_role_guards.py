@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -44,14 +45,74 @@ module = AnsibleModule(
 name = module.params["name"]
 state = module.params["state"]
 params = module.params["params"]
-with open("/proc/modules", encoding="utf-8") as fh:
-    loaded = any(line.startswith(name.replace("-", "_") + " ") for line in fh)
+loaded_file = os.environ.get("FAKE_MODPROBE_LOADED")
+if loaded_file:
+    with open(loaded_file, encoding="utf-8") as fh:
+        loaded = name in fh.read().splitlines()
+else:
+    with open("/proc/modules", encoding="utf-8") as fh:
+        loaded = any(line.startswith(name.replace("-", "_") + " ") for line in fh)
 if state == "present" or loaded:
     with open(os.environ["FAKE_MODPROBE_LOG"], "a", encoding="utf-8") as fh:
         fh.write(" ".join(part for part in (state, name, params) if part) + "\\n")
+    if os.environ.get("FAKE_ORDER_LOG"):
+        with open(os.environ["FAKE_ORDER_LOG"], "a", encoding="utf-8") as fh:
+            fh.write("modprobe %s %s\\n" % (state, name))
 if state == "present" and (name == "none" or name.startswith("bogus")):
     module.fail_json(msg="modprobe: FATAL: Module %s not found." % name)
-module.exit_json(changed=state == "present")
+if loaded_file and not module.check_mode:
+    with open(loaded_file, encoding="utf-8") as fh:
+        modules = set(fh.read().splitlines())
+    if state == "present":
+        modules.add(name)
+    else:
+        modules.discard(name)
+    with open(loaded_file, "w", encoding="utf-8") as fh:
+        fh.write("".join("%s\\n" % mod for mod in sorted(modules)))
+changed = ((state == "present" and not loaded) or (state == "absent" and loaded)) if loaded_file else (state == "present")
+module.exit_json(changed=changed)
+'''
+
+FAKE_SERVICE_MODULE = '''"""Hermetic stand-in for ansible.builtin.service (never calls systemctl/service)."""
+import json
+import os
+from ansible.module_utils.basic import AnsibleModule
+
+module = AnsibleModule(
+    argument_spec={
+        "name": {"type": "str", "required": True},
+        "state": {"type": "str", "choices": ["started", "stopped", "restarted", "reloaded"]},
+        "enabled": {"type": "bool"},
+    },
+    supports_check_mode=True,
+)
+name = module.params["name"]
+state = module.params["state"]
+enabled = module.params["enabled"]
+state_file = os.environ["FAKE_SERVICE_STATE"]
+with open(state_file, encoding="utf-8") as fh:
+    current = json.load(fh)
+actions = []
+if enabled is not None and current["enabled"] != enabled:
+    actions.append("disable" if not enabled else "enable")
+    current["enabled"] = enabled
+if state == "stopped" and current["active"]:
+    actions.append("stop")
+    current["active"] = False
+elif state == "started" and not current["active"]:
+    actions.append("start")
+    current["active"] = True
+if actions:
+    with open(os.environ["FAKE_SERVICE_LOG"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"name": name, "state": state, "enabled": enabled}) + "\\n")
+    if os.environ.get("FAKE_ORDER_LOG"):
+        with open(os.environ["FAKE_ORDER_LOG"], "a", encoding="utf-8") as fh:
+            for action in actions:
+                fh.write("service %s %s\\n" % (name, action))
+if actions and not module.check_mode:
+    with open(state_file, "w", encoding="utf-8") as fh:
+        json.dump(current, fh)
+module.exit_json(changed=bool(actions))
 '''
 
 FAKE_TOOL = '''#!/usr/bin/env bash
@@ -111,6 +172,18 @@ def _rewrite_tmp(value, replacements):
     return value
 
 
+def _use_fake_service(value):
+    """Route ansible.builtin.service to the hermetic fake module in the /tmp collection."""
+    if isinstance(value, dict):
+        return {
+            ("thystips.proxmox.fake_service" if key == "ansible.builtin.service" else key): _use_fake_service(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_use_fake_service(item) for item in value]
+    return value
+
+
 def _eval_when(templar, when, variables):
     conditions = when if isinstance(when, list) else [when]
     scoped = templar.copy_with_new_env(available_variables=variables)
@@ -135,7 +208,7 @@ class RoleGuardsTest(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def make_skeleton(self, roles, replacements=None, storage_mock=False, mock_modprobe=False):
+    def make_skeleton(self, roles, replacements=None, storage_mock=False, mock_modprobe=False, mock_service=False):
         """Copy roles into a /tmp collection tree so include_role never touches host /etc."""
         colls_root = self.workdir / "colls" / "ansible_collections"
         coll = colls_root / "thystips" / "proxmox"
@@ -149,11 +222,17 @@ class RoleGuardsTest(unittest.TestCase):
                     data = _rewrite_tmp(
                         yaml.safe_load(task_file.read_text(encoding="utf-8")), replacements
                     )
+                    if mock_service:
+                        data = _use_fake_service(data)
                     task_file.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
         if mock_modprobe:
             modprobe_dir = colls_root / "community" / "general" / "plugins" / "modules"
             modprobe_dir.mkdir(parents=True, exist_ok=True)
             (modprobe_dir / "modprobe.py").write_text(FAKE_MODPROBE_MODULE, encoding="utf-8")
+        if mock_service:
+            modules = coll / "plugins" / "modules"
+            modules.mkdir(parents=True, exist_ok=True)
+            (modules / "fake_service.py").write_text(FAKE_SERVICE_MODULE, encoding="utf-8")
         if storage_mock:
             module_utils = coll / "plugins" / "module_utils"
             module_utils.mkdir(parents=True, exist_ok=True)
@@ -209,7 +288,9 @@ class RoleGuardsTest(unittest.TestCase):
             text=True,
             check=False,
         )
-        return proc.returncode, proc.stdout + proc.stderr
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("DEPRECATION WARNING", output, output)
+        return proc.returncode, output
 
     def include_role_task(self, role, tasks_from=None):
         task = {"name": "Include %s" % role, "ansible.builtin.include_role": {"name": "thystips.proxmox.%s" % role}}
@@ -278,7 +359,12 @@ class RoleGuardsTest(unittest.TestCase):
         env = {"FAKE_TOOL_LOG": str(tool_log)}
         task = self.include_role_task("pcie")
 
-        for extra_vars in ({}, {"pve_pcie_passthrough_enabled": False}, {"pve_pcie_passthrough_enabled": "false"}):
+        for extra_vars in (
+            {},
+            {"pve_pcie_passthrough_enabled": False},
+            {"pve_pcie_passthrough_enabled": "false"},
+            {"pve_pcie_passthrough_enabled": None},
+        ):
             with self.subTest(disabled=extra_vars):
                 rc, out = self.run_play(
                     [task],
@@ -312,6 +398,27 @@ class RoleGuardsTest(unittest.TestCase):
         calls = tool_log.read_text(encoding="utf-8")
         self.assertIn("update-grub", calls)
         self.assertIn("update-initramfs", calls)
+
+    def test_ssl_null_conditions_static(self):
+        readme = (ROLES / "ssl" / "README.md").read_text(encoding="utf-8")
+        example = readme.split("## Example", 1)[1].split("```yaml", 1)[1].split("```", 1)[0]
+        readme_when = yaml.safe_load(example)[0]["when"]
+        umbrella = yaml.safe_load((ROLES / "proxmox" / "tasks" / "main.yml").read_text(encoding="utf-8"))
+        umbrella_when = next(t["when"] for t in umbrella if t["name"] == "Manage PVE TLS certificate")
+        for label, when in (("ssl README", readme_when), ("proxmox umbrella", umbrella_when)):
+            for key, cert, expected in (
+                (None, None, False),
+                (None, "cert", False),
+                ("key", None, False),
+                ("", "cert", False),
+                ("key", "", False),
+                ("key", "cert", True),
+            ):
+                with self.subTest(source=label, key=key, cert=cert):
+                    self.assertEqual(
+                        _eval_when(self.templar, when, {"pve_ssl_private_key": key, "pve_ssl_certificate": cert}),
+                        expected,
+                    )
 
     def _make_ssl_pair(self, name):
         key = self.workdir / ("%s.key" % name)
@@ -403,6 +510,132 @@ class RoleGuardsTest(unittest.TestCase):
                 variables = {} if value == "__missing__" else {"pve_watchdog": value}
                 self.assertEqual(_eval_when(self.templar, check, variables), expected, tasks[0])
 
+    def test_watchdog_disable_static(self):
+        raw = yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8"))
+        flat = list(_walk_tasks(raw))
+        services = [t for t in flat if "ansible.builtin.service" in t]
+        self.assertEqual(len(services), 1)
+        stop_task = services[0]
+        self.assertEqual(
+            stop_task["ansible.builtin.service"],
+            {"name": "watchdog-mux", "state": "stopped", "enabled": False},
+        )
+        unloads = [
+            t for t in flat
+            if t.get("community.general.modprobe", {}).get("name") == "softdog"
+            and t["community.general.modprobe"].get("state") == "absent"
+        ]
+        self.assertEqual(len(unloads), 1)
+        self.assertIn("skiponlxc", unloads[0].get("tags", []))
+        self.assertLess(flat.index(stop_task), flat.index(unloads[0]), "watchdog-mux must stop before softdog unload")
+
+        removals = [
+            t for t in flat
+            if "ansible.builtin.lineinfile" in t
+            and t["ansible.builtin.lineinfile"].get("dest") == "/etc/default/pve-ha-manager"
+        ]
+        self.assertEqual(len(removals), 1)
+        self.assertEqual(removals[0]["ansible.builtin.lineinfile"]["state"], "absent")
+        self.assertTrue(re.search(removals[0]["ansible.builtin.lineinfile"]["regexp"], "WATCHDOG_MODULE=softdog"))
+        for task in (stop_task, unloads[0], removals[0]):
+            self.assertNotIn("notify", task)
+
+        copies = [
+            t for t in flat
+            if t.get("ansible.builtin.copy", {}).get("dest") == "/etc/default/pve-ha-manager"
+        ]
+        self.assertEqual(len(copies), 1)
+        self.assertEqual(copies[0]["ansible.builtin.copy"]["content"], "WATCHDOG_MODULE={{ pve_watchdog }}")
+        for value in (None, "none", "None"):
+            self.assertFalse(_eval_when(self.templar, copies[0]["when"], {"pve_watchdog": value}))
+        self.assertTrue(_eval_when(self.templar, copies[0]["when"], {"pve_watchdog": "softdog"}))
+        for task in flat:
+            self.assertNotIn("WATCHDOG_MODULE=none", yaml.safe_dump(task))
+
+    def test_watchdog_disable_runtime(self):
+        etc = self.workdir / "etc"
+        for sub in ("default", "modprobe.d", "modules-load.d"):
+            (etc / sub).mkdir(parents=True)
+        (etc / "default" / "grub").write_text('GRUB_CMDLINE_LINUX=""\n', encoding="utf-8")
+        (etc / "modules").write_text("# modules\n", encoding="utf-8")
+        modprobe_log = self.workdir / "modprobe.log"
+        loaded_file = self.workdir / "loaded-modules"
+        service_state = self.workdir / "service-state.json"
+        service_log = self.workdir / "service.log"
+        order_log = self.workdir / "order.log"
+        coll = self.make_skeleton(
+            ["kernel"],
+            {"/etc/default/grub": str(etc / "default" / "grub"),
+             "/etc/default/pve-ha-manager": str(etc / "default" / "pve-ha-manager"),
+             "/etc/modprobe.d": str(etc / "modprobe.d"),
+             "/etc/modules-load.d": str(etc / "modules-load.d"),
+             "/etc/modules": str(etc / "modules")},
+            mock_modprobe=True,
+            mock_service=True,
+        )
+        env = {
+            "FAKE_MODPROBE_LOG": str(modprobe_log),
+            "FAKE_MODPROBE_LOADED": str(loaded_file),
+            "FAKE_SERVICE_STATE": str(service_state),
+            "FAKE_SERVICE_LOG": str(service_log),
+            "FAKE_ORDER_LOG": str(order_log),
+        }
+        wd_restarted = self.workdir / "wd-restarted"
+        handlers = [
+            {"name": "Restart watchdog-mux", "ansible.builtin.file": {"path": str(wd_restarted), "state": "touch"}},
+            {"name": "Update GRUB", "ansible.builtin.file": {"path": str(self.workdir / "grub-updated"), "state": "touch"}},
+            {"name": "Update initramfs", "ansible.builtin.file": {"path": str(self.workdir / "initramfs-updated"), "state": "touch"}},
+        ]
+        ha_file = etc / "default" / "pve-ha-manager"
+        task = self.include_role_task("kernel", tasks_from="kernel_module_cleanup.yml")
+
+        def reset_running_softdog(ha_content):
+            loaded_file.write_text("softdog\n", encoding="utf-8")
+            service_state.write_text(json.dumps({"active": True, "enabled": True}), encoding="utf-8")
+            ha_file.write_text(ha_content, encoding="utf-8")
+            modprobe_log.unlink(missing_ok=True)
+            service_log.unlink(missing_ok=True)
+            order_log.unlink(missing_ok=True)
+            wd_restarted.unlink(missing_ok=True)
+
+        def read_lines(path):
+            return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+        # 1. Default (pve_watchdog omitted -> role default 'none'): stop+disable before softdog unload, no restart.
+        reset_running_softdog("# keep me\nWATCHDOG_MODULE=softdog\n")
+        rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read_lines(order_log), [
+            "service watchdog-mux disable",
+            "service watchdog-mux stop",
+            "modprobe absent softdog",
+        ])
+        service_calls = [json.loads(line) for line in read_lines(service_log)]
+        self.assertEqual(service_calls, [{"name": "watchdog-mux", "state": "stopped", "enabled": False}])
+        self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "# keep me\n")
+        self.assertFalse(wd_restarted.exists(), "disable path must not notify Restart watchdog-mux")
+
+        # 2. Idempotence: second run changes nothing and issues no service/modprobe calls.
+        rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertEqual(len(read_lines(service_log)), 1)
+        self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
+        self.assertFalse(wd_restarted.exists())
+
+        # 3. Explicit null and 'None' (case-insensitive) remove a leftover WATCHDOG_MODULE line without restart.
+        for value in (None, "None"):
+            with self.subTest(pve_watchdog=value):
+                reset_running_softdog("WATCHDOG_MODULE=i6300esb\n")
+                rc, out = self.run_play(
+                    [task], {"pve_watchdog": value}, handlers=handlers, extra_env=env, collections=coll.parents[2],
+                )
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
+                self.assertNotIn("WATCHDOG_MODULE", ha_file.read_text(encoding="utf-8"))
+                self.assertFalse(wd_restarted.exists())
+
     def test_watchdog_cleanup_runtime(self):
         etc = self.workdir / "etc"
         for sub in ("default", "modprobe.d", "modules-load.d"):
@@ -410,8 +643,14 @@ class RoleGuardsTest(unittest.TestCase):
         (etc / "default" / "grub").write_text('GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nmi_watchdog=0"\n', encoding="utf-8")
         (etc / "modules").write_text("# modules\n", encoding="utf-8")
         modprobe_log = self.workdir / "modprobe.log"
-        coll = self.make_skeleton([], mock_modprobe=True)
-        env = {"FAKE_MODPROBE_LOG": str(modprobe_log)}
+        service_state = self.workdir / "service-state.json"
+        service_state.write_text(json.dumps({"active": False, "enabled": False}), encoding="utf-8")
+        coll = self.make_skeleton([], mock_modprobe=True, mock_service=True)
+        env = {
+            "FAKE_MODPROBE_LOG": str(modprobe_log),
+            "FAKE_SERVICE_STATE": str(service_state),
+            "FAKE_SERVICE_LOG": str(self.workdir / "service.log"),
+        }
         handlers = [
             {"name": "Restart watchdog-mux", "ansible.builtin.file": {"path": str(self.workdir / "wd-restarted"), "state": "touch"}},
             {"name": "Update GRUB", "ansible.builtin.file": {"path": str(self.workdir / "grub-updated"), "state": "touch"}},
@@ -424,10 +663,10 @@ class RoleGuardsTest(unittest.TestCase):
             "/etc/modules-load.d": str(etc / "modules-load.d"),
             "/etc/modules": str(etc / "modules"),
         }
-        cleanup_tasks = _rewrite_tmp(
+        cleanup_tasks = _use_fake_service(_rewrite_tmp(
             yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8")),
             replacements,
-        )
+        ))
         raw_ipmi = yaml.safe_load((ROLES / "kernel" / "tasks" / "ipmi_watchdog.yml").read_text(encoding="utf-8"))
         disable_nmi = yaml.safe_load((ROLES / "kernel" / "tasks" / "disable_nmi_watchdog.yml").read_text(encoding="utf-8"))
         expanded_ipmi = []
@@ -445,8 +684,9 @@ class RoleGuardsTest(unittest.TestCase):
 
         rc, out = self.run_play(cleanup_tasks, defaults, handlers=handlers, extra_env=env, collections=coll.parents[2])
         self.assertEqual(rc, 0, out)
-        self.assertEqual(modprobe_calls(), [], "pve_watchdog=none must not modprobe softdog or none")
-        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=none")
+        self.assertEqual(modprobe_calls(), [], "pve_watchdog=none must not load softdog or none")
+        self.assertFalse(ha_file.exists(), "pve_watchdog=none must not write WATCHDOG_MODULE=none")
+        self.assertFalse((self.workdir / "wd-restarted").exists())
 
         for driver in ("softdog", "i6300esb", "iTCO_wdt"):
             with self.subTest(driver=driver):
@@ -484,6 +724,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("Unsupported pve_watchdog", out)
         self.assertEqual(modprobe_calls(), [])
+        self.assertFalse((self.workdir / "service.log").exists())
         self.assertFalse(ha_file.exists())
         self.assertTrue(zfs_conf.exists())
         self.assertEqual((etc / "default" / "grub").read_text(encoding="utf-8"), grub_before)
