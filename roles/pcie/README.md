@@ -6,7 +6,7 @@ MSR handling, unsafe interrupt remapping), the required module list in
 `/etc/modules`, and GVT-g mediated device support. Runs `update-grub` and
 `update-initramfs` when the configuration changes.
 
-This role is part of the [`thystips.proxmox`](https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/)
+This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. It does
 nothing unless `pve_pcie_passthrough_enabled` is `true`.

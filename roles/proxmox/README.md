@@ -375,12 +375,14 @@ serially during a maintenance period.) It will also enable the IPMI watchdog.
       become: True
       roles:
         - role: geerlingguy.ntp
+          vars:
             ntp_manage_config: true
             ntp_servers:
               - clock.sjc.he.net,
               - clock.fmt.he.net,
               - clock.nyc.he.net
         - role: thystips.proxmox.proxmox
+          vars:
             pve_group: pve01
             pve_cluster_enabled: yes
             pve_reboot_on_kernel_update: true
