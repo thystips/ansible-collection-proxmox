@@ -214,6 +214,24 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                             self.assertEqual(res.returncode, 0, res.stderr)
                             self.assertIn("returned 101, not running", res.stderr)
 
+    def test_no_content_dir_storage_is_disabled(self):
+        for scenario in INSTANCES:
+            with self.subTest(scenario=scenario):
+                text = (SCENARIOS / scenario / "group_vars" / "all.yml").read_text(encoding="utf-8")
+                if yaml is not None:
+                    storages = yaml.safe_load(text)["pve_storages"]
+                    storage = next(s for s in storages if s["name"] == "no-content-dir")
+                    self.assertIs(storage.get("disable"), True)
+                    self.assertFalse(storage.get("content"))
+                else:
+                    match = re.search(
+                        r"(?ms)^  - name: no-content-dir\n(.*?)(?=^  - name:|\Z)",
+                        text,
+                    )
+                    self.assertIsNotNone(match)
+                    self.assertRegex(match.group(1), r"(?m)^    disable: true$")
+                    self.assertNotRegex(match.group(1), r"(?m)^    content:")
+
     def test_molecule_inventory_and_gitignore_pin_local_and_ignore_certs(self):
         molecule_yml = yaml is not None
         for scenario in INSTANCES:

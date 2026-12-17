@@ -83,6 +83,8 @@ pve_storages:
     path: /tmp/fakedir
   - name: no-content-dir
     type: dir
+    # PVE 8 activation rejects content=none ("unknown vtype 'none'"); keep disabled.
+    disable: true
     path: /tmp/fakedir2
 
 # --- ssl role ---------------------------------------------------------------
