@@ -1,7 +1,0 @@
----
-bugfixes:
-  - >-
-    install role - remove ``os-prober`` after installing the Proxmox VE
-    packages instead of before, since PVE pulls ``os-prober`` back in and
-    removing it beforehand caused a ``changed`` result on every subsequent
-    converge.

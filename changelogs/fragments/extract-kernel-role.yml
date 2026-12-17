@@ -1,7 +1,0 @@
----
-minor_changes:
-  - kernel sub-role - extract kernel management (kernel updates via the
-    collect_kernel_info module, ipmi watchdog, ZFS kernel module configuration
-    and kernel module cleanup) from the umbrella proxmox role into the new
-    thystips.proxmox.kernel sub-role. The umbrella role now includes it via
-    include_role with tasks_from, preserving order and conditions.

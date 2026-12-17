@@ -2,7 +2,7 @@
 
 ## État actuel : extraction réalisée (alpha)
 
-La collection `thystips.proxmox` (`2.0.0-alpha.1`) est la réorganisation du rôle
+La collection `thystips.proxmox` (`0.0.1-alpha.1`) est la réorganisation du rôle
 upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox). L'extraction
 des sous-rôles est déjà faite : le rôle historique n'est plus embarqué tel quel.
 

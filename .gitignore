@@ -18,6 +18,7 @@ extensions/molecule/**/files/
 
 *.tar.gz
 build.log
+changelogs/.plugin-cache.yaml
 tests/vagrant/collections/
 
 # Local secrets, TLS private keys and environment files

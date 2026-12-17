@@ -1,5 +1,0 @@
----
-minor_changes:
-  - pcie role - extracted PCIe passthrough (VFIO/IOMMU/GVT-g) configuration
-    out of the umbrella ``proxmox`` role into a new standalone
-    ``thystips.proxmox.pcie`` sub-role.

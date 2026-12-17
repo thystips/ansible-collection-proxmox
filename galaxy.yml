@@ -2,7 +2,7 @@
 # See https://docs.ansible.com/ansible/latest/dev_guide/collections_galaxy_meta.html
 namespace: thystips
 name: proxmox
-version: 2.0.0-alpha.1
+version: 0.0.1-alpha.1
 readme: README.md
 authors:
   - Musee Ullah (upstream lae.proxmox role)
@@ -45,6 +45,7 @@ build_ignore:
   - extensions
   - '*.tar.gz'
   - build.log
+  - changelogs/.plugin-cache.yaml
   - '*.key'
   - '*.pem'
   - .env

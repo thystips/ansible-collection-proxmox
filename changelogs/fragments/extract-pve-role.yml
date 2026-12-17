@@ -1,8 +1,0 @@
----
-minor_changes:
-  - pve sub-role - extract PVE API management (pools, roles, groups, users,
-    ACLs, authentication realms configuration and LDAP/AD sync, ZFS pools and
-    volumes, Proxmox storage configuration, datacenter.cfg options and metric
-    servers) from the umbrella proxmox role into the new thystips.proxmox.pve
-    sub-role. The umbrella role now includes it via include_role, preserving
-    order and conditions.
