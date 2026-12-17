@@ -431,6 +431,23 @@ class RoleGuardrailsTest(unittest.TestCase):
                         expected,
                     )
 
+    def test_install_removes_os_prober_after_pve_install(self):
+        tasks = list(_load_tasks(ROLES / "install" / "tasks" / "packages.yml").values())
+        names = [task["name"] for task in tasks]
+        self.assertEqual(names.count("Remove os-prober package"), 1)
+        self.assertLess(
+            names.index("Install Proxmox VE and related packages"),
+            names.index("Remove os-prober package"),
+        )
+        self.assertLess(
+            names.index("Remove os-prober package"),
+            names.index("Ensure Proxmox repositories configuration"),
+        )
+        self.assertEqual(
+            tasks[names.index("Remove os-prober package")]["ansible.builtin.apt"],
+            {"name": "os-prober", "state": "absent"},
+        )
+
     def test_zfs_pool_creation_only_present_and_on_allowed_nodes(self):
         task = _load_tasks(ROLES / "pve" / "tasks" / "storage.yml")["Create ZFS Pools"]
         self.assertEqual(task["community.general.zfs"]["state"], "present")

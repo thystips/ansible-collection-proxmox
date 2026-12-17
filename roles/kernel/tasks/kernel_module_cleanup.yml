@@ -59,14 +59,16 @@
         state: absent
 
     # WATCHDOG_MODULE=none still lets watchdog-mux open an existing /dev/watchdog;
-    # stop and disable it before unloading softdog, and never restart it here.
+    # stop it before unloading softdog, and never restart it here. Upstream
+    # watchdog-mux.service is static (pulled in by pve-ha-crm/pve-ha-lrm), so
+    # enabled: false always reports changed; stopping or refusing active HA
+    # above keeps HA from pulling watchdog-mux back in (never mask it).
     - name: Disable the HA watchdog when no driver is configured
       block:
-        - name: Stop and disable watchdog-mux
+        - name: Stop watchdog-mux
           ansible.builtin.service:
             name: watchdog-mux
             state: stopped
-            enabled: false
 
         - name: Unload softdog watchdog module
           community.general.modprobe:
