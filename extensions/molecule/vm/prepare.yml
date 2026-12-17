@@ -1,0 +1,80 @@
+---
+# Adapted from the upstream lae.proxmox tests/install.yml (Vagrant/LXC era):
+# generates a throwaway test CA and per-host TLS certificates on localhost,
+# then preps the VMs (CA trust, /etc/hosts fixtures) before the converge
+# installs Proxmox VE.
+
+- name: Prepare localhost (SSL test CA)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Create SSL directory for storing test secrets
+      ansible.builtin.file:
+        dest: "{{ ssl_directory }}"
+        state: directory
+        mode: "0700"
+
+    - name: Create Root CA private key
+      ansible.builtin.command: openssl genrsa -out {{ ssl_ca_key_path }} 2048
+      args:
+        creates: "{{ ssl_ca_key_path }}"
+
+    - name: Create Root CA certificate
+      ansible.builtin.command: >-
+        openssl req -x509 -new -nodes -key {{ ssl_ca_key_path }} -sha256
+        -days 1 -subj '{{ ssl_subj | replace(inventory_hostname, "molecule-test-ca") }}'
+        -out {{ ssl_ca_cert_path }}
+      args:
+        creates: "{{ ssl_ca_cert_path }}"
+
+- name: Prepare PVE nodes
+  hosts: pve
+  become: true
+  tasks:
+    # In a VM /dev/fuse comes from the VM's own kernel; the creates:
+    # guard makes this a no-op when the device node already exists.
+    - name: Create FUSE device within containers
+      ansible.builtin.command: "mknod -m 666 /dev/fuse c 10 229"
+      args:
+        creates: /dev/fuse
+
+    - name: Install Root CA certificate
+      ansible.builtin.copy:
+        src: "{{ ssl_ca_cert_path }}"
+        dest: /usr/local/share/ca-certificates/test-ca.crt
+        mode: "0644"
+
+    - name: Update CA certificate store
+      ansible.builtin.command: update-ca-certificates
+      changed_when: true
+
+    - name: Insert fixture lines in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "{{ item }}"
+      with_items:
+        - "127.0.1.1    {{ ansible_facts['fqdn'] }} {{ ansible_facts['hostname'] }}"
+        - "10.22.33.44    {{ ansible_facts['hostname'] }} {{ ansible_facts['fqdn'] }}"
+
+    - name: Generate per-host TLS material signed by the test CA
+      become: false  # never sudo on localhost when delegated from `become: true` play
+      block:
+        - name: Create host SSL private key
+          ansible.builtin.command: openssl genrsa -out {{ ssl_host_key_path }} 2048
+          args:
+            creates: "{{ ssl_host_key_path }}"
+
+        - name: Create host SSL certificate signing request
+          ansible.builtin.command: openssl req -new -key {{ ssl_host_key_path }} -subj '{{ ssl_subj }}' -out {{ ssl_host_csr_path }}
+          args:
+            creates: "{{ ssl_host_csr_path }}"
+
+        - name: Create host SSL certificate
+          ansible.builtin.command: >-
+            openssl x509 -req -in {{ ssl_host_csr_path }}
+            -CA {{ ssl_ca_cert_path }} -CAkey {{ ssl_ca_key_path }}
+            -days 1 -CAcreateserial -sha256 -out {{ ssl_host_cert_path }}
+          args:
+            creates: "{{ ssl_host_cert_path }}"
+      delegate_to: localhost

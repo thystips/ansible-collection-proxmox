@@ -1,0 +1,28 @@
+---
+# Destroy the Incus instances backing the `default` driver (runs on
+# localhost, against `local:` only). Only instances carrying this
+# scenario's `user.molecule-scenario` marker are deleted; pre-existing
+# instances with the same name are left untouched. Deleting an instance
+# also removes its config devices (e.g. the host-modules disk bind).
+
+- name: Destroy Incus instances
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    molecule_incus_scenario: default
+    molecule_incus_instances:
+      - name: pve-node1
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: "incus list local: -c n,user.molecule-scenario --format csv"
+      register: _incus_instances
+      changed_when: false
+
+    - name: Delete scenario-owned Incus instance
+      ansible.builtin.command: "incus delete --force local:{{ item.name }}"
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: (item.name ~ ',' ~ molecule_incus_scenario) in _incus_instances.stdout_lines
+      changed_when: true  # only runs when a scenario-owned instance is present
