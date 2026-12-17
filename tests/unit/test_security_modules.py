@@ -127,8 +127,8 @@ class StorageEncryptionKeyMaskingTest(unittest.TestCase):
             self.assertNotIn("scrypt", json.dumps(callback))
 
     def test_json_string_nested_leaf_reformatted_echo_masked(self):
-        nested_key = '{"kdf":{"algo":"scrypt","salt":"' + self.key_hex + '"},"data":"abc"}'
-        echo = 'backend rejected: {"data":"abc","kdf":{"salt":"' + self.key_hex + '","algo":"scrypt"}}'
+        nested_key = '{"kdf":{"algo":"scrypt","salt":"' + self.key_hex + '"},"data":"xyz"}'
+        echo = 'backend rejected: {"data":"xyz","kdf":{"salt":"' + self.key_hex + '","algo":"scrypt"}}'
         with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
                 mock.patch.object(self.module.pvesh, "create", side_effect=shell_error(400, echo)):
             code, result = run_module(self.module, dict(self.params, encryption_key=nested_key))
@@ -137,6 +137,26 @@ class StorageEncryptionKeyMaskingTest(unittest.TestCase):
         display_text, callback = controller_output(result)
         self.assertNotIn(self.key_hex, display_text)
         self.assertNotIn(self.key_hex, json.dumps(callback))
+
+    def test_json_string_unicode_escaped_leaf_echo_masked_on_controller(self):
+        leaf = "clé-secrète-9988"
+        escaped_leaf = json.dumps(leaf)[1:-1]
+        key_str = json.dumps({"kdf": "scrypt", "data": leaf})
+        echo = 'backend rejected: {"data": "' + escaped_leaf + '", "kdf": "scrypt"}'
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create", side_effect=shell_error(400, echo)), \
+                mock.patch.object(
+                    self.module.pvesh, "register_secrets",
+                    wraps=self.module.pvesh.register_secrets) as register_mock:
+            code, result = run_module(self.module, dict(self.params, encryption_key=key_str))
+
+        self.assertEqual(code, 1, result)
+        register_mock.assert_called_once_with(["scrypt", leaf])
+        display_text, callback = controller_output(result)
+        self.assertNotIn(leaf, display_text)
+        self.assertNotIn(escaped_leaf, display_text)
+        self.assertNotIn(leaf, callback["msg"])
+        self.assertNotIn(escaped_leaf, callback["msg"])
 
     def test_json_string_sent_verbatim_on_create(self):
         spaced_key = '{ "kdf" : "scrypt", "data" : "' + self.key_hex + '" }'

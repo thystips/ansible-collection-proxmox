@@ -601,12 +601,15 @@ class ProxmoxStorage(object):
             pvesh.create("storage", storage=self.name, **new_storage)
             return None
         except ProxmoxShellError as e:
-            # Scrub leaves echoed in reformatted JSON errors, including on core < 2.22.
+            # Scrub literal and JSON-escaped leaves in reformatted JSON errors, including on core < 2.22.
             message = e.message
-            secrets = sorted((to_text(s) for s in self.encryption_key_secrets), key=len, reverse=True)
-            for secret in secrets:
-                if secret:
-                    message = message.replace(secret, '********')
+            forms = set()
+            for secret in self.encryption_key_secrets:
+                literal = to_text(secret)
+                forms.update((literal, to_json(literal)[1:-1]))
+            for form in sorted(forms, key=len, reverse=True):
+                if form:
+                    message = message.replace(form, '********')
             return message
 
     @staticmethod
