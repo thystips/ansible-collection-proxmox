@@ -3,38 +3,14 @@ plugins/modules/collect_kernel_info.py pylint:ansible-bad-function # dpkg/uname 
 plugins/modules/collect_kernel_info.py validate-modules:missing-gplv3-license # collection is MIT licensed; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_acl.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_acl.py validate-modules:no-log-needed # tokens holds user!tokenid ACL subjects, not secrets; no_log would censor identifiers
-plugins/modules/proxmox_acl.py validate-modules:parameter-list-no-elements # adding elements='str' to argument_spec changes runtime type validation of existing inputs
-plugins/modules/proxmox_acl.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
 plugins/modules/proxmox_group.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_group.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_group.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned, type json); requires a dedicated documentation pass
-plugins/modules/proxmox_metric_server.py validate-modules:doc-default-does-not-match-spec # max_body_size is left unset in argument_spec so PVE applies its own default; align doc in a documentation pass
 plugins/modules/proxmox_metric_server.py validate-modules:missing-gplv3-license # MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_pool.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_pool.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_pool.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned, type json); requires a dedicated documentation pass
 plugins/modules/proxmox_query.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_query.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_query.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned, type json); requires a dedicated documentation pass
 plugins/modules/proxmox_role.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_role.py validate-modules:parameter-list-no-elements # adding elements='str' to argument_spec changes runtime type validation of existing inputs
-plugins/modules/proxmox_role.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_storage.py validate-modules:doc-choices-do-not-match-spec # content choices vary by PVE storage plugin and are not restricted in argument_spec; align doc in a documentation pass
-plugins/modules/proxmox_storage.py validate-modules:doc-default-does-not-match-spec # krbd/maxfiles/snapshot_as_volume_chain use None defaults deliberately to avoid sending type-specific flags; align doc separately
-plugins/modules/proxmox_storage.py validate-modules:doc-elements-mismatch # adding elements='str' to argument_spec changes runtime type validation of existing inputs
-plugins/modules/proxmox_storage.py validate-modules:doc-missing-type # legacy prune_backups suboption doc debt; requires a dedicated documentation pass
 plugins/modules/proxmox_storage.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_storage.py validate-modules:parameter-list-no-elements # adding elements='str' to argument_spec changes runtime type validation of existing inputs
-plugins/modules/proxmox_storage.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt for PBS/CIFS options; requires a dedicated documentation pass
-plugins/modules/proxmox_storage.py validate-modules:undocumented-parameter # PBS/CIFS options exist in argument_spec and EXAMPLES but lack option docs; requires a dedicated documentation pass
 plugins/modules/proxmox_user.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_user.py validate-modules:parameter-list-no-elements # adding elements='str' to argument_spec changes runtime type validation of existing inputs
-plugins/modules/proxmox_user.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_user.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned, type json); requires a dedicated documentation pass
 plugins/modules/proxmox_user_token.py validate-modules:missing-gplv3-license # MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_user_token.py validate-modules:no-log-needed # tokenid is a public identifier returned in full_tokenid, not the token secret (value)
-plugins/modules/proxmox_user_token.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules
-plugins/modules/proxmox_user_token.py validate-modules:return-syntax-error # legacy RETURN schema debt (missing returned keys); requires a dedicated documentation pass
 plugins/modules/pve_ceph_volume.py validate-modules:invalid-documentation # upstream author entry uses an email instead of a GitHub handle; requires author attribution check
 plugins/modules/pve_ceph_volume.py validate-modules:missing-gplv3-license # upstream Apache-2.0 module (see LICENSE_IMPORTS); adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/pve_ceph_volume.py validate-modules:parameter-type-not-in-doc # legacy DOCUMENTATION schema debt; requires a dedicated documentation pass across modules

@@ -18,33 +18,39 @@ options:
     path:
         required: true
         aliases: [ "resource" ]
+        type: str
         description:
             - Location of the resource to apply access control to.
     roles:
         required: true
         type: list
+        elements: str
         description:
             - Specifies a list of PVE roles, which contains sets of privileges,
               to allow for this access control.
     state:
         required: false
         default: "present"
+        type: str
         choices: [ "present", "absent" ]
         description:
             - Specifies whether this access control should exist or not.
     groups:
         required: false
         type: list
+        elements: str
         description:
             - Specifies a list of PVE groups to apply this access control for.
     users:
         required: false
         type: list
+        elements: str
         description:
             - Specifies a list of PVE users to apply this access control for.
     tokens:
         required: false
         type: list
+        elements: str
         description:
             - Specifies a list of PVE API tokens (in the C(userid!tokenid)
               format) to apply this access control for.
@@ -166,11 +172,11 @@ def main():
     module = AnsibleModule(
         argument_spec=dict(
             path=dict(type='str', required=True, aliases=['resource']),
-            roles=dict(type='list', required=True),
+            roles=dict(type='list', elements='str', required=True),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
-            groups=dict(default=None, type='list'),
-            users=dict(default=None, type='list'),
-            tokens=dict(default=None, type='list'),
+            groups=dict(default=None, type='list', elements='str'),
+            users=dict(default=None, type='list', elements='str'),
+            tokens=dict(default=None, type='list', elements='str'),
         ),
         required_one_of=[["groups", "users", "tokens"]],
         supports_check_mode=True
@@ -178,6 +184,8 @@ def main():
 
     if not (module.params['groups'] or module.params['users'] or module.params['tokens']):
         module.fail_json(msg="One of 'groups', 'users', or 'tokens' must contain at least one entry.")
+    if not module.params['roles']:
+        module.fail_json(msg="The 'roles' parameter must contain at least one entry.")
 
     acl = ProxmoxACL(module)
 
