@@ -10,7 +10,7 @@ ANSIBLE_METADATA = {
 DOCUMENTATION = '''
 ---
 module: proxmox_role
-short_description: Manages the Access Control List in Proxmox
+short_description: Manages roles in Proxmox
 description:
     - Creates, updates and removes Proxmox VE roles and their privileges.
 options:
@@ -67,13 +67,18 @@ class ProxmoxRole(object):
         for existing_role in self.existing_roles:
             self.roles.append(existing_role.get('roleid'))
 
+    @staticmethod
+    def format_privileges(privileges):
+        if isinstance(privileges, str):
+            privileges = privileges.split(',') if privileges else []
+        return ','.join(sorted(set(privileges)))
+
     def lookup(self):
-        self.roles = []
         for existing_role in self.existing_roles:
             if existing_role.get('roleid') == self.name:
                 args = {}
                 args['roleid'] = existing_role.get('roleid')
-                args['privs'] = ','.join(sorted(existing_role.get('privs').split(',')))
+                args['privs'] = self.format_privileges(existing_role.get('privs'))
                 return args
 
         return None
@@ -88,7 +93,7 @@ class ProxmoxRole(object):
         args = {}
         if appendKey:
             args['roleid'] = self.name
-        args['privs'] = ','.join(sorted(self.privileges))
+        args['privs'] = self.format_privileges(self.privileges)
 
         return args
 
@@ -115,18 +120,8 @@ class ProxmoxRole(object):
         error = None
 
         for key in modified_role:
-            if key not in existing_role:
+            if key not in existing_role or modified_role[key] != existing_role[key]:
                 updated_fields.append(key)
-            else:
-                new_value = modified_role.get(key)
-                old_value = existing_role.get(key)
-                if isinstance(old_value, list):
-                    old_value = ','.join(sorted(old_value))
-                if isinstance(new_value, list):
-                    new_value = ','.join(sorted(new_value))
-
-                if new_value != old_value:
-                    updated_fields.append(key)
 
         if self.module.check_mode:
             self.module.exit_json(changed=bool(updated_fields), expected_changes=updated_fields)

@@ -35,6 +35,7 @@ options:
         choices: [ "influxdb", "graphite" ]
         description:
             - Plugin type.
+            - Changing the type of an existing server is not supported; remove and recreate it.
     protocol:
         type: str
         default: "udp"
@@ -43,6 +44,7 @@ options:
             - Protocol used to send metrics.
             - '"http" and "https" are only available for "influxdb" type and using http v2 api.'
             - '"tcp" is only available for "graphite" type.'
+            - Changing the protocol of an existing server is not supported; remove and recreate it to avoid orphaned options.
     disable:
         type: bool
         default: false
@@ -71,6 +73,7 @@ options:
         default: false
         description:
             - Re-apply the token even when no other option changed.
+            - Requires O(token) to be set.
             - PVE never returns the token, so a token-only change cannot be
               detected; set this to true to force it (the task then reports
               changed on every run).
@@ -238,6 +241,16 @@ class ProxmoxMetricServer(object):
 
     def modify_server(self):
         existing_server = self.lookup()
+        if existing_server.get("type") not in (None, self.type):
+            self.module.fail_json(
+                msg="Changing the 'type' of an existing metric server is not supported; remove it (state=absent) and recreate it."
+            )
+        proto_key = "influxdbproto" if self.type == "influxdb" else "proto"
+        if existing_server.get(proto_key) not in (None, self.protocol):
+            self.module.fail_json(
+                msg="Changing the 'protocol' of an existing metric server is not supported; remove it (state=absent) and recreate it to avoid orphaned options."
+            )
+
         modified_server = self.prepare_server_args(create=False)
         updated_fields = []
         error = None
@@ -306,88 +319,81 @@ def main():
     module = AnsibleModule(
         argument_spec=module_args,
         supports_check_mode=True,
-        required_if=[
-            ["protocol", "http", ["organization", "bucket", "token"]],
-            ["protocol", "https", ["organization", "bucket", "token"]],
-        ],
-        mutually_exclusive=[
-            ("organization", "mtu"),
-            ("bucket", "mtu"),
-            ("token", "mtu"),
-            ("api_path_prefix", "mtu"),
-            ("timeout", "mtu"),
-            ("max_body_size", "mtu"),
-            ("verify_certificate", "mtu"),
-            ("organization", "path"),
-            ("bucket", "path"),
-            ("token", "path"),
-            ("api_path_prefix", "path"),
-            ("max_body_size", "path"),
-            ("verify_certificate", "path"),
-        ],
     )
 
-    if (
-        module.params["protocol"] in ["tcp", "http", "https"]
-        and module.params["mtu"] is not None
-    ):
-        module.fail_json(
-            msg="The 'mtu' parameter is only available for 'udp' protocol."
-        )
+    if module.params["state"] == "present":
+        if module.params["force_token"] and module.params["token"] is None:
+            module.fail_json(
+                msg="The 'force_token' parameter requires 'token' to be set."
+            )
 
-    if module.params["type"] == "graphite" and module.params["protocol"] not in [
-        "tcp",
-        "udp",
-    ]:
-        module.fail_json(
-            msg="The 'protocol' parameter must be 'tcp' or 'udp' for 'graphite' type."
-        )
+        if module.params["type"] == "graphite" and module.params["protocol"] not in [
+            "tcp",
+            "udp",
+        ]:
+            module.fail_json(
+                msg="The 'protocol' parameter must be 'tcp' or 'udp' for 'graphite' type."
+            )
 
-    if module.params["type"] == "influxdb" and module.params["protocol"] == "tcp":
-        module.fail_json(
-            msg="The 'protocol' parameter must be 'udp', 'http' or 'https' for 'influxdb' type."
-        )
+        if module.params["type"] == "influxdb" and module.params["protocol"] == "tcp":
+            module.fail_json(
+                msg="The 'protocol' parameter must be 'udp', 'http' or 'https' for 'influxdb' type."
+            )
 
-    if module.params["type"] == "influxdb" and module.params["path"] is not None:
-        module.fail_json(
-            msg="The 'path' parameter is only available for 'graphite' type."
-        )
+        if module.params["type"] == "influxdb" and module.params["path"] is not None:
+            module.fail_json(
+                msg="The 'path' parameter is only available for 'graphite' type."
+            )
 
-    if (
-        module.params["protocol"] in ["http", "https"]
-        and module.params["type"] == "graphite"
-    ):
-        module.fail_json(
-            msg="The 'protocol' parameter must be 'tcp' or 'udp' for 'graphite' type."
-        )
+        if module.params["protocol"] not in ["http", "https"]:
+            if any(
+                module.params.get(param) is not None
+                for param in ["organization", "bucket", "token", "api_path_prefix"]
+            ):
+                module.fail_json(
+                    msg="The 'organization', 'bucket', 'token' and 'api_path_prefix' parameters are only available for 'influxdb' with http v2 api."
+                )
+        else:
+            missing = [
+                param
+                for param in ["organization", "bucket", "token"]
+                if module.params.get(param) is None
+            ]
+            if missing:
+                module.fail_json(
+                    msg="protocol is {} but all of the following are missing: {}".format(
+                        module.params["protocol"], ", ".join(missing)
+                    )
+                )
 
-    if module.params["type"] == "graphite" and any(
-        module.params.get(param) is not None
-        for param in ["bucket", "organization", "token"]
-    ):
-        module.fail_json(
-            msg="The 'bucket', 'organization' and 'token' parameters are only available for 'influxdb' type."
-        )
+        if (
+            module.params["protocol"] in ["tcp", "http", "https"]
+            and module.params["mtu"] is not None
+        ):
+            module.fail_json(
+                msg="The 'mtu' parameter is only available for 'udp' protocol."
+            )
 
-    if module.params["protocol"] == "udp" and module.params["timeout"] is not None:
-        module.fail_json(
-            msg="The 'timeout' parameter is only available for 'influxdb' with http v2 api or Graphite TCP socket."
-        )
+        if module.params["protocol"] == "udp" and module.params["timeout"] is not None:
+            module.fail_json(
+                msg="The 'timeout' parameter is only available for 'influxdb' with http v2 api or Graphite TCP socket."
+            )
 
-    if module.params["max_body_size"] is not None and (
-        module.params["protocol"] in ["udp"] or module.params["type"] == "graphite"
-    ):
-        module.fail_json(
-            msg="The 'max_body_size' parameter is only available for 'influxdb' with http v2 api."
-        )
+        if module.params["max_body_size"] is not None and (
+            module.params["protocol"] not in ["http", "https"]
+            or module.params["type"] == "graphite"
+        ):
+            module.fail_json(
+                msg="The 'max_body_size' parameter is only available for 'influxdb' with http v2 api."
+            )
 
-    if (
-        module.params["protocol"] != "https"
-        and module.params["verify_certificate"] is not None
-    ):
-        module.fail_json(
-            msg="The 'verify_certificate' parameter is only available for 'influxdb' with https."
-        )
+        if (
+            module.params["protocol"] != "https"
+            and module.params["verify_certificate"] is not None
+        ):
+            module.fail_json(
+                msg="The 'verify_certificate' parameter is only available for 'influxdb' with https."
+            )
 
     server = ProxmoxMetricServer(module)
 
