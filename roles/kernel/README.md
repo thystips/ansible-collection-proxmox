@@ -14,7 +14,7 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_reboot_on_kernel_update` | bool | `false` | Reboot the node when a newer PVE kernel is installed |
 | `pve_reboot_on_kernel_update_delay` | int | `60` | Pre/post reboot delay (seconds) for the kernel-update reboot |
 | `pve_remove_old_kernels` | bool | `true` | Remove old Debian/PVE kernel packages |
-| `pve_watchdog` | string | `none` | Watchdog driver for the PVE HA Manager (`softdog`, `ipmi`, `none`, …) |
+| `pve_watchdog` | string | `none` | PVE HA Manager watchdog: `none` (stop/disable `watchdog-mux` and unload `softdog`; refused while `pve-ha-lrm` or `pve-ha-crm` is running), `softdog`, `ipmi`, `i6300esb` or `iTCO_wdt` (validated before any write) |
 | `pve_watchdog_ipmi_action` | string | `power_cycle` | `action` parameter of the `ipmi_watchdog` module |
 | `pve_watchdog_ipmi_timeout` | int | `10` | `timeout` parameter of the `ipmi_watchdog` module |
 | `pve_zfs_enabled` | bool | `no` | Load the ZFS module and write its modprobe configuration |
@@ -31,6 +31,28 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_pcie_report_msrs` | bool | `true` | Set `kvm report_ignored_msrs` |
 | `pve_cluster_enabled` | bool | `no` | Throttle kernel-update reboots across the cluster |
 | `pve_hooks` | dict | `{}` | Optional hooks; `zfs_post_install` runs after ZFS configuration |
+
+### Watchdog
+
+`pve_watchdog` is validated against the allowlist above before any file is
+written; unknown values fail the play explicitly.
+
+- `none` (default; also unset or `null`) stops and disables the `watchdog-mux`
+  service, then unloads `softdog` and removes any `WATCHDOG_MODULE` line from
+  `/etc/default/pve-ha-manager` without restarting `watchdog-mux`.
+  `WATCHDOG_MODULE=none` is never written: `watchdog-mux` would still open
+  `/dev/watchdog` whenever a watchdog device exists. With `none`, PVE HA runs
+  without a watchdog on the node (no watchdog reset on hang).
+  Before any write or service change, `ansible.builtin.service_facts` checks
+  `pve-ha-lrm` and `pve-ha-crm` (including their systemd `.service` unit names):
+  `none` is refused while either service is running. Drain and disable HA (or
+  stop both services) first, because stopping `watchdog-mux` under active HA
+  can exit without magic-close/fencing and lose the watchdog socket.
+- `softdog`, `i6300esb` and `iTCO_wdt` load the named kernel module and set
+  `WATCHDOG_MODULE` accordingly (`iTCO_wdt` is the hardware watchdog module
+  documented in the Proxmox VE HA guide).
+- `ipmi` disables the NMI watchdog, loads `ipmi_watchdog` with the `pve_watchdog_ipmi_*`
+  parameters below and sets `WATCHDOG_MODULE=ipmi_watchdog`.
 
 ## Example usage
 

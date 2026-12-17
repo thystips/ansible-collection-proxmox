@@ -9,7 +9,8 @@ MSR handling, unsafe interrupt remapping), the required module list in
 This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
 (`thystips.proxmox.proxmox`), but it can also be used standalone. It does
-nothing unless `pve_pcie_passthrough_enabled` is `true`.
+nothing unless `pve_pcie_passthrough_enabled` is `true` (standalone runs exit
+before modifying any file or notifying handlers).
 
 ## Variables
 

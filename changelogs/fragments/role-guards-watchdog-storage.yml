@@ -1,0 +1,34 @@
+---
+bugfixes:
+  - >-
+    pcie role - exit early with ``ansible.builtin.meta: end_role`` when
+    ``pve_pcie_passthrough_enabled`` is ``false`` (the default) so standalone
+    runs no longer modify GRUB, ``modprobe.d`` or ``/etc/modules`` or notify
+    handlers (R-F12).
+  - >-
+    ssl role - exit early with ``ansible.builtin.meta: end_role`` when either
+    ``pve_ssl_private_key`` or ``pve_ssl_certificate`` is undefined or empty
+    so standalone runs are a no-op instead of staging empty files or failing
+    (R-F12).
+  - >-
+    kernel role - honor ``pve_watchdog: none`` (also unset or ``null``) by
+    stopping and disabling ``watchdog-mux``, unloading ``softdog`` and
+    removing any ``WATCHDOG_MODULE`` line from ``/etc/default/pve-ha-manager``
+    without restarting ``watchdog-mux`` (writing ``WATCHDOG_MODULE=none`` did
+    not stop ``watchdog-mux`` from opening ``/dev/watchdog``), refuse ``none``
+    before any file write or service stop while ``pve-ha-lrm`` or
+    ``pve-ha-crm`` is running (detected via ``ansible.builtin.service_facts``,
+    including systemd ``.service`` unit names; drain and disable HA or stop
+    both services first to avoid an unsafe watchdog-mux exit without
+    magic-close/fencing and loss of the watchdog socket), and validate
+    ``pve_watchdog`` against the documented allowlist (``none``, ``softdog``,
+    ``ipmi``, ``i6300esb``, ``iTCO_wdt``) before any file write (R-F11).
+  - >-
+    ssl and proxmox roles - treat ``null`` ``pve_ssl_private_key`` and
+    ``pve_ssl_certificate`` as empty in the documented and umbrella include
+    conditions (``default('', true) | length``) instead of failing with a
+    template length error (R-F12).
+  - >-
+    pve role - pass ``prune_backups`` and ``master_pubkey`` from
+    ``pve_storages`` entries to ``thystips.proxmox.proxmox_storage`` with
+    ``default(omit)`` (R-F10).

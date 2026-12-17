@@ -1,7 +1,8 @@
 ---
 # defaults file for ansible-role-proxmox-ssl
 # Contents of the PVE TLS private key and certificate chain. Both must be
-# defined for this role to do anything (the include conditions check them).
+# defined and non-empty for this role to do anything (standalone runs exit
+# early otherwise).
 # pve_ssl_private_key: "contents of private key"
 # pve_ssl_certificate: "contents of certificate"
 pve_no_log: true

@@ -1,4 +1,34 @@
 ---
+- name: Validate pve_watchdog against the supported watchdog allowlist
+  ansible.builtin.assert:
+    that:
+      - >-
+        pve_watchdog is defined and
+        (pve_watchdog is none or pve_watchdog | lower == 'none' or
+        pve_watchdog in ['softdog', 'ipmi', 'i6300esb', 'iTCO_wdt'])
+    fail_msg: >-
+      Unsupported pve_watchdog value '{{ pve_watchdog | default('<undefined>') }}'.
+      Allowed values: none, softdog, ipmi, i6300esb, iTCO_wdt.
+
+- name: Collect service facts before disabling the HA watchdog
+  ansible.builtin.service_facts:
+  when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
+# service_facts reports systemd units as <name>.service and sysv services as <name>.
+- name: Refuse to disable the HA watchdog while PVE HA services are running
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts.services.get('pve-ha-lrm', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-lrm.service', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-crm', {}).get('state') != 'running' and
+        ansible_facts.services.get('pve-ha-crm.service', {}).get('state') != 'running'
+    fail_msg: >-
+      PVE HA services (pve-ha-lrm/pve-ha-crm) are still running.
+      Drain and disable HA (stop pve-ha-lrm and pve-ha-crm) before setting pve_watchdog: none;
+      stopping watchdog-mux while HA is active can exit without magic-close/fencing and lose the watchdog socket.
+  when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
 - name: Remove ZFS modprobe configuration
   ansible.builtin.file:
     dest: /etc/modprobe.d/zfs.conf
@@ -14,13 +44,8 @@
     state: absent
   when: "not pve_zfs_enabled | bool"
 
-- name: Validate and re-enable the watchdog configuration
+- name: Configure the non-IPMI watchdog
   block:
-    - name: Ensure valid watchdog
-      ansible.builtin.set_fact:
-        pve_watchdog: softdog
-      when: pve_watchdog is not defined or pve_watchdog | lower == 'none'
-
     - name: Re-enable nmi_watchdog via GRUB config
       ansible.builtin.lineinfile:
         dest: /etc/default/grub
@@ -33,6 +58,29 @@
         dest: /etc/modprobe.d/ipmi_watchdog.conf
         state: absent
 
+    # WATCHDOG_MODULE=none still lets watchdog-mux open an existing /dev/watchdog;
+    # stop and disable it before unloading softdog, and never restart it here.
+    - name: Disable the HA watchdog when no driver is configured
+      block:
+        - name: Stop and disable watchdog-mux
+          ansible.builtin.service:
+            name: watchdog-mux
+            state: stopped
+            enabled: false
+
+        - name: Unload softdog watchdog module
+          community.general.modprobe:
+            name: softdog
+            state: absent
+          tags: skiponlxc
+
+        - name: Remove WATCHDOG_MODULE from PVE HA Manager configuration
+          ansible.builtin.lineinfile:
+            dest: /etc/default/pve-ha-manager
+            regexp: '^WATCHDOG_MODULE='
+            state: absent
+      when: "pve_watchdog is none or pve_watchdog | lower == 'none'"
+
     - name: Load watchdog driver
       community.general.modprobe:
         name: "{{ pve_watchdog }}"
@@ -41,14 +89,18 @@
       # Module loading from a container targets the host kernel — must be
       # skippable (ANSIBLE_SKIP_TAGS=skiponlxc, same as ipmi_watchdog/zfs).
       tags: skiponlxc
+      when: "pve_watchdog is not none and pve_watchdog | lower != 'none'"
 
     - name: Set PVE HA Manager watchdog to the configured driver
       ansible.builtin.copy:
+        # watchdog-mux falls back to softdog when WATCHDOG_MODULE is unset,
+        # so only driver names may be written here (never 'none').
         content: "WATCHDOG_MODULE={{ pve_watchdog }}"
         dest: /etc/default/pve-ha-manager
         mode: "0640"
       notify:
         - Restart watchdog-mux
+      when: "pve_watchdog is not none and pve_watchdog | lower != 'none'"
   when: "pve_watchdog != 'ipmi'"
 
 - name: Modify vfio IOMMU references and configuration in default grub

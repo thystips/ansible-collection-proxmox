@@ -1,4 +1,8 @@
 ---
+- name: Exit when PCIe passthrough is disabled
+  ansible.builtin.meta: end_role
+  when: not (pve_pcie_passthrough_enabled | default(false, true) | bool)
+
 - name: Modify vfio IOMMU references and configuration in default grub
   ansible.builtin.blockinfile:
     dest: /etc/default/grub

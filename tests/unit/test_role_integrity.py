@@ -368,6 +368,8 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         local.mkdir()
         handler_marker = self.workdir / "pveproxy-restarted"
         raw_tasks = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
+        # Raw task lists run outside a role; the leading meta: end_role guard is covered in test_role_guards.py.
+        raw_tasks = [t for t in raw_tasks if t.get("ansible.builtin.meta") != "end_role"]
         tasks = _rewrite_tmp(raw_tasks, {"/etc/ssl": str(stage), "/etc/pve/local": str(local)})
         handlers = [{
             "name": "Restart pveproxy",
@@ -421,6 +423,7 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         local.mkdir()
         handler_marker = self.workdir / "check-restarted"
         raw_tasks = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
+        raw_tasks = [t for t in raw_tasks if t.get("ansible.builtin.meta") != "end_role"]
         tasks = _rewrite_tmp(raw_tasks, {"/etc/ssl": str(stage), "/etc/pve/local": str(local)})
         handlers = [{
             "name": "Restart pveproxy",
