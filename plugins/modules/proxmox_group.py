@@ -139,6 +139,9 @@ def main():
         supports_check_mode=True
     )
 
+    if '/' in module.params['name'] or module.params['name'].startswith('-'):
+        module.fail_json(msg="Invalid 'name': must not contain '/' or start with '-'.")
+
     group = ProxmoxGroup(module)
 
     changed = False

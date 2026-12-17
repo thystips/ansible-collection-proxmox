@@ -395,6 +395,9 @@ def main():
                 msg="The 'verify_certificate' parameter is only available for 'influxdb' with https."
             )
 
+    if '/' in module.params["id"] or module.params["id"].startswith('-'):
+        module.fail_json(msg="Invalid 'id': must not contain '/' or start with '-'.")
+
     server = ProxmoxMetricServer(module)
 
     changed = False

@@ -59,10 +59,14 @@ def main():
         supports_check_mode=True
     )
 
+    query = module.params['query'].strip('/')
+    if not query or query.startswith('-'):
+        module.fail_json(msg="Invalid 'query': must be a non-empty API path not starting with '-'.")
+
     result = {"changed": False}
 
     try:
-        result['response'] = pvesh.get(module.params['query'])
+        result['response'] = pvesh.get(query)
     except ProxmoxShellError as e:
         if e.data is not None:
             result["response"] = e.data

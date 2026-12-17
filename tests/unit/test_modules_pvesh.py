@@ -16,6 +16,16 @@ import yaml
 from ansible.module_utils import _internal, basic
 from ansible.module_utils.common import warnings as module_warnings
 
+try:
+    from ansible.module_utils._internal._secrets import _Fixed4Matcher, _secret_masker
+    from ansible.module_utils._internal._secrets_object import mask_object
+    from ansible.module_utils.secrets import mask_secrets, register_secrets
+except ImportError:  # ansible-core < 2.22
+    _secret_masker = None
+    mask_object = None
+    mask_secrets = None
+    register_secrets = None
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COLLECTION = "ansible_collections.thystips.proxmox"
 
@@ -48,11 +58,23 @@ def _load_module(name):
     return importlib.import_module("{}.plugins.modules.{}".format(COLLECTION, name))
 
 
+def _reset_secret_masker():
+    if _secret_masker is None:
+        return
+    with _secret_masker._lock:
+        _secret_masker._new_secret_trackers.clear()
+        _secret_masker._matcher = _Fixed4Matcher()
+        _secret_masker._secrets.clear()
+        _secret_masker._forms.clear()
+        _secret_masker._json_forms.clear()
+
+
 def run_module(module, params):
     """Invoke module.main() and return (exit_code, parsed_json_result)."""
     buffer = json.dumps({"ANSIBLE_MODULE_ARGS": params}).encode("utf-8")
     stdout = io.StringIO()
     _reset_ansible_warnings()
+    _reset_secret_masker()
     try:
         with mock.patch.object(basic, "_ANSIBLE_ARGS", buffer), \
                 mock.patch.object(basic, "_ANSIBLE_PROFILE", "legacy"), \
@@ -71,7 +93,12 @@ def run_module(module, params):
     lines = stdout.getvalue().strip().splitlines()
     if not lines:
         raise AssertionError("module.main() produced no JSON output")
-    return code, json.loads(lines[-1])
+    result = json.loads(lines[-1])
+    if new_secrets := result.pop("_ansible_new_secrets", None):
+        # ansible-core >= 2.22: UnifiedTaskResult._from_result_dict pops this key and
+        # registers the values on the controller masker before display/callbacks.
+        register_secrets([str(secret) for secret in new_secrets])
+    return code, result
 
 
 def shell_error(status, message):
@@ -784,18 +811,24 @@ class ProxmoxStorageTest(unittest.TestCase):
         self.assertEqual(code, 0, result)
         self.assertNotIn("s3cret", json.dumps(result))
         self.assertNotIn("scrypt", json.dumps(result))
+        if mask_secrets is not None:
+            # ansible-core >= 2.22: Display.display() applies mask_secrets() and
+            # callbacks receive mask_object() after _ansible_new_secrets is consumed.
+            self.assertNotIn("s3cret", mask_secrets(json.dumps(result)))
+            self.assertNotIn("scrypt", mask_secrets(json.dumps(result)))
+            self.assertNotIn("s3cret", json.dumps(mask_object(result)))
+            self.assertNotIn("scrypt", json.dumps(mask_object(result)))
         self.assertEqual(create.call_args.kwargs["password"], "s3cret")
         self.assertEqual(create.call_args.kwargs["encryption-key"], json.dumps(spec_key))
 
         ansible_module = captured[0]
         for option in ("password", "encryption_key"):
             self.assertIs(ansible_module.argument_spec[option]["no_log"], True)
-        scrubbed = basic.remove_values(
-            {"password": "s3cret", "encryption_key": json.dumps(spec_key)},
-            ansible_module.no_log_values,
-        )
-        self.assertNotIn("s3cret", json.dumps(scrubbed))
-        self.assertNotIn("scrypt", json.dumps(scrubbed))
+        scrubbed = json.dumps({"password": "s3cret", "encryption_key": json.dumps(spec_key)})
+        for secret in ansible_module.no_log_values:
+            scrubbed = scrubbed.replace(secret, "********")
+        self.assertNotIn("s3cret", scrubbed)
+        self.assertNotIn("scrypt", scrubbed)
 
     def test_create_storage_in_check_mode_skips_create(self):
         with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
