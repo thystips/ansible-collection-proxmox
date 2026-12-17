@@ -1,11 +1,10 @@
-#!/usr/bin/python
-
 import subprocess
 import json
 import os
 import re
 
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
+
 
 class ProxmoxShellError(Exception):
     """Exception raised when an unexpected response code is thrown from pvesh."""
@@ -15,6 +14,7 @@ class ProxmoxShellError(Exception):
 
         if "data" in response:
             self.data = response["data"]
+
 
 def run_command(handler, resource, **params):
     # pvesh strips these before handling, so might as well
@@ -63,18 +63,19 @@ def run_command(handler, resource, **params):
 
         if handler == "get":
             if any(re.match(pattern, stderr[0]) for pattern in [
-                r"^no such user \('.{3,64}?'\)$",
-                r"^(group|role|pool) '[A-Za-z0-9\.\-_]+' does not exist$",
-                r"^domain '[A-Za-z][A-Za-z0-9\.\-_]+' does not exist$"]):
+                    r"^no such user \('.{3,64}?'\)$",
+                    r"^(group|role|pool) '[A-Za-z0-9\.\-_]+' does not exist$",
+                    r"^domain '[A-Za-z][A-Za-z0-9\.\-_]+' does not exist$"]):
                 return {u"status": 404, u"message": stderr[0]}
 
         # This will occur when a param is invalid
-        if len(stderr) >=2 and stderr[-2].startswith("400 unable to parse"):
+        if len(stderr) >= 2 and stderr[-2].startswith("400 unable to parse"):
             return {u"status": 400, u"message": "\n".join(stderr[:-1])}
 
         return {u"status": 500, u"message": u"\n".join(stderr), u"data": result}
 
     return {u"status": 500, u"message": u"Unexpected result occurred but no error message was provided by pvesh."}
+
 
 def get(resource):
     response = run_command("get", resource)
@@ -87,11 +88,13 @@ def get(resource):
 
     raise ProxmoxShellError(response)
 
+
 def delete(resource):
     response = run_command("delete", resource)
 
     if response["status"] != 200:
         raise ProxmoxShellError(response)
+
 
 def create(resource, **params):
     response = run_command("create", resource, **params)
@@ -100,6 +103,7 @@ def create(resource, **params):
         raise ProxmoxShellError(response)
 
     return response.get("data")
+
 
 def set(resource, **params):
     response = run_command("set", resource, **params)

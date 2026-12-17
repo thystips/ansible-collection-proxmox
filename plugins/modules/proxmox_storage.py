@@ -12,6 +12,8 @@ DOCUMENTATION = '''
 module: proxmox_storage
 
 short_description: Manages the storage in Proxmox
+description:
+    - Configures Proxmox VE storage definitions such as directory, NFS, RBD, LVM and ZFS.
 
 options:
     name:
@@ -106,7 +108,9 @@ options:
         elements: dict
         description:
             - Specifies how to prune backups.
-            - The retention options are processed in the order given. Each option only covers backups within its time period. The next option does not take care of already covered backups. It will only consider older backups.
+            - The retention options are processed in the order given. Each option only covers backups
+              within its time period. The next option does not take care of already covered backups.
+              It will only consider older backups.
         suboptions:
             option:
                 required: true
@@ -122,9 +126,13 @@ options:
                     - The retention option to use.
                     - "C(keep-all): Keep all backups. This option is mutually exclusive with the other options."
                     - "C(keep-last): Keep the last n backups."
-                    - "C(keep-hourly): Keep backups for the last n hours. If there is more than one backup for a single hour, only the latest is kept."
-                    - "C(keep-daily): Keep backups for the last n days. If there is more than one backup for a single day, only the latest is kept."
-                    - "C(keep-weekly): Keep backups for the last n weeks. If there is more than one backup for a single week, only the latest is kept. Weeks start on Monday and end on Sunday. The software uses the ISO week date-system and handles weeks at the end of the year correctly."
+                    - "C(keep-hourly): Keep backups for the last n hours. If there is more than one backup
+                      for a single hour, only the latest is kept."
+                    - "C(keep-daily): Keep backups for the last n days. If there is more than one backup
+                      for a single day, only the latest is kept."
+                    - "C(keep-weekly): Keep backups for the last n weeks. If there is more than one backup
+                      for a single week, only the latest is kept. Weeks start on Monday and end on Sunday.
+                      The software uses the ISO week date-system and handles weeks at the end of the year correctly."
                     - "C(keep-monthly): Keep backups for the last n months. If there is more than one backup for a single month, only the latest is kept."
                     - "C(keep-yearly): Keep backups for the last n years. If there is more than one backup for a single year, only the latest is kept."
             value:
@@ -308,11 +316,10 @@ RETURN = '''
 '''
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
 import re
-import json
 from json import JSONDecodeError, loads as parse_json, dumps as to_json
 
 
@@ -518,9 +525,9 @@ class ProxmoxStorage(object):
                 msg="'keep-all' is mutually exclusive with other options in 'prune_backups' parameter"
             )
 
-        if keep_all_entry and type(keep_all_entry['value']) is not bool:
+        if keep_all_entry and not isinstance(keep_all_entry['value'], bool):
             self.module.fail_json(msg="value of 'keep-all' option must be a boolean in 'prune_backups' parameter")
-        if any(type(cfg['value']) is not int for cfg in other_entries):
+        if any(not isinstance(cfg['value'], int) or isinstance(cfg['value'], bool) for cfg in other_entries):
             self.module.fail_json(
                 msg="all values except for the 'keep-all' option must be integers in 'prune_backups' parameter"
             )
@@ -577,13 +584,13 @@ class ProxmoxStorage(object):
 
         return (updated_fields, error)
 
-
     def remove_storage(self):
         try:
             pvesh.delete("storage/{}".format(self.name))
             return (True, None)
         except ProxmoxShellError as e:
             return (False, e.message)
+
 
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
@@ -703,6 +710,7 @@ def main():
         module.fail_json(name=storage.name, msg=error)
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

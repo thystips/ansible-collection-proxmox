@@ -6,6 +6,8 @@ DOCUMENTATION = '''
 module: proxmox_user_token
 
 short_description: Manages user API tokens in Proxmox
+description:
+    - Creates, updates and removes Proxmox VE user API tokens.
 
 options:
     userid:
@@ -94,7 +96,8 @@ token:
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 class ProxmoxUserToken(object):
     def __init__(self, module):
@@ -175,10 +178,11 @@ class ProxmoxUserToken(object):
 
         return (updated_fields, error)
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             userid=dict(type='str', required=True, aliases=['user']),
             tokenid=dict(type='str', required=True, aliases=['name']),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
@@ -233,6 +237,7 @@ def main():
     result['changed'] = changed
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

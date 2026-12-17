@@ -11,6 +11,8 @@ DOCUMENTATION = '''
 ---
 module: proxmox_role
 short_description: Manages the Access Control List in Proxmox
+description:
+    - Creates, updates and removes Proxmox VE roles and their privileges.
 options:
     name:
         required: true
@@ -42,9 +44,9 @@ RETURN = '''
 '''
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils._text import to_text
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 class ProxmoxRole(object):
     def __init__(self, module):
@@ -63,29 +65,29 @@ class ProxmoxRole(object):
     def parse_roles(self):
         self.roles = []
         for existing_role in self.existing_roles:
-          self.roles.append(existing_role.get('roleid'))
+            self.roles.append(existing_role.get('roleid'))
 
     def lookup(self):
         self.roles = []
         for existing_role in self.existing_roles:
-          if existing_role.get('roleid') == self.name:
-            args = {}
-            args['roleid'] = existing_role.get('roleid')
-            args['privs'] = ','.join(sorted(existing_role.get('privs').split(',')))
-            return args
+            if existing_role.get('roleid') == self.name:
+                args = {}
+                args['roleid'] = existing_role.get('roleid')
+                args['privs'] = ','.join(sorted(existing_role.get('privs').split(',')))
+                return args
 
         return None
 
     def exists(self):
         if self.name not in self.roles:
-          return False
+            return False
 
         return True
 
     def prepare_role_args(self, appendKey=True):
         args = {}
         if appendKey:
-          args['roleid'] = self.name
+            args['roleid'] = self.name
         args['privs'] = ','.join(sorted(self.privileges))
 
         return args
@@ -140,10 +142,11 @@ class ProxmoxRole(object):
 
         return (updated_fields, error)
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             name=dict(type='str', required=True),
             privileges=dict(type='list', required=True),
             state=dict(default='present', choices=['present', 'absent'], type='str')
@@ -184,6 +187,7 @@ def main():
 
     result['changed'] = changed
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()
