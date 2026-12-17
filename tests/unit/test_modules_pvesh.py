@@ -498,7 +498,7 @@ class ProxmoxStorageTest(unittest.TestCase):
                 self.assertIn(expected_msg, result["msg"])
                 create.assert_not_called()
 
-    def test_pbs_write_only_secrets_absent_from_lookup_are_idempotent(self):
+    def test_pbs_secrets_are_ignored_on_update(self):
         existing = {
             "storage": "pbs1", "type": "pbs", "content": "backup", "server": "pbs",
             "username": "u@pbs", "datastore": "main", "disable": 0,
@@ -509,18 +509,37 @@ class ProxmoxStorageTest(unittest.TestCase):
             "username": "u@pbs", "datastore": "main", "password": "s3cret",
             "encryption_key": "autogen", "fingerprint": "aa:" * 31 + "aa",
         }
-        for extra in ({}, {"encryption_key": '{"kdf":{"algo":"scrypt"}}'}):
-            with self.subTest(extra=extra):
-                code, result, set_mock, _ = self._run_existing(existing, dict(params, **extra))
-                self.assertEqual(code, 0, result)
-                self.assertFalse(result["changed"])
-                self.assertNotIn("s3cret", json.dumps(result))
-                set_mock.assert_not_called()
+        pve_secret_cases = (
+            {},
+            {"encryption-key": "AA:" * 31 + "AA"},
+            {"encryption-key": 1},
+            {"encryption-key": "1"},
+            {"password": "old-pw", "encryption-key": 1},
+        )
+        for pve_extra in pve_secret_cases:
+            for desired_key in ("autogen", '{"kdf":{"algo":"scrypt"}}'):
+                with self.subTest(pve_extra=pve_extra, desired_key=desired_key):
+                    code, result, set_mock, _ = self._run_existing(
+                        dict(existing, **pve_extra), dict(params, encryption_key=desired_key)
+                    )
+                    self.assertEqual(code, 0, result)
+                    self.assertFalse(result["changed"])
+                    self.assertNotIn("s3cret", json.dumps(result))
+                    set_mock.assert_not_called()
 
     def test_pbs_secrets_sent_on_create_without_leaking(self):
+        captured = []
+        real_ansible_module = self.module.AnsibleModule
+
+        def capture_module(*args, **kwargs):
+            instance = real_ansible_module(*args, **kwargs)
+            captured.append(instance)
+            return instance
+
         spec_key = {"kdf": {"algo": "scrypt", "options": {}}}
         with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
-                mock.patch.object(self.module.pvesh, "create") as create:
+                mock.patch.object(self.module.pvesh, "create") as create, \
+                mock.patch.object(self.module, "AnsibleModule", side_effect=capture_module):
             code, result = run_module(self.module, {
                 "name": "pbs1", "type": "pbs", "content": ["backup"], "server": "pbs",
                 "username": "u@pbs", "datastore": "main", "password": "s3cret",
@@ -529,8 +548,34 @@ class ProxmoxStorageTest(unittest.TestCase):
 
         self.assertEqual(code, 0, result)
         self.assertNotIn("s3cret", json.dumps(result))
+        self.assertNotIn("scrypt", json.dumps(result))
         self.assertEqual(create.call_args.kwargs["password"], "s3cret")
         self.assertEqual(create.call_args.kwargs["encryption-key"], json.dumps(spec_key))
+
+        ansible_module = captured[0]
+        for option in ("password", "encryption_key"):
+            self.assertIs(ansible_module.argument_spec[option]["no_log"], True)
+        scrubbed = basic.remove_values(
+            {"password": "s3cret", "encryption_key": json.dumps(spec_key)},
+            ansible_module.no_log_values,
+        )
+        self.assertNotIn("s3cret", json.dumps(scrubbed))
+        self.assertNotIn("scrypt", json.dumps(scrubbed))
+
+    def test_create_storage_in_check_mode_skips_create(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "zfs1",
+                "type": "zfspool",
+                "pool": "rpool/data",
+                "content": ["images"],
+                "_ansible_check_mode": True,
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create.assert_not_called()
 
     def test_nodes_and_monhost_normalization(self):
         base = {

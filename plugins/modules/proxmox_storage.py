@@ -216,9 +216,9 @@ options:
             - Specifies Realm to use for NTLM/LDAPS authentication if using an AD-enabled share
 
 notes:
-    - PVE does not return C(password) or C(encryption_key) in storage lookups.
-      A change to only one of these secrets on an existing storage cannot be
-      detected and is not applied; recreate the storage to rotate them.
+    - PVE does not return comparable values for C(password) or C(encryption_key)
+      in storage lookups, only a fingerprint or marker (such as C(1)).
+      Secrets are sent only on storage creation; recreate the storage to rotate them.
 
 author:
     - Fabien Brachere (@fbrachere)
@@ -617,8 +617,8 @@ class ProxmoxStorage(object):
                 if self.normalize_prune_backups(new_storage[key]) != self.normalize_prune_backups(lookup.get(key)):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
-            elif key in ('password', 'encryption-key') and not lookup.get(key):
-                # PVE omits write-only secrets from lookups, so they cannot be diffed.
+            elif key in ('password', 'encryption-key'):
+                # PVE returns fingerprints/markers; re-sending autogen would rotate the key.
                 continue
             elif key in BOOL_KEYS:
                 old_value = lookup.get(key)
