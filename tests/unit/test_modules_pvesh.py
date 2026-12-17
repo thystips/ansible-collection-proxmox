@@ -339,6 +339,80 @@ class ProxmoxStorageTest(unittest.TestCase):
         create.assert_not_called()
 
 
+class ProxmoxUserTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("proxmox_user")
+
+    def test_existing_user_with_null_or_missing_groups_is_idempotent(self):
+        for existing in (
+                {"userid": "root@pam", "enable": 1, "expire": 0, "groups": None, "email": "old@x"},
+                {"userid": "root@pam", "enable": 1, "expire": 0, "email": "old@x"}):
+            with self.subTest(existing=existing):
+                with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, {
+                        "name": "root@pam",
+                        "email": "old@x",
+                        "groups": [],
+                    })
+
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+    def test_existing_user_with_null_groups_can_update_other_fields(self):
+        existing = {"userid": "root@pam", "enable": 1, "expire": 0, "groups": None, "email": "old@x"}
+        with mock.patch.object(
+                self.module.pvesh, "get",
+                side_effect=lambda resource: existing if resource == "access/users/root@pam" else []), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "name": "root@pam",
+                "email": "new@x",
+                "groups": [],
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["updated_fields"], ["email"])
+        set_mock.assert_called_once()
+        self.assertEqual(set_mock.call_args.kwargs["groups"], "")
+
+    def test_existing_user_with_string_enable_expire_is_idempotent(self):
+        existing = {"userid": "a@pve", "enable": "1", "expire": "0", "groups": []}
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {"name": "a@pve"})
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_existing_user_enable_expire_normalizes_bool_int_and_none(self):
+        for existing in (
+                {"userid": "a@pve", "enable": True, "expire": None, "groups": []},
+                {"userid": "a@pve", "enable": 1, "expire": "0", "groups": []}):
+            with self.subTest(existing=existing):
+                with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, {"name": "a@pve"})
+
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+    def test_existing_user_string_enable_change_is_detected(self):
+        existing = {"userid": "a@pve", "enable": "1", "expire": "0", "groups": []}
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {"name": "a@pve", "enable": False})
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["updated_fields"], ["enable"])
+        set_mock.assert_called_once()
+
+
 class ProxmoxACLTest(unittest.TestCase):
     def setUp(self):
         self.module = _load_module("proxmox_acl")
@@ -417,6 +491,170 @@ class ProxmoxACLTest(unittest.TestCase):
                 roles="PVEVMAdmin",
                 users="pveapi@pve",
             )
+
+    def test_empty_subject_lists_fail_json_without_pvesh_call(self):
+        for state in ("present", "absent"):
+            with self.subTest(state=state):
+                with mock.patch.object(self.module.pvesh, "get") as get_mock, \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, {
+                        "path": "/",
+                        "roles": ["Administrator"],
+                        "groups": [],
+                        "users": [],
+                        "tokens": [],
+                        "state": state,
+                    })
+
+                self.assertEqual(code, 1)
+                self.assertTrue(result["failed"])
+                self.assertIn("at least one entry", result["msg"])
+                get_mock.assert_not_called()
+                set_mock.assert_not_called()
+
+    def test_single_subject_category_omits_other_empty_parameters(self):
+        cases = (
+            ({"groups": ["Admins"], "users": [], "tokens": []}, {"groups": "Admins"}),
+            ({"users": ["pveapi@pve"], "groups": [], "tokens": []}, {"users": "pveapi@pve"}),
+            ({"tokens": ["pveapi@pve!terraform"], "groups": [], "users": []},
+             {"tokens": "pveapi@pve!terraform"}),
+        )
+        for subjects, expected in cases:
+            with self.subTest(subjects=subjects):
+                with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, {
+                        "path": "/",
+                        "roles": ["Administrator"],
+                        **subjects,
+                    })
+
+                self.assertEqual(code, 0, result)
+                self.assertTrue(result["changed"])
+                set_mock.assert_called_once_with(
+                    "access/acl",
+                    delete=0,
+                    path="/",
+                    roles="Administrator",
+                    **expected,
+                )
+
+
+class ProxmoxQueryTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("proxmox_query")
+        self.pvesh = importlib.import_module("{}.plugins.module_utils.pvesh".format(COLLECTION))
+
+    def test_error_without_data_fails_json_without_attribute_error(self):
+        error = self.pvesh.ProxmoxShellError({"status": 500, "message": "boom (no data key)"})
+        with mock.patch.object(self.module.pvesh, "get", side_effect=error):
+            code, result = run_module(self.module, {"query": "cluster/status"})
+
+        self.assertEqual(code, 1)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "boom (no data key)")
+        self.assertEqual(result["status_code"], 500)
+        self.assertNotIn("response", result)
+
+    def test_error_with_empty_data_preserves_response(self):
+        for data in ({}, [], ""):
+            with self.subTest(data=data):
+                error = self.pvesh.ProxmoxShellError({"status": 400, "message": "bad", "data": data})
+                with mock.patch.object(self.module.pvesh, "get", side_effect=error):
+                    code, result = run_module(self.module, {"query": "cluster/status"})
+
+                self.assertEqual(code, 1)
+                self.assertTrue(result["failed"])
+                self.assertEqual(result["response"], data)
+
+
+class PveshTest(unittest.TestCase):
+    def setUp(self):
+        self.pvesh = importlib.import_module("{}.plugins.module_utils.pvesh".format(COLLECTION))
+
+    def _mock_popen(self, returncode=0, stdout=b"", stderr=b""):
+        proc = mock.Mock()
+        proc.returncode = returncode
+        proc.communicate.return_value = (stdout, stderr)
+        return mock.patch.object(self.pvesh.subprocess, "Popen", return_value=proc)
+
+    def test_shell_error_always_defines_data_and_str(self):
+        err = self.pvesh.ProxmoxShellError({"status": 500, "message": "boom"})
+        self.assertEqual(err.status_code, 500)
+        self.assertEqual(err.message, "boom")
+        self.assertIsNone(err.data)
+        self.assertEqual(str(err), "boom")
+
+        err_with_data = self.pvesh.ProxmoxShellError({"status": 400, "message": "bad", "data": {}})
+        self.assertEqual(err_with_data.data, {})
+        self.assertEqual(str(err_with_data), "bad")
+
+    def test_run_command_rc0_with_stderr_is_success(self):
+        with self._mock_popen(returncode=0, stdout=b'{"ok": true}', stderr=b"warning: deprecated\n"):
+            self.assertEqual(self.pvesh.run_command("get", "cluster/status"), {
+                "status": 200,
+                "data": {"ok": True},
+            })
+
+        with self._mock_popen(returncode=0, stdout=b"", stderr=b"warning: empty\n"):
+            self.assertEqual(self.pvesh.run_command("get", "cluster/status"), {"status": 200})
+
+    def test_run_command_400_parameter_verification_keeps_all_detail_lines(self):
+        cases = (
+            [b"400 Parameter verification failed.", b"roles: invalid role 'Bogus'"],
+            [b"400 Parameter verification failed.", b"roles: invalid role 'Bogus'", b"path: missing"],
+            [
+                b"400 Parameter verification failed.",
+                b"roles: invalid role 'Bogus'",
+                b"path: missing",
+                b"USAGE: pvesh set access/acl [OPTIONS]",
+            ],
+        )
+        for lines in cases:
+            with self.subTest(lines=lines):
+                with self._mock_popen(returncode=1, stderr=b"\n".join(lines) + b"\n"):
+                    response = self.pvesh.run_command("set", "access/acl", roles="Bogus")
+
+                self.assertEqual(response["status"], 400)
+                self.assertEqual(response["message"], "\n".join(line.decode() for line in lines[1:]))
+
+    def test_run_command_400_unable_to_parse_on_any_stderr_line(self):
+        cases = (
+            [b"400 unable to parse 'bad'"],
+            [b"warning: something", b"400 unable to parse 'bad'"],
+            [b"400 unable to parse 'bad'", b"USAGE: pvesh set access/acl [OPTIONS]"],
+        )
+        for lines in cases:
+            with self.subTest(lines=lines):
+                with self._mock_popen(returncode=1, stderr=b"\n".join(lines) + b"\n"):
+                    response = self.pvesh.run_command("set", "access/acl", prune_backups="bad")
+
+                self.assertEqual(response["status"], 400)
+                self.assertIn("400 unable to parse 'bad'", response["message"])
+
+    def test_get_404_returns_none(self):
+        with self._mock_popen(returncode=1, stderr=b"no such user ('ghost@pam')\n"):
+            self.assertIsNone(self.pvesh.get("access/users/ghost@pam"))
+
+    def test_500_without_data_raises_shell_error(self):
+        with self._mock_popen(returncode=1, stderr=b""):
+            with self.assertRaises(self.pvesh.ProxmoxShellError) as ctx:
+                self.pvesh.get("cluster/status")
+
+        self.assertEqual(ctx.exception.status_code, 500)
+        self.assertIsNone(ctx.exception.data)
+        self.assertEqual(str(ctx.exception), ctx.exception.message)
+        self.assertIn("no error message", ctx.exception.message)
+
+    def test_500_with_stderr_raises_shell_error(self):
+        with self._mock_popen(returncode=1, stderr=b"permission denied\n"):
+            with self.assertRaises(self.pvesh.ProxmoxShellError) as ctx:
+                self.pvesh.set("access/acl", path="/")
+
+        self.assertEqual(ctx.exception.status_code, 500)
+        self.assertEqual(ctx.exception.message, "permission denied")
+        self.assertEqual(ctx.exception.data, "")
+        self.assertEqual(str(ctx.exception), "permission denied")
 
 
 class ProxmoxLookupErrorTest(unittest.TestCase):

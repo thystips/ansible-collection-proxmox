@@ -62,7 +62,7 @@ def main():
     try:
         result['response'] = pvesh.get(module.params['query'])
     except ProxmoxShellError as e:
-        if e.data:
+        if e.data is not None:
             result["response"] = e.data
 
         module.fail_json(msg=e.message, status_code=e.status_code, **result)
