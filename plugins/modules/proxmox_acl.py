@@ -12,7 +12,8 @@ DOCUMENTATION = '''
 module: proxmox_acl
 
 short_description: Manages the Access Control List in Proxmox
-
+description:
+    - Manages Proxmox VE access control list entries for users, groups and API tokens.
 options:
     path:
         required: true
@@ -79,7 +80,8 @@ RETURN = '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 class ProxmoxACL(object):
     def __init__(self, module):
@@ -120,7 +122,7 @@ class ProxmoxACL(object):
             for constituent in constituents:
                 self.acls.append({
                     "path": self.path,
-                    "propagate": 1, # possibly make this configurable in the module later
+                    "propagate": 1,  # possibly make this configurable in the module later
                     "roleid": role,
                     "type": constituent[0],
                     "ugid": constituent[1]
@@ -158,10 +160,11 @@ class ProxmoxACL(object):
         except ProxmoxShellError as e:
             return e.message
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             path=dict(type='str', required=True, aliases=['resource']),
             roles=dict(type='list', required=True),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
@@ -199,6 +202,7 @@ def main():
         module.fail_json(path=acl.path, msg=error)
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

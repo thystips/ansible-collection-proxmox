@@ -1,16 +1,41 @@
 #!/usr/bin/python
+
+DOCUMENTATION = '''
+---
+module: collect_kernel_info
+short_description: Collect installed, booted and outdated Proxmox kernels
+description:
+    - Lists installed kernels under C(/lib/modules) and compares them with the
+      currently booted kernel using C(dpkg) and C(uname).
+options:
+    lookup_packages:
+        required: false
+        default: true
+        type: bool
+        description:
+            - Query C(dpkg-query) to map kernel directories to owning packages.
+author:
+    - ThysTips (@thystips)
+'''
+
+EXAMPLES = '''
+- name: Collect kernel information without package lookup
+  collect_kernel_info:
+    lookup_packages: false
+'''
+
 import glob
 import os
 import subprocess
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 
 
 def main():
     module = AnsibleModule(
-        argument_spec = dict(
-            lookup_packages = dict(required=False, default=True, type='bool')
+        argument_spec=dict(
+            lookup_packages=dict(required=False, default=True, type='bool')
         ),
         supports_check_mode=True
     )
@@ -35,7 +60,7 @@ def main():
             latest_kernel = kernel
 
     booted_kernel = "/lib/modules/{}".format(to_text(
-            subprocess.run(["uname", "-r"], capture_output=True).stdout).strip())
+        subprocess.run(["uname", "-r"], capture_output=True, check=False).stdout).strip())
 
     booted_kernel_packages = ""
     old_kernel_packages = []
@@ -46,8 +71,9 @@ def main():
             # Identify the currently booted kernel and unused old kernels by
             # querying which packages own directories in /lib/modules
             try:
-                sp = subprocess.run(["dpkg-query", "-S", kernel],
-                                    check=True, capture_output=True, env=dpkg_env)
+                sp = subprocess.run(
+                    ["dpkg-query", "-S", kernel],
+                    check=True, capture_output=True, env=dpkg_env)
             except subprocess.CalledProcessError as e:
                 # Ignore errors about directories not associated with a package
                 if e.stderr.startswith(b"dpkg-query: no path found matching"):
@@ -62,10 +88,10 @@ def main():
     # returns True if we're not booted into the latest kernel
     new_kernel_exists = booted_kernel.split("/")[-1] != latest_kernel.split("/")[-1]
     module.exit_json(
-            changed=False,
-            new_kernel_exists=new_kernel_exists,
-            old_packages=old_kernel_packages,
-            booted_packages=booted_kernel_packages
+        changed=False,
+        new_kernel_exists=new_kernel_exists,
+        old_packages=old_kernel_packages,
+        booted_packages=booted_kernel_packages
     )
 
 

@@ -12,6 +12,8 @@ DOCUMENTATION = '''
 module: proxmox_group
 
 short_description: Manages groups in Proxmox
+description:
+    - Creates, updates and removes Proxmox VE user groups.
 
 options:
     name:
@@ -54,9 +56,10 @@ group:
 '''
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 class ProxmoxGroup(object):
     def __init__(self, module):
@@ -69,7 +72,7 @@ class ProxmoxGroup(object):
         try:
             return pvesh.get("access/groups/{}".format(self.name))
         except ProxmoxShellError as e:
-            self.module.fail_json(msg=e.message, status_code=e.status_code, **result)
+            self.module.fail_json(msg=e.message, status_code=e.status_code)
 
     def remove_group(self):
         try:
@@ -118,10 +121,11 @@ class ProxmoxGroup(object):
 
         return (updated_fields, error)
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             name=dict(type='str', required=True, aliases=['group', 'groupid']),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
             comment=dict(default=None, type='str'),
@@ -170,6 +174,7 @@ def main():
     result['changed'] = changed
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

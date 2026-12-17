@@ -12,6 +12,8 @@ DOCUMENTATION = '''
 module: proxmox_user
 
 short_description: Manages user accounts in Proxmox
+description:
+    - Creates, updates and removes Proxmox VE users and their group memberships.
 
 options:
     name:
@@ -114,9 +116,10 @@ user:
 '''
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 class ProxmoxUser(object):
     def __init__(self, module):
@@ -229,10 +232,11 @@ class ProxmoxUser(object):
 
         return (updated_fields, error)
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             name=dict(type='str', required=True, aliases=['user', 'userid']),
             state=dict(default='present', choices=['present', 'absent'], type='str'),
             enable=dict(default='yes', type='bool'),
@@ -291,6 +295,7 @@ def main():
     result['changed'] = changed
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

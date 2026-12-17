@@ -11,6 +11,8 @@ DOCUMENTATION = '''
 module: proxmox_query
 
 short_description: Uses pvesh to query Proxmox API
+description:
+    - Executes read-only C(pvesh get) queries against the Proxmox VE API.
 
 options:
     query:
@@ -44,11 +46,12 @@ response:
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
-import ansible_collections.thystips.proxmox.plugins.module_utils.pvesh as pvesh
+from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
+
 
 def main():
     module = AnsibleModule(
-        argument_spec = dict(
+        argument_spec=dict(
             query=dict(type='str', required=True, aliases=['name']),
         ),
         supports_check_mode=True
@@ -65,6 +68,7 @@ def main():
         module.fail_json(msg=e.message, status_code=e.status_code, **result)
 
     module.exit_json(**result)
+
 
 if __name__ == '__main__':
     main()

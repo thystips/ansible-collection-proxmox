@@ -1,8 +1,5 @@
 #!/usr/bin/python
 
-from ansible.module_utils.basic import AnsibleModule
-import datetime
-
 ANSIBLE_METADATA = {
     'metadata_version': '1.0',
     'status': ['preview'],
@@ -50,6 +47,10 @@ EXAMPLES = '''
     data: /dev/sdc
 '''
 
+from ansible.module_utils.basic import AnsibleModule
+import datetime
+
+
 def exec_command(module, cmd, stdin=None):
     '''
     Execute command(s)
@@ -59,6 +60,7 @@ def exec_command(module, cmd, stdin=None):
         binary_data = True
     rc, out, err = module.run_command(cmd, data=stdin, binary_data=binary_data)
     return rc, cmd, out, err
+
 
 def get_data(data, data_vg):
     if data_vg:
