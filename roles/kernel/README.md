@@ -14,7 +14,7 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_reboot_on_kernel_update` | bool | `false` | Reboot the node when a newer PVE kernel is installed |
 | `pve_reboot_on_kernel_update_delay` | int | `60` | Pre/post reboot delay (seconds) for the kernel-update reboot |
 | `pve_remove_old_kernels` | bool | `true` | Remove old Debian/PVE kernel packages |
-| `pve_watchdog` | string | `none` | PVE HA Manager watchdog: `none` (stop/disable `watchdog-mux` and unload `softdog`; refused while `pve-ha-lrm` or `pve-ha-crm` is running), `softdog`, `ipmi`, `i6300esb` or `iTCO_wdt` (validated before any write) |
+| `pve_watchdog` | string | `none` | PVE HA Manager watchdog: `none` (stop the static `watchdog-mux` unit and unload `softdog`; refused while `pve-ha-lrm` or `pve-ha-crm` is running), `softdog`, `ipmi`, `i6300esb` or `iTCO_wdt` (validated before any write) |
 | `pve_watchdog_ipmi_action` | string | `power_cycle` | `action` parameter of the `ipmi_watchdog` module |
 | `pve_watchdog_ipmi_timeout` | int | `10` | `timeout` parameter of the `ipmi_watchdog` module |
 | `pve_zfs_enabled` | bool | `no` | Load the ZFS module and write its modprobe configuration |
@@ -37,9 +37,13 @@ collection and is usually invoked via the umbrella `proxmox` role
 `pve_watchdog` is validated against the allowlist above before any file is
 written; unknown values fail the play explicitly.
 
-- `none` (default; also unset or `null`) stops and disables the `watchdog-mux`
+- `none` (default; also unset or `null`) stops the `watchdog-mux`
   service, then unloads `softdog` and removes any `WATCHDOG_MODULE` line from
   `/etc/default/pve-ha-manager` without restarting `watchdog-mux`.
+  Upstream `watchdog-mux.service` is a `static` unit (`WantedBy=pve-ha-crm.service
+  pve-ha-lrm.service`): it is stopped, never disabled or masked (disabling a
+  static unit is a no-op that reports `changed` on every run), and keeping HA
+  stopped prevents it from pulling `watchdog-mux` back in.
   `WATCHDOG_MODULE=none` is never written: `watchdog-mux` would still open
   `/dev/watchdog` whenever a watchdog device exists. With `none`, PVE HA runs
   without a watchdog on the node (no watchdog reset on hang).

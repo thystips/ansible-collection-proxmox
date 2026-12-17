@@ -578,15 +578,16 @@ class RoleGuardsTest(unittest.TestCase):
         for task in mutating:
             self.assertLess(flat.index(guard_task), flat.index(task), "HA guard must precede %s" % task["name"])
 
-    def test_watchdog_disable_static(self):
+    def test_watchdog_stop_static(self):
         raw = yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8"))
         flat = list(_walk_tasks(raw))
         services = [t for t in flat if "ansible.builtin.service" in t]
         self.assertEqual(len(services), 1)
         stop_task = services[0]
+        self.assertEqual(stop_task["name"], "Stop watchdog-mux")
         self.assertEqual(
             stop_task["ansible.builtin.service"],
-            {"name": "watchdog-mux", "state": "stopped", "enabled": False},
+            {"name": "watchdog-mux", "state": "stopped"},
         )
         unloads = [
             t for t in flat
@@ -620,7 +621,7 @@ class RoleGuardsTest(unittest.TestCase):
         for task in flat:
             self.assertNotIn("WATCHDOG_MODULE=none", yaml.safe_dump(task))
 
-    def test_watchdog_disable_runtime(self):
+    def test_watchdog_stop_runtime(self):
         etc = self.workdir / "etc"
         for sub in ("default", "modprobe.d", "modules-load.d"):
             (etc / sub).mkdir(parents=True)
@@ -672,21 +673,20 @@ class RoleGuardsTest(unittest.TestCase):
         def read_lines(path):
             return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-        # 1. Default (pve_watchdog omitted -> role default 'none'): stop+disable before softdog unload, no restart.
+        # 1. Default (pve_watchdog omitted -> role default 'none'): stop static watchdog-mux before softdog unload, no disable or restart.
         reset_running_softdog("# keep me\nWATCHDOG_MODULE=softdog\n")
         rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
         self.assertEqual(rc, 0, out)
         self.assertEqual(read_lines(order_log), [
             "service_facts",
-            "service watchdog-mux disable",
             "service watchdog-mux stop",
             "modprobe absent softdog",
         ])
         service_calls = [json.loads(line) for line in read_lines(service_log)]
-        self.assertEqual(service_calls, [{"name": "watchdog-mux", "state": "stopped", "enabled": False}])
+        self.assertEqual(service_calls, [{"name": "watchdog-mux", "state": "stopped", "enabled": None}])
         self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
         self.assertEqual(ha_file.read_text(encoding="utf-8"), "# keep me\n")
-        self.assertFalse(wd_restarted.exists(), "disable path must not notify Restart watchdog-mux")
+        self.assertFalse(wd_restarted.exists(), "stop path must not notify Restart watchdog-mux")
 
         # 2. Idempotence: second run changes nothing and issues no service/modprobe calls.
         rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
@@ -793,7 +793,7 @@ class RoleGuardsTest(unittest.TestCase):
                     self.assertIn("Drain and disable HA", out)
                     self.assertIn("pve_watchdog: none", out)
                     self.assertEqual(read_lines(order_log), ["service_facts"])
-                    self.assertFalse(service_log.exists(), "active HA must fail before watchdog-mux stop/disable")
+                    self.assertFalse(service_log.exists(), "active HA must fail before watchdog-mux stop")
                     self.assertFalse(modprobe_log.exists(), "active HA must fail before modprobe")
                     self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog\n")
                     self.assertEqual(grub_file.read_text(encoding="utf-8"), grub_busy)
@@ -823,7 +823,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog\n")
         self.assertFalse(wd_restarted.exists())
 
-        # 3. Stopped or absent HA keeps the existing disable path.
+        # 3. Stopped or absent HA keeps the existing stop path.
         for services in (stopped_ha, {}):
             with self.subTest(services=services):
                 seed_active_watchdog(services)
@@ -833,7 +833,6 @@ class RoleGuardsTest(unittest.TestCase):
                 self.assertEqual(rc, 0, out)
                 self.assertEqual(read_lines(order_log), [
                     "service_facts",
-                    "service watchdog-mux disable",
                     "service watchdog-mux stop",
                     "modprobe absent softdog",
                 ])

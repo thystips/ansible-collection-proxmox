@@ -194,7 +194,9 @@ pve_storages:
     type: dir
     content: [ "images", "iso", "backup" ]
     path: /plop
-    maxfiles: 4
+    prune_backups:
+      - option: keep-last
+        value: 4
 pve_ssh_port: 22
 
 interfaces_template: "interfaces-{{ pve_group }}.j2"
@@ -207,12 +209,14 @@ this group name as well, unless otherwise specified by `pve_cluster_clustername`
 Leaving this undefined will default to `proxmox`.
 
 `pve_watchdog` selects the PVE HA Manager watchdog: `none` (default, also
-unset or `null`) stops and disables `watchdog-mux`, unloads `softdog` and
+unset or `null`) stops `watchdog-mux`, unloads `softdog` and
 removes `WATCHDOG_MODULE` from `/etc/default/pve-ha-manager` (PVE HA then runs
 without a watchdog on the node), `softdog` selects Proxmox's software watchdog,
 `ipmi` enables and configures the IPMI hardware watchdog (`ipmi_watchdog`), and
 `i6300esb` or `iTCO_wdt` load the corresponding hardware watchdog module. Any
-other value is rejected before writing files. `none` is also rejected before
+other value is rejected before writing files. Upstream `watchdog-mux.service`
+is `static` (`WantedBy=pve-ha-crm.service pve-ha-lrm.service`), so it is
+stopped rather than disabled or masked. `none` is also rejected before
 any write or service change while `pve-ha-lrm` or `pve-ha-crm` is running
 (checked via `ansible.builtin.service_facts`, including systemd `.service`
 unit names): drain and disable HA (or stop both services) first, because
@@ -426,7 +430,7 @@ pve_pci_device_ids: [] # List of pci device ID's (see https://pve.proxmox.com/wi
 pve_vfio_blacklist_drivers: [] # List of device drivers to blacklist from the Proxmox host (see https://pve.proxmox.com/wiki/PCI(e)_Passthrough).
 pve_pcie_ignore_msrs: false # Set this to true if passing through to Windows machine to prevent VM crashing.
 pve_pcie_report_msrs: true # Set this to false to prevent dmesg system from logging msrs crash reports.
-# Disable the HA watchdog (default): stops/disables watchdog-mux and unloads softdog.
+# Disable the HA watchdog (default): stops static watchdog-mux and unloads softdog.
 # Refused while pve-ha-lrm or pve-ha-crm is running: drain/disable HA (or stop both services) first.
 # Set to "softdog" for Proxmox's software watchdog, or "ipmi", "i6300esb", "iTCO_wdt" for a hardware watchdog.
 pve_watchdog: none
@@ -704,7 +708,9 @@ pve_storages:
     content: [ "images", "iso", "backup" ]
     path: /ploup
     disable: no
-    maxfiles: 4
+    prune_backups:
+      - option: keep-last
+        value: 4
   - name: ceph1
     type: rbd
     content: [ "images", "rootdir" ]

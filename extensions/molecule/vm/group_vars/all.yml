@@ -8,7 +8,7 @@
 # since the harness never reboots into the PVE kernel):
 #   - pve_cluster_enabled: no   (pvecm asserts >= 2 hosts, corosync needs
 #                                 real links between nodes)
-#   - pve_watchdog: none        (stops and disables watchdog-mux, removes
+#   - pve_watchdog: none        (stops static watchdog-mux, removes
 #                                 WATCHDOG_MODULE and unloads softdog in the VM;
 #                                 prepare.yml keeps pve-ha-lrm/crm stopped)
 #   - pve_zfs_enabled: no       (the stock kernel has no zfs module; enable
@@ -78,7 +78,9 @@ pve_storages:
     type: dir
     content: [ "images", "iso", "backup" ]
     path: /plop
-    maxfiles: 4
+    prune_backups:
+      - option: keep-last
+        value: 4
   - name: disabled-dir
     type: dir
     disable: yes

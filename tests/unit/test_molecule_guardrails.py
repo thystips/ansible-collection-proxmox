@@ -232,6 +232,33 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                     self.assertRegex(match.group(1), r"(?m)^    disable: true$")
                     self.assertNotRegex(match.group(1), r"(?m)^    content:")
 
+    def test_dir_storage_uses_prune_backups_not_maxfiles(self):
+        expected_prune = [{"option": "keep-last", "value": 4}]
+        for scenario in INSTANCES:
+            with self.subTest(scenario=scenario):
+                path = SCENARIOS / scenario / "group_vars" / "all.yml"
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"(?m)^\s+maxfiles:")
+                if yaml is not None:
+                    storages = yaml.safe_load(text)["pve_storages"]
+                    for storage in storages:
+                        self.assertNotIn("maxfiles", storage)
+                    dir1 = next(s for s in storages if s["name"] == "dir1")
+                    self.assertEqual(dir1.get("prune_backups"), expected_prune)
+                    self.assertIs(type(dir1["prune_backups"][0]["value"]), int)
+                else:
+                    match = re.search(
+                        r"(?ms)^  - name: dir1\n(.*?)(?=^  - name:|\Z)",
+                        text,
+                    )
+                    self.assertIsNotNone(match)
+                    self.assertRegex(
+                        match.group(1),
+                        r"(?m)^    prune_backups:\n"
+                        r"      - option: keep-last\n"
+                        r"        value: 4$",
+                    )
+
     def test_molecule_inventory_and_gitignore_pin_local_and_ignore_certs(self):
         molecule_yml = yaml is not None
         for scenario in INSTANCES:

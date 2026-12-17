@@ -1,12 +1,13 @@
 # thystips.proxmox.install
 
 Installs Proxmox VE on Debian hosts: loads distribution-specific variables
-and package facts, removes `os-prober`, sets up the Proxmox (and optionally
+and package facts, sets up the Proxmox (and optionally
 Ceph) repositories, runs `dist-upgrade` when the repository configuration
 changes and optional system upgrades, optionally pins the Proxmox default
 kernel, computes the list of packages to install (`proxmox-ve`, iSCSI, KSM,
 ZFS and Ceph packages as enabled, plus any user-specified extras) and
-installs them, then re-asserts the repository configuration and removes the
+installs them, removes `os-prober` (pulled back in by PVE packages), then
+re-asserts the repository configuration and removes the
 subscription warning in the web UI.
 
 This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)

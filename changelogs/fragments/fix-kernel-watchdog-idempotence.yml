@@ -1,0 +1,10 @@
+---
+bugfixes:
+  - >-
+    kernel role - keep ``pve_watchdog: none`` idempotent by stopping
+    ``watchdog-mux`` without ``enabled: false``: upstream
+    ``watchdog-mux.service`` is a ``static`` unit pulled in by
+    ``pve-ha-crm.service`` and ``pve-ha-lrm.service``, so disabling it was a
+    no-op that reported ``changed`` on every run. The unit is neither
+    disabled nor masked; the existing HA guard still refuses to stop it while
+    ``pve-ha-lrm`` or ``pve-ha-crm`` is running.
