@@ -45,6 +45,8 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                 self.assertNotRegex(text, r"incus exec \{\{")
                 self.assertNotRegex(text, r"incus config device (?:list|add) \{\{")
                 self.assertNotRegex(text, r"incus list -c")
+                if scenario == "vm":
+                    self.assertNotRegex(text, r"security\.privileged\s*[:=]")
 
                 if play is not None:
                     self.assertEqual(play[0]["hosts"], "localhost")
@@ -84,15 +86,16 @@ class MoleculeGuardrailsTest(unittest.TestCase):
 
     def test_default_privileged_container_requires_explicit_opt_in(self):
         play, text = _load_play(SCENARIOS / "default" / "create.yml")
+        condition = (
+            "lookup('ansible.builtin.env', 'PVE_MOLECULE_ALLOW_PRIVILEGED') "
+            "in ['1', 'true', 'yes']"
+        )
         self.assertIn("security.privileged=true", text)
-        self.assertIn("PVE_MOLECULE_ALLOW_PRIVILEGED", text)
+        self.assertIn(condition, text)
         if play is not None:
             names = [task["name"] for task in play[0]["tasks"]]
             opt_in = _task_named(play[0], "Require explicit opt-in for privileged container")
-            self.assertIn(
-                "PVE_MOLECULE_ALLOW_PRIVILEGED",
-                " ".join(opt_in["ansible.builtin.assert"]["that"]),
-            )
+            self.assertEqual(opt_in["ansible.builtin.assert"]["that"], [condition])
             self.assertLess(
                 names.index("Require explicit opt-in for privileged container"),
                 names.index("Launch Incus instance"),
@@ -130,6 +133,14 @@ class MoleculeGuardrailsTest(unittest.TestCase):
                     )
                 else:
                     self.assertIn("ansible_incus_remote: local", text)
+                verify, verify_text = _load_play(SCENARIOS / scenario / "verify.yml")
+                if verify is not None:
+                    self.assertEqual(verify[0]["hosts"], "pve")
+                    self.assertIs(verify[0].get("become"), True)
+                else:
+                    self.assertIn(
+                        "- name: Verify\n  hosts: pve\n  become: true\n", verify_text
+                    )
         gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn("extensions/molecule/**/files/", gitignore)
 

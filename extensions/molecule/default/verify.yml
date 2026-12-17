@@ -5,6 +5,7 @@
 
 - name: Verify
   hosts: pve
+  become: true
   gather_facts: false
   tasks:
     - name: Collect service facts
