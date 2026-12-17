@@ -435,6 +435,17 @@ class RoleGuardrailsTest(unittest.TestCase):
         task = _load_tasks(ROLES / "pve" / "tasks" / "storage.yml")["Create ZFS Pools"]
         self.assertEqual(task["community.general.zfs"]["state"], "present")
         name_expr = task["community.general.zfs"]["name"]
+        loop_expr = task["with_items"]
+        self.assertNotIn("item.type", json.dumps(task.get("when", [])))
+        storages = [
+            {"name": "zfs1", "pool": "rpool", "type": "zfspool"},
+            {"name": "pbs1", "type": "pbs", "password": "secret"},
+            {"name": "smb1", "type": "cifs", "password": "secret"},
+            {"name": "dir1", "type": "dir"},
+        ]
+        selected = self.eval_expr(loop_expr, pve_storages=storages)
+        self.assertEqual(selected, [storages[0]])
+
         for item, host, allowed in (
             ({"pool": "rpool", "type": "zfspool"}, "node1", True),
             ({"pool": "rpool", "type": "zfspool", "state": "present", "nodes": ["node1"]}, "node1", True),
@@ -450,8 +461,6 @@ class RoleGuardrailsTest(unittest.TestCase):
             ({"pool": "rpool", "type": "zfspool", "state": "absent"}, "node1", False),
             ({"pool": "rpool", "type": "zfspool", "state": "absent", "nodes": []}, "node1", False),
             ({"pool": "rpool", "type": "zfspool", "state": "absent", "nodes": ["node1"]}, "node1", False),
-            ({"name": "other", "type": "dir"}, "node1", False),
-            ({"name": "other", "type": "dir", "nodes": ["node1"]}, "node1", False),
         ):
             with self.subTest(item=item, host=host):
                 self.assertEqual(self.eval_when(task, item=item, inventory_hostname=host), allowed)

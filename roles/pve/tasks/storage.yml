@@ -3,9 +3,11 @@
   community.general.zfs:
     name: "{{ item.pool }}"
     state: present
-  with_items: "{{ pve_storages }}"
+  with_items: "{{ pve_storages | selectattr('type', 'equalto', 'zfspool') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: "{{ pve_no_log }}"
   when:
-    - "item.type == 'zfspool'"
     - "item.state | default('present') == 'present'"
     - "item.nodes is not defined or item.nodes | default([], true) | length == 0 or inventory_hostname in item.nodes"
   tags: storage
