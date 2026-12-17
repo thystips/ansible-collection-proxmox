@@ -57,7 +57,7 @@ playbooks `create.yml` / `destroy.yml` pilotent le CLI `incus` local.
 **Scénario `default` — itération rapide (conteneur)** :
 
 ```sh
-molecule test -s default
+PVE_MOLECULE_ALLOW_PRIVILEGED=1 molecule test -s default
 ```
 
 Conteneur Debian 12 **Incus privilégié**. C'est le scénario le plus
@@ -65,10 +65,14 @@ rapide, mais un conteneur partage le kernel de l'hôte : les tâches
 module/kernel y sont contournées (`ANSIBLE_SKIP_TAGS=skiponlxc`, purge
 des anciens kernels désactivée, bind ro de `/lib/modules`) — tout est
 documenté dans `extensions/molecule/default/group_vars/all.yml` et en
-tête de `create.yml`. Le scénario lance un conteneur **privilégié**
-(`security.privileged=true` + nesting) : ne lancez `molecule test` que
-sur une machine dédiée ou non partagée — ce conteneur a des capacités
-quasi-root vis-à-vis de l'hôte.
+tête de `create.yml`. Prérequis hôte : démon Incus local fonctionnel et
+répertoire `/lib/modules/$(uname -r)` présent (monté en lecture seule
+dans le conteneur). Le scénario lance un conteneur **privilégié**
+(`security.privileged=true` + nesting, `/proc`, `/sys` et cgroup en
+lecture-écriture) : ce conteneur a des capacités quasi-root vis-à-vis de
+l'hôte. `create.yml` **refuse de démarrer** sans l'opt-in explicite
+`PVE_MOLECULE_ALLOW_PRIVILEGED=1` : ne l'utilisez que sur une machine
+dédiée ou non partagée.
 
 **Scénario `vm` — validation pleine fidélité** :
 
@@ -83,6 +87,24 @@ et la VM offre une isolation complète vis-à-vis de l'hôte. Prérequis :
 RAM, 20 Gio de disque — surchargeables via `PVE_VM_CPU`,
 `PVE_VM_MEMORY` et `PVE_VM_DISK`. Le premier run télécharge l'image VM
 (variante disk-kvm de `images:debian/12/cloud`).
+
+**Garde-fous communs** :
+
+- **Remote Incus local uniquement** : toutes les commandes `incus` et le
+  plugin de connexion (`ansible_incus_remote: local`) ciblent
+  explicitement `local:`, même si le remote Incus par défaut de
+  l'utilisateur pointe vers un serveur distant.
+- **Aucune adoption d'instance préexistante** : `create.yml` échoue si
+  `pve-node1` / `pve-vm1` existe déjà sur `local:`. Les instances créées
+  portent le marqueur `user.molecule-scenario=default` (ou `vm`) et
+  `destroy.yml` (exécuté aussi en début de `molecule test`) ne supprime
+  que les instances portant ce marqueur exact.
+- **Aucun secret persistant dans Git** : la CA et les certificats TLS
+  jetables (validité 1 jour) sont générés dans
+  `extensions/molecule/<scénario>/files/ssl/`, ignoré par `.gitignore`
+  (`extensions/molecule/**/files/`) et exclu du build Galaxy
+  (`build_ignore`). Le mot de passe `admin@pve` est un identifiant de
+  test jetable propre au nœud éphémère.
 
 ⚠️ **C'est lourd** : les deux scénarios installent un Proxmox VE complet
 (dist-upgrade + `proxmox-ve` et ses dépendances), comptez plusieurs

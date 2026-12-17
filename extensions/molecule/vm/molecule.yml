@@ -45,9 +45,11 @@ provisioner:
       pve-vm1:
         # community.general.incus connection plugin: runs `incus exec` from
         # localhost against the instance whose name is `remote_addr`
-        # (defaults to inventory_hostname). `remote` defaults to "local"
-        # and `project` to "default".
+        # (defaults to inventory_hostname). Pin `remote` to "local" so a
+        # non-local default Incus remote is never used (`project` defaults
+        # to "default").
         ansible_connection: community.general.incus
+        ansible_incus_remote: local
     group_vars:
       all:
         ansible_python_interpreter: /usr/bin/python3

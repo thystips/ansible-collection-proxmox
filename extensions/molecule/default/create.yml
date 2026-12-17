@@ -1,6 +1,7 @@
 ---
-# Create the Incus instances backing the `delegated` driver (runs on
-# localhost, against the local Incus daemon).
+# Create the Incus instances backing the `default` driver (runs on
+# localhost, against the local Incus daemon `local:` only).
+# Requires PVE_MOLECULE_ALLOW_PRIVILEGED=1: launches a privileged container.
 #
 # Privileged + nesting reproduces, on Incus, what the upstream lae.proxmox
 # LXC harness obtained from LXD via `lxc.apparmor.profile = unconfined`
@@ -22,31 +23,71 @@
 
 - name: Create Incus instances
   hosts: localhost
+  connection: local
   gather_facts: true  # ansible_facts['kernel']: host /lib/modules dir to bind
   vars:
+    molecule_incus_scenario: default
     # Single node in v1; add pve-node2/3 here (and in molecule.yml
     # platforms) to move to the upstream 3-node topology.
     molecule_incus_instances:
       - name: pve-node1
         image: images:debian/12/cloud
   tasks:
+    - name: Require explicit opt-in for privileged container
+      ansible.builtin.assert:
+        that:
+          - "lookup('ansible.builtin.env', 'PVE_MOLECULE_ALLOW_PRIVILEGED') in ['1', 'true', 'yes']"
+        fail_msg: >-
+          Scenario 'default' launches a privileged Incus container
+          (security.privileged=true, nesting, rw /proc,/sys,cgroup) with
+          near-root capabilities on the host kernel. Set
+          PVE_MOLECULE_ALLOW_PRIVILEGED=1 on a dedicated, non-shared host
+          to opt in (see README.md, section "Tests Molecule").
+
+    - name: Check host kernel modules directory
+      ansible.builtin.stat:
+        path: "/lib/modules/{{ ansible_facts['kernel'] }}"
+      register: _host_modules_dir
+
+    - name: Assert host kernel modules directory exists
+      ansible.builtin.assert:
+        that:
+          - "_host_modules_dir.stat.isdir"
+        fail_msg: >-
+          /lib/modules/{{ ansible_facts['kernel'] }} is missing on the host;
+          scenario 'default' bind-mounts it read-only into the container.
+
     - name: List existing Incus instances
-      ansible.builtin.command: incus list -c n --format csv
+      ansible.builtin.command: "incus list local: -c n --format csv"
       register: _incus_instances
       changed_when: false
 
+    - name: Refuse to adopt pre-existing Incus instances
+      ansible.builtin.assert:
+        that:
+          - "item.name not in _incus_instances.stdout_lines"
+        fail_msg: >-
+          Incus instance '{{ item.name }}' already exists on local:.
+          Refusing to adopt or modify a pre-existing instance. If it is a
+          leftover from this scenario, run 'molecule destroy -s
+          {{ molecule_incus_scenario }}' first; otherwise rename or remove
+          it manually.
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.name }}"
+
     - name: Launch Incus instance
       ansible.builtin.command: >-
-        incus launch {{ item.image }} {{ item.name }}
+        incus launch {{ item.image }} local:{{ item.name }}
         -c security.privileged=true
         -c security.nesting=true
         -c raw.lxc="lxc.mount.auto = proc:rw sys:rw cgroup-full:rw"
+        -c user.molecule-scenario={{ molecule_incus_scenario }}
       loop: "{{ molecule_incus_instances }}"
-      when: item.name not in _incus_instances.stdout_lines
-      changed_when: true  # only runs when the instance was absent
+      changed_when: true  # guarded by the pre-existing instance assert above
 
     - name: Wait for the instance to come up
-      ansible.builtin.command: incus exec {{ item.name }} -- true
+      ansible.builtin.command: incus exec local:{{ item.name }} -- true
       loop: "{{ molecule_incus_instances }}"
       register: _incus_up
       until: _incus_up.rc == 0
@@ -55,7 +96,7 @@
       changed_when: false
 
     - name: Wait for cloud-init to finish
-      ansible.builtin.command: incus exec {{ item.name }} -- cloud-init status --wait
+      ansible.builtin.command: incus exec local:{{ item.name }} -- cloud-init status --wait
       loop: "{{ molecule_incus_instances }}"
       register: _cloud_init
       changed_when: false
@@ -63,7 +104,7 @@
 
     - name: Ensure python3 is available in the instance
       ansible.builtin.command: >-
-        incus exec {{ item.name }} -- sh -c
+        incus exec local:{{ item.name }} -- sh -c
         'command -v python3 >/dev/null 2>&1 ||
         (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)'
       loop: "{{ molecule_incus_instances }}"
@@ -73,14 +114,14 @@
       changed_when: "'Setting up python3' in _ensure_python3.stdout | default('')"
 
     - name: List config devices of the instance
-      ansible.builtin.command: incus config device list {{ item.name }}
+      ansible.builtin.command: incus config device list local:{{ item.name }}
       loop: "{{ molecule_incus_instances }}"
       register: _incus_devices
       changed_when: false
 
     - name: Bind host kernel modules directory read-only
       ansible.builtin.command: >-
-        incus config device add {{ item.name }} host-modules disk
+        incus config device add local:{{ item.name }} host-modules disk
         source=/lib/modules/{{ ansible_facts['kernel'] }}
         path=/lib/modules/{{ ansible_facts['kernel'] }}
         readonly=true

@@ -27,5 +27,12 @@ jobs:
           ansible-galaxy collection install
           ansible.posix community.general ansible.utils
 
+      - name: Link collection under test
+        run: |
+          mkdir -p "${HOME}/colls/ansible_collections/thystips"
+          ln -sfn "${GITHUB_WORKSPACE}" "${HOME}/colls/ansible_collections/thystips/proxmox"
+
       - name: Run ansible-lint
-        run: ansible-lint
+        run: |
+          ANSIBLE_COLLECTIONS_PATH="${HOME}/colls:${HOME}/.ansible/collections" \
+            ansible-lint

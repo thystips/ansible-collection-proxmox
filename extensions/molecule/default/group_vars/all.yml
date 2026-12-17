@@ -53,6 +53,7 @@ pve_users:
   - name: root@pam
     email: postmaster@pve.example
   - name: admin@pve
+    # Throwaway test-only password for the disposable local node.
     password: "ProxmoxVE6"
     comment: Molecule test user
     groups:

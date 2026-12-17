@@ -6,6 +6,7 @@
 
 - name: Prepare localhost (SSL test CA)
   hosts: localhost
+  connection: local
   gather_facts: false
   tasks:
     - name: Create SSL directory for storing test secrets
@@ -57,6 +58,7 @@
         - "10.22.33.44    {{ ansible_facts['hostname'] }} {{ ansible_facts['fqdn'] }}"
 
     - name: Generate per-host TLS material signed by the test CA
+      become: false  # never sudo on localhost when delegated from `become: true` play
       block:
         - name: Create host SSL private key
           ansible.builtin.command: openssl genrsa -out {{ ssl_host_key_path }} 2048
