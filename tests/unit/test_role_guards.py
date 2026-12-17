@@ -487,7 +487,8 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(list(stage.iterdir()), [])
         self.assertEqual(list(local.iterdir()), [])
 
-        # Real pair install + PR25 validation/idempotence via rewritten task list and a local handler.
+        # Real pair install + PR25 validation/idempotence from absent destinations via rewritten task list.
+        self.assertEqual(list(local.iterdir()), [])
         handler_marker = self.workdir / "pveproxy-restarted"
         handlers = [{
             "name": "Restart pveproxy",
@@ -503,6 +504,7 @@ class RoleGuardsTest(unittest.TestCase):
             self.assertEqual((folder / "pveproxy-ssl.key").read_text(encoding="utf-8"), key_a)
             self.assertEqual((folder / "pveproxy-ssl.pem").read_text(encoding="utf-8"), cert_a)
             self.assertEqual(stat.S_IMODE((folder / "pveproxy-ssl.key").stat().st_mode), 0o640)
+            self.assertEqual(stat.S_IMODE((folder / "pveproxy-ssl.pem").stat().st_mode), 0o640)
 
         handler_marker.unlink()
         rc, out = self.run_play(tasks, variables, handlers=handlers)

@@ -1,9 +1,10 @@
 # thystips.proxmox.ssl
 
 Installs the PVE TLS certificate chain and private key used by `pveproxy`:
-the pair is written to `/etc/ssl`, checked for a matching public key with
-`openssl`, then installed into `/etc/pve/local/` (`root:www-data`, mode
-`0640`) and `pveproxy` is restarted when the installed files differ.
+the pair is staged in `/etc/ssl` (`root:www-data`, mode `0640`), checked for
+a matching public key with `openssl`, then copied into `/etc/pve/local/`
+(where `pmxcfs` manages file permissions by path) and `pveproxy` is
+restarted when the installed files differ.
 
 This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection and is usually invoked via the umbrella `proxmox` role
