@@ -8,10 +8,10 @@
     state: present
 
 - name: Trust Proxmox' packaging key on Debian < 12
-  ansible.builtin.apt_key:
-    data: "{{ lookup('file', pve_release_key) }}"
-    id: "{{ pve_release_key_id }}"
-    state: present
+  ansible.builtin.copy:
+    src: "{{ pve_release_key }}"
+    dest: "{{ pve_repository.signed_by }}"
+    mode: "0644"
   when: "ansible_facts['distribution_major_version'] | int < 12"
 
 - name: Trust PVE packaging key on Debian >= 12
@@ -35,6 +35,15 @@
     - pve_ceph_repository.key is defined
     - pve_ceph_repository.key | length > 0
 
+- name: Trust Ceph packaging key on Debian < 12
+  ansible.builtin.copy:
+    src: "{{ pve_release_key }}"
+    dest: "{{ pve_ceph_repository.signed_by }}"
+    mode: "0644"
+  when:
+    - ansible_facts['distribution_major_version'] | int < 12
+    - pve_ceph_enabled | bool
+
 - name: Split pve_repository_line into parts
   ansible.builtin.set_fact:
     _pve_repo_parts: "{{ pve_repository_line | trim | split(' ') }}"
@@ -51,6 +60,10 @@
       }) }}
   when:
     - pve_repository_line is defined
+
+- name: Normalize PVE repository components to a list
+  ansible.builtin.set_fact:
+    _pve_repo_components: "{{ pve_repository.components.split() if pve_repository.components is string else pve_repository.components }}"
 
 - name: Split pve_ceph_repository_line into parts
   ansible.builtin.set_fact:
@@ -120,11 +133,11 @@
     enabled: false
     state: absent
   when:
-    - pve_repository.components != "pve-enterprise"
+    - "'pve-enterprise' not in _pve_repo_components"
 
 - name: Ensure PVE enterprise repository is absent (legacy)
   ansible.builtin.file:
     path: "/etc/apt/sources.list.d/pve-enterprise.list"
     state: absent
   when:
-    - pve_repository.components != "pve-enterprise"
+    - "'pve-enterprise' not in _pve_repo_components"

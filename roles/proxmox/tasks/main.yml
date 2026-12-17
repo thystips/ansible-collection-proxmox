@@ -65,3 +65,5 @@
   when:
     - "pve_ssl_private_key is defined"
     - "pve_ssl_certificate is defined"
+    - "pve_ssl_private_key | length > 0"
+    - "pve_ssl_certificate | length > 0"

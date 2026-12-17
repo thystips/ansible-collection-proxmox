@@ -70,8 +70,11 @@ jobs:
 
       # ansible-core 2.21 supports Python 3.12 (Ubuntu 24.04) and matches
       # tests/sanity/ignore-2.21.txt.
-      - name: Install ansible-core and PyYAML
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" pyyaml
+      - name: Install ansible-core, PyYAML and jmespath
+        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" pyyaml jmespath
+
+      - name: Install collection providing json_query for role unit tests
+        run: ansible-galaxy collection install community.general
 
       - name: Run unit tests
         run: python3 -m unittest discover -s tests/unit -v

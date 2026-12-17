@@ -78,6 +78,17 @@
     _init_node: "{{ groups[pve_group][0] if pve_cluster_enabled | bool else inventory_hostname }}"
   when: "_init_node is not defined"
 
+- name: Ensure the elected cluster configuration node is part of this play
+  ansible.builtin.assert:
+    that:
+      - "_init_node in ansible_play_hosts"
+    fail_msg: >-
+      Elected cluster configuration node '{{ _init_node }}' is not in the
+      current play hosts ({{ ansible_play_hosts | join(', ') }}). Cluster-wide
+      PVE configuration can only be applied when '{{ _init_node }}' is included
+      in the play (check --limit or inventory).
+  when: "pve_cluster_enabled | bool"
+
 - name: Manage PVE access (pools, roles, groups, users, ACLs)
   ansible.builtin.include_tasks: access.yml
 

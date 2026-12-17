@@ -15,7 +15,7 @@ sous-rôle peut aussi être utilisé seul.
 
 | Rôle | Périmètre | Fichiers principaux | Modules utilisés |
 |---|---|---|---|
-| `thystips.proxmox.repository` | Clés APT Proxmox, dépôts deb822 PVE et Ceph, retrait de `pve-enterprise` | `tasks/main.yml`, `defaults/main.yml`, `vars/debian-*.yml`, `files/` | — (`ansible.builtin.deb822_repository`, `apt_key`) |
+| `thystips.proxmox.repository` | Clés APT Proxmox, dépôts deb822 PVE et Ceph, retrait de `pve-enterprise` | `tasks/main.yml`, `defaults/main.yml`, `vars/debian-*.yml`, `files/` | — (`ansible.builtin.deb822_repository`, `ansible.builtin.copy`) |
 | `thystips.proxmox.install` | Variables de distribution, facts de paquets, upgrades, pin du kernel, installation de `proxmox-ve` et paquets associés, retrait de l'avertissement de souscription | `tasks/main.yml`, `load.yml`, `load_variables.yml`, `packages.yml`, `identify_needed_packages.yml`, `vars/debian-*.yml` | Inclut `thystips.proxmox.repository` |
 | `thystips.proxmox.cluster` | Pré-installation (assertions, SSH root inter-nœuds, `/etc/hosts`) puis création/jointure du cluster (`pvecm`) et groupes HA (`ha-manager`) | `tasks/main.yml`, `pre_install.yml`, `asserts.yml`, `ssh_cluster_config.yml`, `hosts.yml`, `pve_cluster_config.yml`, `pve_add_node.yml`, `vars/`, `handlers/main.yml` | `thystips.proxmox.proxmox_query`, `ansible.posix.authorized_key` |
 | `thystips.proxmox.kernel` | Mise à jour du kernel et reboot conditionnel, purge des anciens kernels, watchdog IPMI/NMI, module ZFS et notifications ZED, nettoyage des modules | `tasks/main.yml`, `kernel_updates.yml`, `ipmi_watchdog.yml`, `disable_nmi_watchdog.yml`, `zfs.yml`, `kernel_module_cleanup.yml`, `handlers/main.yml` | `thystips.proxmox.collect_kernel_info`, `community.general.modprobe` |
