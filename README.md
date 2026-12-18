@@ -55,8 +55,9 @@ mapping and the deprecation roadmap.
 ## Requirements
 
 - Ansible >= 2.21 (see `meta/runtime.yml`)
-- Target hosts: Debian buster/bullseye/bookworm/trixie (see the role README for the
-  full support matrix)
+- Target hosts: Debian bullseye/bookworm/trixie (11/12/13) running PVE 7/8/9,
+  with Python 3.9+ on targets (required by ansible-core 2.21; see the role
+  README for the full support matrix)
 
 ## Tests Molecule
 
@@ -87,7 +88,7 @@ l'hôte. `create.yml` **refuse de démarrer** sans l'opt-in explicite
 `PVE_MOLECULE_ALLOW_PRIVILEGED=1` : ne l'utilisez que sur une machine
 dédiée ou non partagée.
 
-**Scénario `vm` — validation pleine fidélité** :
+**Scénario `vm` — validation pleine fidélité (chemin recommandé pour le kernel)** :
 
 ```sh
 molecule test -s vm
@@ -136,8 +137,10 @@ dans `molecule.yml`.
 pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,
 ce qui rend impossible son remplacement atomique (EBUSY dans `prepare.yml`),
 et PVE veut de toute façon un vrai conteneur système. Pour tester le kernel
-réel (ZFS, watchdog IPMI, modules), le scénario `vm` remplace désormais
-le `Vagrantfile` (libvirt) à la racine du dépôt.
+réel (ZFS, watchdog IPMI, modules), le scénario Molecule `vm` est le chemin
+recommandé. Le harnais multi-nœud legacy `Vagrantfile` (libvirt) et
+`tests/vagrant/` existe toujours : il n'a été ni supprimé ni remplacé, mais
+il n'est ni exécuté en CI ni validé pour cette release.
 
 ## Release
 
@@ -146,5 +149,6 @@ gates CI avant publication et les validations requises (ThysTips / E2E).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Upstream code and module imports are also documented in
-[LICENSE_IMPORTS](LICENSE_IMPORTS).
+MIT — see [LICENSE](LICENSE). Imported Apache-2.0 code (`pve_ceph_volume`) is documented in
+[LICENSE_IMPORTS](LICENSE_IMPORTS), with the full Apache 2.0 license text in
+[LICENSE-APACHE](LICENSE-APACHE).

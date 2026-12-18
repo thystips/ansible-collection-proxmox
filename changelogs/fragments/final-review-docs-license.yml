@@ -1,0 +1,10 @@
+---
+bugfixes:
+  - >-
+    Licensing, docs, and role metadata - ship the full Apache License 2.0 text in
+    ``LICENSE-APACHE`` for ``pve_ceph_volume``, drop unsupported Debian 10
+    (Buster) and PVE 6 claims in docs and role metadata in favor of Debian
+    11/12/13 with Python 3.9+ and PVE 7/8/9, clarify the recommended Molecule
+    ``vm`` kernel scenario versus the unvalidated legacy Vagrant harness, and
+    document ``dnspython`` as only required for the ``lookup('dig', ...)``
+    examples.
