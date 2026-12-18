@@ -341,14 +341,14 @@ class MoleculeCephClusterTest(unittest.TestCase):
         play, text = _load_play(SCENARIO / "verify.yml")
         for expr in (
             "_ceph.health.status == 'HEALTH_OK'",
-            "_ceph.monmap.mons | length == 3",
+            "_ceph.monmap.num_mons == 3",
             "_ceph.quorum | length == 3",
             "_ceph.mgrmap.available | bool",
-            "_ceph.mgrmap.active_name | default('', true) | length > 0",
-            "_ceph.mgrmap.standbys | length == 2",
-            "_ceph.osdmap.osdmap.num_osds == 3",
-            "_ceph.osdmap.osdmap.num_up_osds == 3",
-            "_ceph.osdmap.osdmap.num_in_osds == 3",
+            "_ceph.mgrmap.num_standbys == 2",
+            "_ceph.osdmap.num_osds == 3",
+            "_ceph.osdmap.num_up_osds == 3",
+            "_ceph.osdmap.num_in_osds == 3",
+            "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0",
             "_pool.pool_name == 'e2e-rbd'",
             "_pool.size | int == 3",
             "_pool.min_size | int == 2",
@@ -358,6 +358,13 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "_osd_device.stat.isblk | default(false)",
         ):
             self.assertIn(expr, text)
+        for obsolete in (
+            "monmap.mons",
+            "mgrmap.standbys",
+            "mgrmap.active_name",
+            "osdmap.osdmap",
+        ):
+            self.assertNotIn(obsolete, text)
 
         stripped = [line.strip() for line in text.splitlines()]
         self.assertIn("path: %s" % OSD_DEVICE, stripped)
@@ -388,19 +395,29 @@ class MoleculeCephClusterTest(unittest.TestCase):
         health = _task_named(ceph_play, "Assert Ceph health, monitors, managers and OSDs")
         expected = [
             "_ceph.health.status == 'HEALTH_OK'",
-            "_ceph.monmap.mons | length == 3",
+            "_ceph.monmap.num_mons == 3",
             "_ceph.quorum | length == 3",
             "_ceph.mgrmap.available | bool",
-            "_ceph.mgrmap.active_name | default('', true) | length > 0",
-            "_ceph.mgrmap.standbys | length == 2",
-            "_ceph.osdmap.osdmap.num_osds == 3",
-            "_ceph.osdmap.osdmap.num_up_osds == 3",
-            "_ceph.osdmap.osdmap.num_in_osds == 3",
+            "_ceph.mgrmap.num_standbys == 2",
+            "_ceph.osdmap.num_osds == 3",
+            "_ceph.osdmap.num_up_osds == 3",
+            "_ceph.osdmap.num_in_osds == 3",
+            "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0",
         ]
         self.assertEqual(health["ansible.builtin.assert"]["that"], expected)
         until = _task_named(ceph_play, "Collect Ceph status until cluster converges")
-        for fragment in ("HEALTH_OK", "mons') | default([], true) | length) == 3", "num_up_osds') | default(0)) == 3", "num_in_osds') | default(0)) == 3"):
+        for fragment in (
+            "HEALTH_OK",
+            "monmap.num_mons",
+            "quorum",
+            "mgrmap.num_standbys",
+            "osdmap.num_osds",
+            "osdmap.num_up_osds",
+            "osdmap.num_in_osds",
+            "pgmap.inactive_pgs_ratio",
+        ):
             self.assertIn(fragment, until["until"])
+        self.assertRegex(until["until"], r"pgmap\.inactive_pgs_ratio'\)[^\n]*== 0")
         pool = _task_named(ceph_play, "Assert e2e-rbd pool configuration")
         self.assertEqual(
             pool["ansible.builtin.assert"]["that"],

@@ -77,13 +77,14 @@
       failed_when: false
       until: >-
         (_ceph_status.stdout | default('{}', true) | from_json | json_query('health.status') | default('')) == 'HEALTH_OK'
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('monmap.mons') | default([], true) | length) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('monmap.num_mons') | default(0)) == 3
         and (_ceph_status.stdout | default('{}', true) | from_json | json_query('quorum') | default([], true) | length) == 3
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.active_name') | default('', true) | length) > 0
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.standbys') | default([], true) | length) == 2
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.osdmap.num_osds') | default(0)) == 3
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.osdmap.num_up_osds') | default(0)) == 3
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.osdmap.num_in_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.available') | default(false)) | bool
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.num_standbys') | default(0)) == 2
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_up_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_in_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('pgmap.inactive_pgs_ratio') | default(1)) == 0
       retries: 30
       delay: 10
 
@@ -91,22 +92,23 @@
       ansible.builtin.assert:
         that:
           - "_ceph.health.status == 'HEALTH_OK'"
-          - "_ceph.monmap.mons | length == 3"
+          - "_ceph.monmap.num_mons == 3"
           - "_ceph.quorum | length == 3"
           - "_ceph.mgrmap.available | bool"
-          - "_ceph.mgrmap.active_name | default('', true) | length > 0"
-          - "_ceph.mgrmap.standbys | length == 2"
-          - "_ceph.osdmap.osdmap.num_osds == 3"
-          - "_ceph.osdmap.osdmap.num_up_osds == 3"
-          - "_ceph.osdmap.osdmap.num_in_osds == 3"
+          - "_ceph.mgrmap.num_standbys == 2"
+          - "_ceph.osdmap.num_osds == 3"
+          - "_ceph.osdmap.num_up_osds == 3"
+          - "_ceph.osdmap.num_in_osds == 3"
+          - "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0"
         fail_msg: >-
           Ceph cluster did not reach the expected state (HEALTH_OK, 3 MON in quorum,
-          1 active MGR + 2 standbys, 3 OSD up/in):
+          active MGR + 2 standbys, 3 OSD up/in, 0 inactive PGs):
           health={{ _ceph.health | default({}) }},
-          mons={{ _ceph.monmap.mons | default([]) | length }},
+          num_mons={{ _ceph.monmap.num_mons | default(0) }},
           quorum={{ _ceph.quorum | default([]) }},
           mgrmap={{ _ceph.mgrmap | default({}) | combine({'modules': []}) }},
-          osdmap={{ _ceph.osdmap.osdmap | default({}) | combine({'osds': []}) }}
+          osdmap={{ _ceph.osdmap | default({}) }},
+          inactive_pgs_ratio={{ _ceph.pgmap.inactive_pgs_ratio | default('missing') }}
       vars:
         _ceph: "{{ _ceph_status.stdout | default('{}', true) | from_json }}"
 
