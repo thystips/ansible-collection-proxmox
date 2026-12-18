@@ -6,7 +6,7 @@ galaxy_info:
   namespace: thystips
   role_name: proxmox
   author: Musee Ullah (upstream lae.proxmox), ThysTips
-  description: Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian servers.
+  description: Installs and configures Proxmox Virtual Environment 7.x/8.x/9.x on Debian servers.
   license: MIT
 
   min_ansible_version: "2.21"
@@ -14,7 +14,6 @@ galaxy_info:
   platforms:
     - name: Debian
       versions:
-        - buster
         - bullseye
         - bookworm
         - trixie

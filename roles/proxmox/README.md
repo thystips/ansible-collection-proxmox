@@ -3,7 +3,7 @@
 thystips.proxmox.proxmox
 =======================
 
-Installs and configures Proxmox Virtual Environment 6.x/7.x/8.x/9.x on Debian servers.
+Installs and configures Proxmox Virtual Environment 7.x/8.x/9.x on Debian servers.
 
 Part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection, imported from the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
@@ -13,7 +13,8 @@ collection's eight sub-roles (`repository`, `install`, `cluster`, `kernel`,
 variables documented below.
 
 This role allows you to deploy and manage single-node PVE installations and PVE
-clusters (3+ nodes) on Debian Buster (10), Bullseye (11), Bookworm (12) and Trixie (13). You are able to
+clusters (3+ nodes) on Debian Bullseye (11), Bookworm (12) and Trixie (13) with
+Python 3.9+ on target hosts (required by ansible-core 2.21). You are able to
 configure the following with the assistance of this role:
 
   - PVE RBAC definitions (roles, groups, users, and access control lists)
@@ -346,12 +347,13 @@ At this point, our playbook is ready and we can run the playbook.
 Ensure that roles and dependencies are installed:
 
     ansible-galaxy install -r roles/requirements.yml --force
-    pip install jmespath dnspython
+    pip install jmespath
 
-`jmespath` is required for some of the tasks involving clustering. `dnspython`
-is only required if you're using a `dig` lookup, which you probably won't be if
-you skipped configuring networking. We pass `--force` to `ansible-galaxy` here
-so that roles are updated to their latest versions if already installed.
+`jmespath` is required for some of the tasks involving clustering. If you use
+the `lookup('dig', ...)` examples in the networking configuration above, also
+install `dnspython` (`pip install dnspython`); it is not needed otherwise. We
+pass `--force` to `ansible-galaxy` here so that roles are updated to their
+latest versions if already installed.
 
 Now run the playbook:
 
@@ -1048,8 +1050,9 @@ While this error is outside the scope of this role to fix, please open an issue 
 ## Developer Notes
 
 When developing new features or fixing something in this role, you can test out
-your changes with Molecule (local Incus) or Vagrant (only libvirt is supported
-currently). Neither harness runs in CI; run them locally on a test machine.
+your changes with Molecule (local Incus, recommended) or the legacy Vagrant
+harness (only libvirt is supported currently). Neither harness runs in CI; run
+them locally on a test machine.
 
 The Molecule scenarios under `extensions/molecule/` apply the full umbrella role
 on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
@@ -1057,15 +1060,19 @@ on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
   - `PVE_MOLECULE_ALLOW_PRIVILEGED=1 molecule test -s default` runs in a
     privileged Incus container for fast iteration; kernel module loads are
     skipped (`ANSIBLE_SKIP_TAGS=skiponlxc`). Use only on a dedicated host.
-  - `molecule test -s vm` runs in an Incus VM with a dedicated kernel
-    (`/dev/kvm` required) and exercises kernel/watchdog tasks without skipped tags.
+  - `molecule test -s vm` is the recommended path for kernel validation: it
+    runs in an Incus VM with a dedicated kernel (`/dev/kvm` required) and
+    exercises kernel/watchdog tasks without skipped tags.
 
 Both scenarios pin `ansible_incus_remote: local` and refuse to adopt existing
 instances; see the root `README.md` ("Tests Molecule") for prerequisites.
 
-The multi-node Vagrant harness playbook can be found in `tests/vagrant` (so be sure to modify group variables
-as needed). Be sure to test any changes on all supported versions of Debian (update the
-Vagrantfile locally to use `debian/bookworm64`, `debian/bullseye64`, or `debian/buster64`) before submitting a PR.
+The legacy multi-node Vagrant harness (`Vagrantfile` and `tests/vagrant`) is
+kept in the repository (not removed or replaced by Molecule), but it is not run
+in CI and has not been validated for this release. If you use it, be sure to
+modify the group variables in `tests/vagrant` as needed and test any changes on
+all supported versions of Debian (update the Vagrantfile locally to use
+`debian/bookworm64` or `debian/bullseye64`) before submitting a PR.
 
 You can also specify an apt caching proxy (e.g. `apt-cacher-ng`, and it must
 run on port 3142) with the `APT_CACHE_HOST` environment variable to speed up

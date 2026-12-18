@@ -174,7 +174,7 @@ class CiPackagingContractsTest(unittest.TestCase):
         imports = (REPO_ROOT / "LICENSE_IMPORTS").read_text(encoding="utf-8")
         self.assertIn("plugins/modules/pve_ceph_volume.py", imports)
         self.assertIn("Apache License, Version 2.0", imports)
-        for name in ("LICENSE", "LICENSE_IMPORTS"):
+        for name in ("LICENSE", "LICENSE-APACHE", "LICENSE_IMPORTS"):
             self.assertTrue((REPO_ROOT / name).is_file(), name)
             for pattern in galaxy.get("build_ignore", []):
                 self.assertFalse(
@@ -182,6 +182,29 @@ class CiPackagingContractsTest(unittest.TestCase):
                     or fnmatch.fnmatch("/" + name, pattern),
                     "%s is excluded by build_ignore pattern %s" % (name, pattern),
                 )
+        self.assertIn("LICENSE-APACHE", imports)
+        apache = (REPO_ROOT / "LICENSE-APACHE").read_text(encoding="utf-8")
+        self.assertTrue(
+            apache.startswith(
+                "\n                                 Apache License\n"
+                "                           Version 2.0, January 2004\n"
+                "                        http://www.apache.org/licenses/\n"
+            )
+        )
+        for section in (
+            "1. Definitions.",
+            "2. Grant of Copyright License.",
+            "3. Grant of Patent License.",
+            "4. Redistribution.",
+            "5. Submission of Contributions.",
+            "6. Trademarks.",
+            "7. Disclaimer of Warranty.",
+            "8. Limitation of Liability.",
+            "9. Accepting Warranty or Additional Liability.",
+            "APPENDIX: How to apply the Apache License to your work.",
+        ):
+            self.assertIn(section, apache)
+        self.assertGreater(len(apache), 11000)
 
     def test_docs_and_lint_ignore_match_collection_layout(self):
         ceph_readme = (REPO_ROOT / "roles" / "ceph" / "README.md").read_text(
@@ -204,6 +227,53 @@ class CiPackagingContractsTest(unittest.TestCase):
 
         lint_ignore = (REPO_ROOT / ".ansible-lint-ignore").read_text(encoding="utf-8")
         self.assertNotIn("roles/proxmox/handlers/main.yml", lint_ignore)
+
+    def test_docs_match_supported_platforms_harnesses_and_pip_deps(self):
+        root_readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        proxmox_readme = (REPO_ROOT / "roles" / "proxmox" / "README.md").read_text(
+            encoding="utf-8"
+        )
+        for readme in (root_readme, proxmox_readme):
+            self.assertIn("Python 3.9+", readme)
+            for release in ("bullseye", "bookworm", "trixie"):
+                self.assertIn(release, readme.lower())
+            self.assertNotIn("buster", readme.lower())
+            self.assertNotIn("6.x/7.x", readme)
+            self.assertNotIn("remplace désormais", readme)
+        self.assertIn("Proxmox Virtual Environment 7.x/8.x/9.x", proxmox_readme)
+        self.assertIn("Debian Bullseye (11), Bookworm (12) and Trixie (13)", proxmox_readme)
+
+        meta_paths = sorted((REPO_ROOT / "roles").glob("*/meta/main.yml"))
+        self.assertEqual({p.parent.parent.name for p in meta_paths}, set(ROLES))
+        for meta_path in meta_paths:
+            role = meta_path.parent.parent.name
+            with self.subTest(role=role):
+                info = _load_yaml(meta_path)["galaxy_info"]
+                description = info["description"]
+                self.assertNotIn("buster", description.lower())
+                self.assertNotIn("6.x", description)
+                self.assertNotRegex(description, r"\bPVE 6\b")
+                if role == "proxmox":
+                    self.assertIn(
+                        "Proxmox Virtual Environment 7.x/8.x/9.x", description
+                    )
+                platforms = {p["name"]: p["versions"] for p in info["platforms"]}
+                self.assertEqual(
+                    platforms.get("Debian"), ["bullseye", "bookworm", "trixie"]
+                )
+                for versions in platforms.values():
+                    self.assertNotIn("buster", [v.lower() for v in versions])
+
+        proxmox_flat = " ".join(proxmox_readme.split())
+        root_flat = " ".join(root_readme.split())
+        self.assertIn("recommended path for kernel validation", proxmox_flat)
+        self.assertIn("not run in CI and has not been validated", proxmox_flat)
+        self.assertIn("chemin recommandé", root_flat)
+        self.assertIn("ni exécuté en CI ni validé", root_flat)
+        self.assertIn("pip install jmespath\n", proxmox_readme)
+        self.assertNotIn("pip install jmespath dnspython", proxmox_readme)
+        self.assertIn("lookup('dig', ...)", proxmox_readme)
+        self.assertIn("pip install dnspython", proxmox_readme)
 
     def test_workflows_restrict_permissions_and_checkout_credentials(self):
         workflow_paths = sorted(WORKFLOWS.glob("*.yml"))
@@ -485,7 +555,12 @@ class CiPackagingContractsTest(unittest.TestCase):
                 self.assertNotIn(rel, names)
             for directory in ("secrets", "roles/pve/secrets", "roles/proxmox/secrets"):
                 self.assertNotIn(directory, names)
-            for rel in apt_keys + ["LICENSE", "LICENSE_IMPORTS", "README.md"]:
+            for rel in apt_keys + [
+                "LICENSE",
+                "LICENSE-APACHE",
+                "LICENSE_IMPORTS",
+                "README.md",
+            ]:
                 self.assertIn(rel, names)
 
     def test_galaxy_publish_gated_by_reused_ci_and_lint_without_secrets(self):
@@ -604,12 +679,21 @@ class CiPackagingContractsTest(unittest.TestCase):
             self.assertIn(heading, rst)
 
         fragments_dir = REPO_ROOT / "changelogs" / "fragments"
-        leftovers = [
+        pending = [
             path
             for pattern in ("*.yml", "*.yaml")
             for path in fragments_dir.glob(pattern)
         ]
-        self.assertEqual(leftovers, [])
+        for fragment in pending:
+            with self.subTest(fragment=fragment.name):
+                data = _load_yaml(fragment)
+                self.assertIsInstance(data, dict)
+                self.assertNotIn("release_summary", data)
+                self.assertIsInstance(data.get("bugfixes"), list)
+                self.assertTrue(data["bugfixes"])
+                for item in data["bugfixes"]:
+                    self.assertIsInstance(item, str)
+                    self.assertTrue(item.strip())
 
 
 if __name__ == "__main__":

@@ -20,6 +20,9 @@ The license text from ceph/ceph-ansible is as follows:
    See the License for the specific language governing permissions and
    limitations under the License.
 
+The full Apache License 2.0 text is shipped in LICENSE-APACHE at the root of
+this collection.
+
 ==============================================================================
 
 # Licenses for libraries imported in the future should go here
