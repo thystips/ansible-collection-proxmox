@@ -295,6 +295,45 @@ class MoleculeCephClusterTest(unittest.TestCase):
             ):
                 self.assertIn(line, gv_text.splitlines())
 
+    def test_prepare_installs_openssh_server_before_fuse(self):
+        play, text = _load_play(SCENARIO / "prepare.yml")
+        if yaml is not None:
+            self.assertEqual(play[0]["hosts"], "pve")
+            self.assertIs(play[0]["become"], True)
+            apt_tasks = [
+                (idx, task["ansible.builtin.apt"])
+                for idx, task in enumerate(play[0]["tasks"])
+                if "ansible.builtin.apt" in task
+                and task["ansible.builtin.apt"].get(
+                    "name", task["ansible.builtin.apt"].get("package")
+                ) == "openssh-server"
+            ]
+            self.assertEqual(len(apt_tasks), 1)
+            apt_idx, apt_args = apt_tasks[0]
+            self.assertEqual(apt_args["state"], "present")
+            self.assertIs(apt_args["update_cache"], True)
+            fuse_idx = next(
+                idx
+                for idx, task in enumerate(play[0]["tasks"])
+                if task.get("name") == "Create FUSE device within containers"
+            )
+            self.assertLess(apt_idx, fuse_idx)
+        else:
+            match = re.search(
+                r"(?msi)^    - name: [^\n]*openssh[^\n]*\n(.*?)(?=^    - name:|\Z)",
+                text,
+            )
+            self.assertIsNotNone(match)
+            block = match.group(1)
+            self.assertIn("ansible.builtin.apt:", block)
+            self.assertRegex(block, r"(?m)^\s+(?:name|package): openssh-server$")
+            self.assertRegex(block, r"(?m)^\s+state: present$")
+            self.assertRegex(block, r"(?m)^\s+update_cache: true$")
+            self.assertLess(
+                match.start(),
+                text.index("- name: Create FUSE device within containers"),
+            )
+
     def test_verify_requires_quorum_ceph_health_mon_mgr_osds_and_pool(self):
         play, text = _load_play(SCENARIO / "verify.yml")
         for expr in (
