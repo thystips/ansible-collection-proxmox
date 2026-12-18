@@ -93,6 +93,45 @@ class TokenSecretMaskingTest(unittest.TestCase):
         self.assertIn("censored", censored)
 
 
+class UserPasswordMaskingTest(unittest.TestCase):
+    def setUp(self):
+        self.module = _load_module("proxmox_user")
+        self.password = "FAKE-USER-PW-51a9e2c74b6d43f0"
+
+    def test_password_no_log_spec_and_error_echo_masked(self):
+        captured = []
+        real_ansible_module = self.module.AnsibleModule
+
+        def capture_module(*args, **kwargs):
+            instance = real_ansible_module(*args, **kwargs)
+            captured.append(instance)
+            return instance
+
+        echo = "rejected password " + self.password
+        with mock.patch.object(self.module.pvesh, "get", return_value=None), \
+                mock.patch.object(self.module.pvesh, "create", side_effect=shell_error(500, echo)), \
+                mock.patch.object(self.module, "AnsibleModule", side_effect=capture_module):
+            code, result = run_module(self.module, {
+                "name": "ops@pve",
+                "password": self.password,
+            })
+
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertIs(captured[0].argument_spec["password"].get("no_log"), True)
+        if not HAS_CONTROLLER_MASKER:
+            self.assertNotIn(self.password, json.dumps(result))
+        display_text, callback = controller_output(result)
+        self.assertNotIn(self.password, display_text)
+        self.assertNotIn(self.password, json.dumps(callback))
+
+        task_result = UnifiedTaskResult._from_result_dict(result, source_is_module=True)
+        task_result.no_log = True
+        censored = task_result.as_result_dict(for_callback=True, censor_callback_result=True)
+        self.assertNotIn(self.password, json.dumps(censored))
+        self.assertIn("censored", censored)
+
+
 class StorageEncryptionKeyMaskingTest(unittest.TestCase):
     def setUp(self):
         self.module = _load_module("proxmox_storage")

@@ -139,7 +139,10 @@ class ProxmoxUser(object):
         self.name = module.params['name']
         self.state = module.params['state']
         self.enable = module.params['enable']
-        self.groups = module.params['groups']
+        self.groups = (
+            [group.strip() for group in module.params['groups'] if group.strip()]
+            if module.params['groups'] is not None else None
+        )
         self.comment = module.params['comment']
         self.email = module.params['email']
         self.expire = module.params['expire']
@@ -228,7 +231,11 @@ class ProxmoxUser(object):
                     updated_fields.append(key)
             else:
                 staged_value = to_text(staged_user[key]) if isinstance(staged_user[key], str) else staged_user[key]
-                if key not in lookup or staged_value != lookup[key]:
+                if key in ('comment', 'firstname', 'lastname'):
+                    # PVE omits these keys when empty in user.cfg.
+                    if staged_value != (lookup.get(key) or ''):
+                        updated_fields.append(key)
+                elif key not in lookup or staged_value != lookup[key]:
                     updated_fields.append(key)
 
         if self.module.check_mode:
