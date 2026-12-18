@@ -1,0 +1,54 @@
+---
+# Destroy the Incus VMs and OSD volumes backing the `default` driver (runs
+# on localhost, against `local:` only). Only instances and volumes carrying
+# this scenario's `user.molecule-scenario` marker are deleted; pre-existing
+# resources with the same name are left untouched. Profiles, networks,
+# pools and images are never modified.
+
+- name: Destroy Incus Ceph instances and OSD volumes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    molecule_incus_scenario: ceph-cluster
+    molecule_incus_instances:
+      - name: pve-ceph1
+        osd_volume: pve-ceph1-osd
+      - name: pve-ceph2
+        osd_volume: pve-ceph2-osd
+      - name: pve-ceph3
+        osd_volume: pve-ceph3-osd
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: "incus list local: -c n,user.molecule-scenario --format csv"
+      register: _incus_instances
+      changed_when: false
+
+    - name: Delete scenario-owned Incus instance
+      ansible.builtin.command: "incus delete --force local:{{ item.name }}"
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: (item.name ~ ',' ~ molecule_incus_scenario) in _incus_instances.stdout_lines
+      changed_when: true  # only runs when a scenario-owned instance is present
+
+    - name: Show named OSD volumes
+      ansible.builtin.command: "incus storage volume show local:default {{ item.osd_volume }}"
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.osd_volume }}"
+      register: _incus_volumes
+      failed_when: false  # missing volumes are skipped below
+      changed_when: false
+
+    - name: Delete scenario-owned OSD volumes
+      ansible.builtin.command: "incus storage volume delete local:default {{ item.item.osd_volume }}"
+      loop: "{{ _incus_volumes.results }}"
+      loop_control:
+        label: "{{ item.item.osd_volume }}"
+      vars:
+        _volume_config: "{{ (item.stdout | from_yaml) or {} }}"
+      when:
+        - item.rc == 0
+        - (_volume_config.get('config') or {}).get('user.molecule-scenario') == molecule_incus_scenario
+      changed_when: true  # only runs when a scenario-owned volume is present

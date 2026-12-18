@@ -1,0 +1,139 @@
+---
+# Create the 3 Incus VMs and their dedicated OSD block volumes backing the
+# `default` driver (runs on localhost, against the local Incus daemon).
+# Refuses to adopt or overwrite any pre-existing instance or volume.
+# Resources are overridable via PVE_CEPH_* environment variables.
+
+- name: Create Incus Ceph instances and OSD volumes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    molecule_incus_scenario: ceph-cluster
+    molecule_incus_instances:
+      - name: pve-ceph1
+        image: images:debian/12/cloud
+        cpu: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_CPU', default='4') }}"
+        memory: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_MEMORY', default='8GiB') }}"
+        disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_DISK', default='20GiB') }}"
+        osd_volume: pve-ceph1-osd
+        osd_disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_OSD_DISK', default='20GiB') }}"
+      - name: pve-ceph2
+        image: images:debian/12/cloud
+        cpu: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_CPU', default='4') }}"
+        memory: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_MEMORY', default='8GiB') }}"
+        disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_DISK', default='20GiB') }}"
+        osd_volume: pve-ceph2-osd
+        osd_disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_OSD_DISK', default='20GiB') }}"
+      - name: pve-ceph3
+        image: images:debian/12/cloud
+        cpu: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_CPU', default='4') }}"
+        memory: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_MEMORY', default='8GiB') }}"
+        disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_DISK', default='20GiB') }}"
+        osd_volume: pve-ceph3-osd
+        osd_disk: "{{ lookup('ansible.builtin.env', 'PVE_CEPH_OSD_DISK', default='20GiB') }}"
+  tasks:
+    - name: List existing Incus instances
+      ansible.builtin.command: "incus list local: -c n --format csv"
+      register: _incus_instances
+      changed_when: false
+
+    - name: List existing Incus volumes in default pool
+      ansible.builtin.command: "incus storage volume list local:default -c n --format csv"
+      register: _incus_volumes
+      changed_when: false
+
+    - name: Refuse to adopt pre-existing Incus instances
+      ansible.builtin.assert:
+        that:
+          - "item.name not in _incus_instances.stdout_lines"
+        fail_msg: >-
+          Incus instance '{{ item.name }}' already exists on local:.
+          Refusing to adopt or modify a pre-existing instance. If it is a
+          leftover from this scenario, run 'molecule destroy -s
+          {{ molecule_incus_scenario }}' first; otherwise rename or remove
+          it manually.
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Refuse to adopt pre-existing Incus OSD volumes
+      ansible.builtin.assert:
+        that:
+          - "item.osd_volume not in _incus_volumes.stdout_lines"
+        fail_msg: >-
+          Incus volume '{{ item.osd_volume }}' already exists in pool
+          'default' on local:. Refusing to adopt or overwrite a pre-existing
+          volume. If it is a leftover from this scenario, run 'molecule
+          destroy -s {{ molecule_incus_scenario }}' first; otherwise rename
+          or remove it manually.
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.osd_volume }}"
+
+    - name: Create dedicated OSD block volumes
+      ansible.builtin.command: >-
+        incus storage volume create local:default {{ item.osd_volume }}
+        --type=block
+        size={{ item.osd_disk }}
+        user.molecule-scenario={{ molecule_incus_scenario }}
+      loop: "{{ molecule_incus_instances }}"
+      loop_control:
+        label: "{{ item.osd_volume }}"
+      changed_when: true  # guarded by the pre-existing volume assert above
+
+    - name: Launch Incus instances
+      ansible.builtin.command: >-
+        incus launch {{ item.image }} local:{{ item.name }}
+        --vm
+        -c limits.cpu={{ item.cpu }}
+        -c limits.memory={{ item.memory }}
+        -c user.molecule-scenario={{ molecule_incus_scenario }}
+        -d root,size={{ item.disk }}
+      loop: "{{ molecule_incus_instances }}"
+      changed_when: true  # guarded by the pre-existing instance assert above
+
+    - name: Attach OSD volume to instance
+      ansible.builtin.command: >-
+        incus config device add local:{{ item.name }}
+        osd disk pool=default source={{ item.osd_volume }}
+      loop: "{{ molecule_incus_instances }}"
+      changed_when: true
+
+    - name: Wait for the instance to come up
+      ansible.builtin.command: incus exec local:{{ item.name }} -- true
+      loop: "{{ molecule_incus_instances }}"
+      register: _incus_up
+      until: _incus_up.rc == 0
+      retries: 60
+      delay: 5
+      changed_when: false
+
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: incus exec local:{{ item.name }} -- cloud-init status --wait
+      loop: "{{ molecule_incus_instances }}"
+      register: _cloud_init
+      changed_when: false
+      failed_when: false  # tolerated: cloud-init may already be done or absent
+
+    - name: Ensure python3 is available in the instance
+      ansible.builtin.command: >-
+        incus exec local:{{ item.name }} -- sh -c
+        'command -v python3 >/dev/null 2>&1 ||
+        (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)'
+      loop: "{{ molecule_incus_instances }}"
+      register: _ensure_python3
+      # NOTE: inside a loop, changed_when sees the CURRENT item result (a
+      # dict), not the final {results: [...]} structure — use .stdout here.
+      changed_when: "'Setting up python3' in _ensure_python3.stdout | default('')"
+
+    - name: Build Molecule instance config
+      ansible.builtin.set_fact:
+        molecule_instance_configs: "{{ molecule_instance_configs | default([]) + [{'instance': item.name}] }}"
+      loop: "{{ molecule_incus_instances }}"
+
+    - name: Write Molecule instance config
+      ansible.builtin.copy:
+        dest: "{{ molecule_instance_config }}"
+        content: "{{ molecule_instance_configs | to_nice_yaml }}"
+        mode: "0644"

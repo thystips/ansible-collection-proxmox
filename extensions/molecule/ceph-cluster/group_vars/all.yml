@@ -1,0 +1,47 @@
+---
+# Multi-node Ceph variables for the `ceph-cluster` Molecule scenario:
+# three Incus VMs (pve-ceph1/2/3) with their own kernel, clustered with
+# corosync/pvecm and running Ceph monitors, managers and one OSD each on
+# the dedicated Incus `osd` volume.
+
+# --- install role -----------------------------------------------------------
+pve_group: pve
+pve_run_system_upgrades: true
+pve_run_proxmox_upgrades: true
+
+# --- kernel role ------------------------------------------------------------
+pve_reboot_on_kernel_update: false
+pve_watchdog: softdog
+# The converge runs on the stock Debian kernel of the cloud image; removing
+# "old" kernels before rebooting into the PVE kernel would remove proxmox-ve.
+pve_remove_old_kernels: false
+
+# --- zfs / ceph / pcie ------------------------------------------------------
+pve_zfs_enabled: false
+pve_ceph_enabled: true
+pve_pcie_passthrough_enabled: false
+
+# --- cluster role -----------------------------------------------------------
+pve_cluster_enabled: true
+pve_manage_hosts_enabled: true
+pve_manage_ssh: true
+
+# --- ceph role --------------------------------------------------------------
+# pve_ceph_nodes defaults to pve_group (all three nodes).
+pve_ceph_mon_group: pve
+pve_ceph_mgr_group: pve
+# Kernel sdX names are unstable across VMs (/dev/sdb can be the root disk);
+# use the udev by-id symlink of the Incus volume named `osd`, not `incus_root`.
+pve_ceph_osds:
+  - device: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd
+pve_ceph_pools:
+  - name: e2e-rbd
+    application: rbd
+    size: 3
+    min_size: 2
+    pgs: 32
+    autoscale_mode: "off"
+
+# --- pve role (API/datacenter configuration) --------------------------------
+pve_datacenter_cfg:
+  console: xtermjs

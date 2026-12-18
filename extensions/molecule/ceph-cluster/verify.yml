@@ -1,0 +1,135 @@
+---
+- name: Verify PVE nodes
+  hosts: pve
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Assert we run inside a real VM
+      ansible.builtin.command: systemd-detect-virt
+      register: _detect_virt
+      changed_when: false
+
+    - name: Check virtualization type
+      ansible.builtin.assert:
+        that:
+          - "_detect_virt.stdout in ['kvm', 'qemu']"
+        fail_msg: "scenario 'ceph-cluster' did not start a real VM (systemd-detect-virt: {{ _detect_virt.stdout }})"
+
+    - name: Collect service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert pveproxy is running
+      ansible.builtin.assert:
+        that:
+          - "ansible_facts.services['pveproxy.service'] is defined"
+          - "ansible_facts.services['pveproxy.service'].state == 'running'"
+        fail_msg: "pveproxy.service is not running"
+
+    - name: Check Proxmox VE package is installed
+      ansible.builtin.command: dpkg-query -W -f='${Status}' proxmox-ve
+      changed_when: false
+      register: _proxmox_ve_pkg
+
+    - name: Assert proxmox-ve package status
+      ansible.builtin.assert:
+        that:
+          - "_proxmox_ve_pkg.stdout == 'install ok installed'"
+
+    # Kernel sdX names are not stable across nodes; this by-id symlink
+    # selects the Incus `osd` volume, not `incus_root`. follow: true stats
+    # the resolved target so isblk checks the block device, not the link.
+    - name: Check OSD block device is visible
+      ansible.builtin.stat:
+        path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd
+        follow: true
+      register: _osd_device
+
+    - name: Assert OSD block device exists
+      ansible.builtin.assert:
+        that:
+          - "_osd_device.stat.exists"
+          - "_osd_device.stat.isblk | default(false)"
+        fail_msg: >-
+          Incus osd volume /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd
+          is missing or does not resolve to a block device
+
+- name: Verify Ceph cluster
+  hosts: pve-ceph1
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Collect Proxmox cluster status
+      ansible.builtin.command: pvecm status
+      register: _pvecm_status
+      changed_when: false
+
+    - name: Assert cluster has quorum and three nodes
+      ansible.builtin.assert:
+        that:
+          - '_pvecm_status.stdout is regex("(?m)^Quorate:[ \t]+Yes[ \t]*$")'
+          - '_pvecm_status.stdout is regex("(?m)^Nodes:[ \t]+3[ \t]*$")'
+        fail_msg: "Expected a quorate 3-node PVE cluster:\n{{ _pvecm_status.stdout }}"
+
+    - name: Collect Ceph status until cluster converges
+      ansible.builtin.command: ceph -s -f json
+      register: _ceph_status
+      changed_when: false
+      failed_when: false
+      # Ceph omits pgmap.inactive_pgs_ratio when no PG is inactive; json_query
+      # returns None then, hence default(0, true). A non-zero ratio (e.g. 1) fails.
+      until: >-
+        (_ceph_status.stdout | default('{}', true) | from_json | json_query('health.status') | default('')) == 'HEALTH_OK'
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('monmap.num_mons') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('quorum') | default([], true) | length) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.available') | default(false)) | bool
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('mgrmap.num_standbys') | default(0)) == 2
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_up_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_in_osds') | default(0)) == 3
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('pgmap.inactive_pgs_ratio') | default(0, true)) == 0
+      retries: 30
+      delay: 10
+
+    - name: Assert Ceph health, monitors, managers and OSDs
+      ansible.builtin.assert:
+        that:
+          - "_ceph.health.status == 'HEALTH_OK'"
+          - "_ceph.monmap.num_mons == 3"
+          - "_ceph.quorum | length == 3"
+          - "_ceph.mgrmap.available | bool"
+          - "_ceph.mgrmap.num_standbys == 2"
+          - "_ceph.osdmap.num_osds == 3"
+          - "_ceph.osdmap.num_up_osds == 3"
+          - "_ceph.osdmap.num_in_osds == 3"
+          # Same as until: omitted key means 0 inactive PGs; ratio 1 fails.
+          - "_ceph.pgmap.inactive_pgs_ratio | default(0) == 0"
+        fail_msg: >-
+          Ceph cluster did not reach the expected state (HEALTH_OK, 3 MON in quorum,
+          active MGR + 2 standbys, 3 OSD up/in, 0 inactive PGs):
+          health={{ _ceph.health | default({}) }},
+          num_mons={{ _ceph.monmap.num_mons | default(0) }},
+          quorum={{ _ceph.quorum | default([]) }},
+          mgrmap={{ _ceph.mgrmap | default({}) | combine({'modules': []}) }},
+          osdmap={{ _ceph.osdmap | default({}) }},
+          inactive_pgs_ratio={{ _ceph.pgmap.inactive_pgs_ratio | default('missing') }}
+      vars:
+        _ceph: "{{ _ceph_status.stdout | default('{}', true) | from_json }}"
+
+    - name: Collect Ceph pool details
+      ansible.builtin.command: ceph osd pool ls detail -f json
+      register: _ceph_pools
+      changed_when: false
+
+    - name: Assert e2e-rbd pool configuration
+      ansible.builtin.assert:
+        that:
+          - "_pool.pool_name == 'e2e-rbd'"
+          - "_pool.size | int == 3"
+          - "_pool.min_size | int == 2"
+          - "_pool.pg_num | int == 32"
+          - "_pool.pg_autoscale_mode == 'off'"
+          - "_pool.application_metadata.rbd is defined"
+        fail_msg: "Pool e2e-rbd missing or misconfigured; found pools: {{ _pools | map(attribute='pool_name') | list }}"
+      vars:
+        _pools: "{{ _ceph_pools.stdout | default('[]', true) | from_json }}"
+        _pool: "{{ _pools | selectattr('pool_name', 'eq', 'e2e-rbd') | first | default({}) }}"
