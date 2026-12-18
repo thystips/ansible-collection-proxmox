@@ -1,0 +1,11 @@
+---
+- name: Prepare PVE nodes
+  hosts: pve
+  become: true
+  tasks:
+    # In a VM /dev/fuse comes from the VM's own kernel; the creates:
+    # guard makes this a no-op when the device node already exists.
+    - name: Create FUSE device within containers
+      ansible.builtin.command: "mknod -m 666 /dev/fuse c 10 229"
+      args:
+        creates: /dev/fuse

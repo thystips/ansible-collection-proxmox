@@ -63,9 +63,10 @@ mapping and the deprecation roadmap.
 
 ## Tests Molecule
 
-Deux scénarios Molecule « globaux » (`extensions/molecule/default/` et
-`extensions/molecule/vm/`) appliquent le rôle umbrella
-`thystips.proxmox.proxmox` complet (orchestration des huit sous-rôles :
+Trois scénarios Molecule « globaux » (`extensions/molecule/default/`,
+`extensions/molecule/vm/` et `extensions/molecule/ceph-cluster/`)
+appliquent le rôle umbrella `thystips.proxmox.proxmox` complet
+(orchestration des huit sous-rôles :
 `repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`).
 Le pilote Molecule est `default` (anciennement `delegated`, renommé dans Molecule 26) : les
 playbooks `create.yml` / `destroy.yml` pilotent le CLI `incus` local.
@@ -104,17 +105,54 @@ RAM, 20 Gio de disque — surchargeables via `PVE_VM_CPU`,
 `PVE_VM_MEMORY` et `PVE_VM_DISK`. Le premier run télécharge l'image VM
 (variante disk-kvm de `images:debian/12/cloud`).
 
+**Scénario `ceph-cluster` — cluster PVE 8 + Ceph 3 nœuds (VM)** :
+
+```sh
+molecule test -s ceph-cluster
+```
+
+Trois VM Incus Debian 12 (`pve-ceph1`, `pve-ceph2`, `pve-ceph3`), avec
+leur propre kernel, installées en Proxmox VE 8 et regroupées dans le
+groupe d'inventaire `pve`. Ressources par défaut par VM : **4 vCPU**,
+**8 Gio de RAM**, **20 Gio de disque root** et un **volume bloc OSD
+dédié de 20 Gio** (`pve-ceph1-osd`, `pve-ceph2-osd`, `pve-ceph3-osd`)
+créé dans le pool Incus `default` puis attaché à la VM (visible en
+`/dev/sdb`). Pour les 3 VM, cela représente au total **12 vCPU**,
+**24 Gio de RAM** et **120 Gio de stockage** (60 Gio de disques root +
+60 Gio de volumes OSD). Surchargeable via `PVE_CEPH_CPU`,
+`PVE_CEPH_MEMORY`, `PVE_CEPH_DISK` et `PVE_CEPH_OSD_DISK`.
+
+La séquence `molecule test` couvre la création des 3 VM et de leurs 3
+volumes OSD, le clustering `pvecm`/corosync (3 nœuds, quorum), Ceph
+(3 MON en quorum, 1 MGR actif + 2 standbys, 3 OSD `up`/`in`,
+`HEALTH_OK`, pool RBD `e2e-rbd` en `size=3`/`min_size=2`, 32 PG,
+autoscale désactivé), l'`idempotence`, `verify` puis le `destroy`
+final. Prérequis hôte : `/dev/kvm` accessible, démon Incus local
+fonctionnel et au moins **120 Gio d'espace disque libre** sur le
+stockage du pool Incus `default` (plus une marge pour l'image cloud et
+les packages téléchargés).
+
+⚠️ **Hôte de test dédié** : ce scénario déploie un cluster PVE/Ceph
+complet sur 3 VM et crée/supprime des volumes bloc dans le pool
+`default`. Les ressources préexistantes ne sont jamais adoptées ni
+supprimées : vérifiez simplement que les noms `pve-ceph1`, `pve-ceph2`,
+`pve-ceph3` et les volumes `pve-ceph1-osd`, `pve-ceph2-osd`,
+`pve-ceph3-osd` sont libres sur `local:` avant de lancer le test.
+
 **Garde-fous communs** :
 
 - **Remote Incus local uniquement** : toutes les commandes `incus` et le
   plugin de connexion (`ansible_incus_remote: local`) ciblent
   explicitement `local:`, même si le remote Incus par défaut de
   l'utilisateur pointe vers un serveur distant.
-- **Aucune adoption d'instance préexistante** : `create.yml` échoue si
-  `pve-node1` / `pve-vm1` existe déjà sur `local:`. Les instances créées
-  portent le marqueur `user.molecule-scenario=default` (ou `vm`) et
+- **Aucune adoption de ressource préexistante** : `create.yml` échoue si
+  `pve-node1`, `pve-vm1`, `pve-ceph1`/`2`/`3` ou l'un des volumes
+  `pve-ceph1-osd`/`2-osd`/`3-osd` existe déjà sur `local:`. Les instances
+  (et volumes OSD pour `ceph-cluster`) créées portent le marqueur
+  `user.molecule-scenario=default`, `vm` ou `ceph-cluster` et
   `destroy.yml` (exécuté aussi en début de `molecule test`) ne supprime
-  que les instances portant ce marqueur exact.
+  que les instances et volumes portant ce marqueur exact (les volumes
+  absents sont ignorés).
 - **Aucun secret persistant dans Git** : la CA et les certificats TLS
   jetables (validité 1 jour) sont générés dans
   `extensions/molecule/<scénario>/files/ssl/`, ignoré par `.gitignore`
@@ -122,17 +160,16 @@ RAM, 20 Gio de disque — surchargeables via `PVE_VM_CPU`,
   (`build_ignore`). Le mot de passe `admin@pve` est un identifiant de
   test jetable propre au nœud éphémère.
 
-⚠️ **C'est lourd** : les deux scénarios installent un Proxmox VE complet
+⚠️ **C'est lourd** : ces scénarios installent un Proxmox VE complet
 (dist-upgrade + `proxmox-ve` et ses dépendances), comptez plusieurs
-minutes par run (davantage pour la VM) et plusieurs Go d'images/packages
-téléchargés.
+minutes par run (davantage pour les VM, surtout à 3 nœuds) et plusieurs
+Go d'images/packages téléchargés.
 
-Les scénarios v1 sont volontairement **mono-nœuds** avec clustering,
-ZFS, Ceph et watchdog IPMI désactivés (voir les
+Les scénarios `default` et `vm` sont volontairement **mono-nœuds** avec
+clustering, ZFS, Ceph et watchdog IPMI désactivés (voir les
 `group_vars/all.yml` de chaque scénario, pour des raisons différentes
-selon le scénario). La structure (`group` `pve`, variables `pve_*`)
-permet de passer à 3 nœuds comme l'upstream en ajoutant des instances
-dans `create.yml` et des plateformes dans `molecule.yml`.
+selon le scénario). Le scénario `ceph-cluster` étend cette base à 3 nœuds
+avec clustering `pvecm`, Ceph et watchdog `softdog` activés.
 
 **Historique / alternatives** : le premier jet du scénario utilisait le
 pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,

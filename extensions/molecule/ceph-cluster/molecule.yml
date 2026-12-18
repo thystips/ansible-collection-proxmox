@@ -1,0 +1,65 @@
+---
+# Multi-node Ceph Molecule scenario: 3 Debian 12 Incus VMs (`pve-ceph1/2/3`)
+# with a dedicated block volume attached as OSD disk on each node.
+# The driver is `default`: create/destroy are custom playbooks driving the
+# local `incus` CLI (see create.yml/destroy.yml).
+
+dependency:
+  name: shell
+  # Install the collection under test from the working tree into
+  # ~/.ansible/collections so `thystips.proxmox.*` resolves during the run.
+  # community.general provides the `incus` connection plugin used in
+  # host_vars below; keep the tested floor aligned with galaxy.yml.
+  command: ansible-galaxy collection install "${MOLECULE_PROJECT_DIRECTORY}" "community.general:>=14.0.1,<15" --force
+
+driver:
+  name: default
+
+platforms:
+  - name: pve-ceph1
+    groups:
+      - pve
+  - name: pve-ceph2
+    groups:
+      - pve
+  - name: pve-ceph3
+    groups:
+      - pve
+
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+  inventory:
+    host_vars:
+      pve-ceph1:
+        # community.general.incus runs `incus exec` from localhost; pin
+        # remote to "local" so a non-local default remote is never used.
+        ansible_connection: community.general.incus
+        ansible_incus_remote: local
+      pve-ceph2:
+        ansible_connection: community.general.incus
+        ansible_incus_remote: local
+      pve-ceph3:
+        ansible_connection: community.general.incus
+        ansible_incus_remote: local
+    group_vars:
+      all:
+        ansible_python_interpreter: /usr/bin/python3
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy
