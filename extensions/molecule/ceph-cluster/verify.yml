@@ -75,6 +75,8 @@
       register: _ceph_status
       changed_when: false
       failed_when: false
+      # Ceph omits pgmap.inactive_pgs_ratio when no PG is inactive; json_query
+      # returns None then, hence default(0, true). A non-zero ratio (e.g. 1) fails.
       until: >-
         (_ceph_status.stdout | default('{}', true) | from_json | json_query('health.status') | default('')) == 'HEALTH_OK'
         and (_ceph_status.stdout | default('{}', true) | from_json | json_query('monmap.num_mons') | default(0)) == 3
@@ -84,7 +86,7 @@
         and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_osds') | default(0)) == 3
         and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_up_osds') | default(0)) == 3
         and (_ceph_status.stdout | default('{}', true) | from_json | json_query('osdmap.num_in_osds') | default(0)) == 3
-        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('pgmap.inactive_pgs_ratio') | default(1)) == 0
+        and (_ceph_status.stdout | default('{}', true) | from_json | json_query('pgmap.inactive_pgs_ratio') | default(0, true)) == 0
       retries: 30
       delay: 10
 
@@ -99,7 +101,8 @@
           - "_ceph.osdmap.num_osds == 3"
           - "_ceph.osdmap.num_up_osds == 3"
           - "_ceph.osdmap.num_in_osds == 3"
-          - "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0"
+          # Same as until: omitted key means 0 inactive PGs; ratio 1 fails.
+          - "_ceph.pgmap.inactive_pgs_ratio | default(0) == 0"
         fail_msg: >-
           Ceph cluster did not reach the expected state (HEALTH_OK, 3 MON in quorum,
           active MGR + 2 standbys, 3 OSD up/in, 0 inactive PGs):

@@ -348,7 +348,7 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "_ceph.osdmap.num_osds == 3",
             "_ceph.osdmap.num_up_osds == 3",
             "_ceph.osdmap.num_in_osds == 3",
-            "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0",
+            "_ceph.pgmap.inactive_pgs_ratio | default(0) == 0",
             "_pool.pool_name == 'e2e-rbd'",
             "_pool.size | int == 3",
             "_pool.min_size | int == 2",
@@ -363,6 +363,8 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "mgrmap.standbys",
             "mgrmap.active_name",
             "osdmap.osdmap",
+            "inactive_pgs_ratio | default(1)",
+            "inactive_pgs_ratio') | default(1)",
         ):
             self.assertNotIn(obsolete, text)
 
@@ -402,7 +404,7 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "_ceph.osdmap.num_osds == 3",
             "_ceph.osdmap.num_up_osds == 3",
             "_ceph.osdmap.num_in_osds == 3",
-            "_ceph.pgmap.inactive_pgs_ratio | default(1) == 0",
+            "_ceph.pgmap.inactive_pgs_ratio | default(0) == 0",
         ]
         self.assertEqual(health["ansible.builtin.assert"]["that"], expected)
         until = _task_named(ceph_play, "Collect Ceph status until cluster converges")
@@ -417,7 +419,9 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "pgmap.inactive_pgs_ratio",
         ):
             self.assertIn(fragment, until["until"])
-        self.assertRegex(until["until"], r"pgmap\.inactive_pgs_ratio'\)[^\n]*== 0")
+        self.assertRegex(
+            until["until"], r"pgmap\.inactive_pgs_ratio'\) \| default\(0, true\)\) == 0"
+        )
         pool = _task_named(ceph_play, "Assert e2e-rbd pool configuration")
         self.assertEqual(
             pool["ansible.builtin.assert"]["that"],
