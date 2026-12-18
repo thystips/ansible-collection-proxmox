@@ -35,14 +35,25 @@
 
   no_log: "{{ pve_no_log }}"
 
-- name: Ensure /etc/pve/priv/realm/ exists
+# pmxcfs forces 0700 on priv/ directories and rejects any other chmod with EPERM.
+- name: Ensure /etc/pve/priv/realm/ exists # noqa: risky-file-permissions
   ansible.builtin.file:
     path: /etc/pve/priv/realm
     state: directory
     owner: root
     group: www-data
-    mode: "0750"
   when: pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list | length > 0
+
+# Pre-create 0600 targets so copy's cross-filesystem fallback never chmods a new file to umask (0644).
+- name: Pre-create ldap-based realm secret files
+  ansible.builtin.file:
+    path: "/etc/pve/priv/realm/{{ item.name }}.pw"
+    state: touch
+    mode: "0600"
+    modification_time: preserve
+    access_time: preserve
+  with_items: "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list }}"
+  no_log: "{{ pve_no_log }}"
 
 - name: Update ldap-based realm secret files
   ansible.builtin.copy:
@@ -50,6 +61,6 @@
     dest: "/etc/pve/priv/realm/{{ item.name }}.pw"
     owner: root
     group: www-data
-    mode: "0640"
+    mode: "0600"
   with_items: "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | selectattr('attributes.bind_password', 'defined') | list }}"
   no_log: "{{ pve_no_log }}"

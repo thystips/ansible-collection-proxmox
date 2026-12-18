@@ -47,6 +47,66 @@ if os.environ.get("FAKE_PVECEPH_FS_FAIL") == "1":
 print("created filesystem cephfs")
 '''
 
+# Mirrors pve-cluster src/pmxcfs/pmxcfs.c: priv/ only allows 0600 chmod and 0700 dirs,
+# and /etc/pve is a separate FUSE mount so cross-device renames fail with EXDEV.
+FAKE_PMXCFS_PYTHON = '''#!/usr/bin/env python3
+import errno
+import os
+import sys
+
+FAKE_PVE = os.environ["FAKE_PVE_ROOT"]
+_real_chmod = os.chmod
+_real_mkdir = os.mkdir
+_real_rename = os.rename
+
+
+def _in_pve(path):
+    p = os.fsdecode(path)
+    return p == FAKE_PVE or p.startswith(FAKE_PVE + "/")
+
+
+def _is_private(path):
+    if not _in_pve(path):
+        return False
+    rel = os.fsdecode(path)[len(FAKE_PVE):].lstrip("/")
+    return rel == "priv" or rel.startswith("priv/")
+
+
+def _pmxcfs_chmod(path, mode, *args, **kwargs):
+    if _in_pve(path):
+        allowed = 0o600 if _is_private(path) else 0o640
+        if (mode & 0o7777) != allowed:
+            raise PermissionError(
+                errno.EPERM, "Operation not permitted (pmxcfs)", os.fsdecode(path)
+            )
+    return _real_chmod(path, mode, *args, **kwargs)
+
+
+def _pmxcfs_mkdir(path, mode=0o777, *args, **kwargs):
+    ret = _real_mkdir(path, mode, *args, **kwargs)
+    if _is_private(path):
+        _real_chmod(path, 0o700)
+    return ret
+
+
+def _pmxcfs_rename(src, dst, *args, **kwargs):
+    if _in_pve(src) != _in_pve(dst):
+        raise OSError(errno.EXDEV, "Invalid cross-device link (pmxcfs)", os.fsdecode(dst))
+    return _real_rename(src, dst, *args, **kwargs)
+
+
+os.chmod = _pmxcfs_chmod
+if hasattr(os, "lchmod"):
+    os.lchmod = _pmxcfs_chmod
+os.mkdir = _pmxcfs_mkdir
+os.rename = _pmxcfs_rename
+
+with open(sys.argv[1], "rb") as _f:
+    _code = compile(_f.read(), sys.argv[1], "exec")
+sys.argv = sys.argv[1:]
+exec(_code, {"__name__": "__main__"})
+'''
+
 FAKE_PVECM = '''#!/usr/bin/env python3
 import os
 import sys
@@ -224,18 +284,34 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
 
         realm_tasks = _load_tasks(ROLES / "pve" / "tasks" / "realms_config.yml")
         realm_dir = realm_tasks["Ensure /etc/pve/priv/realm/ exists"]["ansible.builtin.file"]
-        self.assertEqual(realm_dir["mode"], "0750")
+        self.assertNotIn("mode", realm_dir)
         self.assertEqual(realm_dir["owner"], "root")
         self.assertEqual(realm_dir["group"], "www-data")
-        self.assertNotIn("Ensure ldap-based realm secret files exists", realm_tasks)
-        for task in realm_tasks.values():
-            file_args = task.get("ansible.builtin.file", {})
-            if "/etc/pve/priv/realm/" in file_args.get("path", ""):
-                self.assertNotEqual(file_args.get("state"), "touch")
-        realm_pw = realm_tasks["Update ldap-based realm secret files"]["ansible.builtin.copy"]
-        self.assertEqual(realm_pw["mode"], "0640")
+        realm_loop = (
+            "{{ pve_domains_cfg | selectattr('type', 'in', ['ad', 'ldap']) | "
+            "selectattr('attributes.bind_password', 'defined') | list }}"
+        )
+        precreate_task = realm_tasks["Pre-create ldap-based realm secret files"]
+        precreate = precreate_task["ansible.builtin.file"]
+        self.assertEqual(precreate["path"], "/etc/pve/priv/realm/{{ item.name }}.pw")
+        self.assertEqual(precreate["state"], "touch")
+        self.assertEqual(precreate["mode"], "0600")
+        self.assertEqual(precreate["modification_time"], "preserve")
+        self.assertEqual(precreate["access_time"], "preserve")
+        self.assertEqual(precreate_task["with_items"], realm_loop)
+        self.assertEqual(precreate_task["no_log"], NO_LOG)
+        realm_pw_task = realm_tasks["Update ldap-based realm secret files"]
+        realm_pw = realm_pw_task["ansible.builtin.copy"]
+        self.assertEqual(realm_pw["mode"], "0600")
         self.assertEqual(realm_pw["owner"], "root")
         self.assertEqual(realm_pw["group"], "www-data")
+        self.assertEqual(realm_pw_task["with_items"], realm_loop)
+        self.assertEqual(realm_pw_task["no_log"], NO_LOG)
+        realm_names = [t["name"] for t in yaml.safe_load((ROLES / "pve" / "tasks" / "realms_config.yml").read_text(encoding="utf-8"))]
+        self.assertLess(
+            realm_names.index("Pre-create ldap-based realm secret files"),
+            realm_names.index("Update ldap-based realm secret files"),
+        )
 
         ssl_list = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
         ssl_tasks = {task["name"]: task for task in _walk_tasks(ssl_list)}
@@ -326,15 +402,22 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         self.assertNotIn("Conditional result", out)
         self.assertIn("metadata pool missing (simulated)", out)
 
-    def test_f13_realm_modes_grant_www_data_read_without_touch(self):
+    def test_f13_realm_modes_enforce_pmxcfs_0700_and_0600(self):
         tasks = _load_tasks(ROLES / "pve" / "tasks" / "realms_config.yml")
-        realm_root = self.workdir / "pve" / "priv" / "realm"
+        fake_pve = self.workdir / "pve"
+        realm_root = fake_pve / "priv" / "realm"
         selected = _rewrite_tmp(
-            [tasks["Ensure /etc/pve/priv/realm/ exists"], tasks["Update ldap-based realm secret files"]],
+            [
+                tasks["Ensure /etc/pve/priv/realm/ exists"],
+                tasks["Pre-create ldap-based realm secret files"],
+                tasks["Update ldap-based realm secret files"],
+            ],
             {"/etc/pve/priv/realm": str(realm_root)},
         )
+        interpreter = self.write_bin("python-pmxcfs", FAKE_PMXCFS_PYTHON)
         secret = "FAKE_LDAP_BIND_SECRET_S3CR3T"
         variables = {
+            "ansible_python_interpreter": str(interpreter),
             "pve_no_log": True,
             "pve_domains_cfg": [{
                 "name": "ldap-test",
@@ -342,28 +425,86 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
                 "attributes": {"server": "ldap.invalid", "bind_password": secret},
             }],
         }
-        rc, out = self.run_play(selected, variables, ("-v", "--diff"))
+        extra_env = {"FAKE_PVE_ROOT": str(fake_pve)}
+        # /etc/pve and /etc/pve/priv (0700) already exist on a PVE node; priv/realm is absent.
+        (fake_pve / "priv").mkdir(parents=True)
+        (fake_pve / "priv").chmod(0o700)
+
+        # Absent destination in check mode: previews changes without writing or leaking.
+        rc, out = self.run_play(selected, variables, ("--check", "-v", "--diff"), extra_env=extra_env)
         self.assertEqual(rc, 0, out)
+        self.assertIn("changed=3", out)
         self.assertNotIn(secret, out)
+        self.assertFalse(realm_root.exists())
 
+        # Fresh apply creates priv/realm as 0700 and the secret as 0600 under the shim.
+        rc, out = self.run_play(selected, variables, ("-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=3", out)
+        self.assertNotIn(secret, out)
+        pw_file = realm_root / "ldap-test.pw"
         dir_stat = realm_root.stat()
-        pw_stat = (realm_root / "ldap-test.pw").stat()
-        self.assertEqual(stat.S_IMODE(dir_stat.st_mode), 0o750)
-        self.assertEqual(stat.S_IMODE(pw_stat.st_mode), 0o640)
-        self.assertEqual((realm_root / "ldap-test.pw").read_text(encoding="utf-8"), secret)
+        pw_stat = pw_file.stat()
+        self.assertEqual(stat.S_IMODE(dir_stat.st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(pw_stat.st_mode), 0o600)
+        self.assertEqual(pw_file.read_text(encoding="utf-8"), secret)
 
-        # Check Linux DAC rules as if deployed with root:www-data (uid=0, gid=33).
-        self.assertTrue(_posix_allows(0o750, 0, 33, 33, [33], 0o5))
-        self.assertTrue(_posix_allows(0o640, 0, 33, 33, [33], 0o4))
-        self.assertFalse(_posix_allows(0o750, 0, 33, 1000, [1000], 0o1))
-        self.assertFalse(_posix_allows(0o640, 0, 33, 1000, [1000], 0o4))
-        # Group/other bits on the actual /tmp inodes also deny 'other'.
-        self.assertFalse(_posix_allows(dir_stat.st_mode, dir_stat.st_uid, dir_stat.st_gid, 99999, [99999], 0o7))
-        self.assertFalse(_posix_allows(pw_stat.st_mode, pw_stat.st_uid, pw_stat.st_gid, 99999, [99999], 0o7))
+        # Only root can traverse priv/realm or read the bind password.
+        self.assertTrue(_posix_allows(dir_stat.st_mode, 0, 33, 0, [0], 0o7))
+        self.assertTrue(_posix_allows(pw_stat.st_mode, 0, 33, 0, [0], 0o6))
+        self.assertFalse(_posix_allows(dir_stat.st_mode, 0, 33, 33, [33], 0o1))
+        self.assertFalse(_posix_allows(pw_stat.st_mode, 0, 33, 33, [33], 0o4))
+        self.assertFalse(_posix_allows(dir_stat.st_mode, 0, 33, 99999, [99999], 0o7))
+        self.assertFalse(_posix_allows(pw_stat.st_mode, 0, 33, 99999, [99999], 0o7))
 
-        rc, out = self.run_play(selected, variables)
+        # Existing destination: second run is idempotent.
+        rc, out = self.run_play(selected, variables, ("-v", "--diff"), extra_env=extra_env)
         self.assertEqual(rc, 0, out)
         self.assertIn("changed=0", out)
+        self.assertNotIn(secret, out)
+
+        # Changed secret in check mode leaves the existing 0600 file untouched.
+        new_secret = "FAKE_LDAP_BIND_SECRET_ROTATED_S3CR3T"
+        rotated = {
+            **variables,
+            "pve_domains_cfg": [{
+                "name": "ldap-test",
+                "type": "ldap",
+                "attributes": {"server": "ldap.invalid", "bind_password": new_secret},
+            }],
+        }
+        rc, out = self.run_play(selected, rotated, ("--check", "-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=1", out)
+        self.assertNotIn(secret, out)
+        self.assertNotIn(new_secret, out)
+        self.assertEqual(pw_file.read_text(encoding="utf-8"), secret)
+
+        rc, out = self.run_play(selected, rotated, ("-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=1", out)
+        self.assertNotIn(new_secret, out)
+        self.assertEqual(pw_file.read_text(encoding="utf-8"), new_secret)
+        self.assertEqual(stat.S_IMODE(pw_file.stat().st_mode), 0o600)
+
+        rc, out = self.run_play(selected, rotated, ("-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertNotIn(new_secret, out)
+
+        # Existing priv/realm directory with an absent .pw file only changes the two file tasks.
+        pw_file.unlink()
+        rc, out = self.run_play(selected, rotated, ("-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=2", out)
+        self.assertNotIn(new_secret, out)
+        self.assertEqual(pw_file.read_text(encoding="utf-8"), new_secret)
+        self.assertEqual(stat.S_IMODE(pw_file.stat().st_mode), 0o600)
+
+        rc, out = self.run_play(selected, rotated, ("-v", "--diff"), extra_env=extra_env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertNotIn(new_secret, out)
 
     def _make_ssl_pair(self, name):
         key = self.workdir / ("%s.key" % name)
