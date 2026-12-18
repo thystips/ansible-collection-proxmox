@@ -28,6 +28,15 @@ The role is split in two phases, exposed via `tasks_from`:
 latter guarded by `pve_cluster_enabled`), which is coherent only if the
 Proxmox VE packages are already present.
 
+When `pve_cluster_enabled` and `pve_manage_ssh` are both enabled (the latter
+defaults to `true`), the initial root SSH key exchange reads every cluster
+host's public key from `hostvars` in a single pass. All hosts in `pve_group`
+must therefore run in the same play batch: do not use `serial` (smaller than
+the group) or `--limit` to split the group on the initial run. `pre_install.yml`
+asserts this before generating or authorizing any key. Once SSH trust is in
+place, later `serial` plays must adapt or disable `pve_manage_ssh` (setting
+`pve_manage_ssh: false` skips all SSH key/config management, leaving it to you).
+
 ## Variables
 
 | Variable | Type | Default | Description |
@@ -42,7 +51,7 @@ Proxmox VE packages are already present.
 | `pve_cluster_addr0_priority` | int | — (commented) | Priority of link 0 |
 | `pve_cluster_addr1_priority` | int | — (commented) | Priority of link 1 |
 | `pve_ssh_port` | int | `22` | SSH port used between cluster hosts |
-| `pve_manage_ssh` | bool | `true` | Set up root SSH keys/config between cluster hosts |
+| `pve_manage_ssh` | bool | `true` | Set up root SSH keys/config between cluster hosts (initial exchange requires all `pve_group` hosts in one play batch) |
 
 ## Example usage
 

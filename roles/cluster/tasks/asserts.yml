@@ -23,3 +23,15 @@
     msg: "This host does not appear to be in the group {{ pve_group }}, \
           did you specify the pve_group host variable correctly?"
   when: "pve_cluster_enabled | bool"
+
+- name: Ensure all cluster hosts are in the current batch for SSH key exchange
+  ansible.builtin.assert:
+    that:
+      - "groups[pve_group] | difference(ansible_play_batch) | length == 0"
+    msg: "Initial SSH key exchange requires all hosts in {{ pve_group }} in a single batch, \
+          but ansible_play_batch is missing: {{ groups[pve_group] | difference(ansible_play_batch) | join(', ') }}. \
+          Run the initial SSH exchange without serial/limit splits, or adapt/disable \
+          pve_manage_ssh for subsequent serial plays."
+  when:
+    - "pve_cluster_enabled | bool"
+    - "pve_manage_ssh | bool"

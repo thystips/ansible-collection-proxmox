@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -518,6 +519,146 @@ class RoleGuardrailsTest(unittest.TestCase):
         self.assertFalse(self.eval_when(ssl, pve_ssl_private_key="key"))
         self.assertFalse(self.eval_when(ssl, pve_ssl_certificate="cert"))
         self.assertFalse(self.eval_when(ssl))
+
+    def test_cluster_ssh_key_exchange_requires_full_batch(self):
+        ansible_playbook = shutil.which("ansible-playbook") or str(Path(sys.executable).with_name("ansible-playbook"))
+        if not Path(ansible_playbook).is_file():
+            self.skipTest("ansible-playbook binary not available")
+
+        fake_authorized_key = '''"""Hermetic stand-in for ansible.posix.authorized_key (never touches ~/.ssh)."""
+import os
+from ansible.module_utils.basic import AnsibleModule
+
+module = AnsibleModule(
+    argument_spec={
+        "user": {"type": "str", "required": True},
+        "key": {"type": "str", "required": True},
+    },
+    supports_check_mode=True,
+)
+with open(os.environ["FAKE_AUTH_KEYS_LOG"], "a", encoding="utf-8") as fh:
+    fh.write("%s %s\\n" % (module.params["user"], module.params["key"].strip()))
+module.exit_json(changed=False)
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            (workdir / "tmp").mkdir()
+            (workdir / "etc_hosts").write_text("127.0.0.1 localhost\n", encoding="utf-8")
+            colls = workdir / "colls" / "ansible_collections"
+            coll = colls / "thystips" / "proxmox"
+            coll.mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "galaxy.yml", coll / "galaxy.yml")
+            shutil.copytree(ROLES / "cluster", coll / "roles" / "cluster")
+            modules = coll / "plugins" / "modules"
+            modules.mkdir(parents=True)
+            (modules / "fake_authorized_key.py").write_text(fake_authorized_key, encoding="utf-8")
+
+            # Keep the real pre_install flow through authorized_key, redirecting host paths
+            # to per-host /tmp dirs and stopping before sshd/systemd tasks.
+            ssh_tasks_path = coll / "roles" / "cluster" / "tasks" / "ssh_cluster_config.yml"
+            ssh_tasks = yaml.safe_load(ssh_tasks_path.read_text(encoding="utf-8"))
+            cutoff = next(i for i, task in enumerate(ssh_tasks) if task["name"] == "Authorize all hosts' root SSH public keys")
+            ssh_tasks = ssh_tasks[:cutoff + 1]
+            for task in ssh_tasks:
+                if task["name"] == "Create root SSH key pair for PVE":
+                    task.pop("ansible.builtin.user")
+                    task["ansible.builtin.command"] = {
+                        "argv": [
+                            "ssh-keygen", "-q", "-t", "ed25519", "-N", "",
+                            "-C", "root@{{ inventory_hostname_short }}", "-f", "/root/.ssh/id_ed25519",
+                        ]
+                    }
+                    task["args"] = {"creates": "/root/.ssh/id_ed25519"}
+                if "ansible.posix.authorized_key" in task:
+                    task["thystips.proxmox.fake_authorized_key"] = task.pop("ansible.posix.authorized_key")
+            ssh_tasks_path.write_text(
+                yaml.safe_dump(ssh_tasks, sort_keys=False).replace(
+                    "/root/.ssh", str(workdir / "root_ssh") + "/{{ inventory_hostname }}"
+                ),
+                encoding="utf-8",
+            )
+            hosts_path = coll / "roles" / "cluster" / "tasks" / "hosts.yml"
+            hosts_path.write_text(
+                hosts_path.read_text(encoding="utf-8").replace("/etc/hosts", str(workdir / "etc_hosts")),
+                encoding="utf-8",
+            )
+
+            inventory = workdir / "inventory"
+            inventory.write_text("[proxmox]\nnode1 ansible_connection=local\nnode2 ansible_connection=local\n", encoding="utf-8")
+            auth_log = workdir / "authorized_keys.log"
+            env = {
+                **os.environ,
+                "ANSIBLE_COLLECTIONS_PATH": os.pathsep.join([
+                    str(workdir / "colls"), *(str(p) for p in ansible_constants.COLLECTIONS_PATHS)
+                ]),
+                "ANSIBLE_LOCAL_TEMP": str(workdir / "local_tmp"),
+                "ANSIBLE_REMOTE_TMP": str(workdir / "remote_tmp"),
+                "TMPDIR": str(workdir / "tmp"),
+                "ANSIBLE_NOCOLOR": "1",
+                "ANSIBLE_RETRY_FILES_ENABLED": "0",
+                "ANSIBLE_LOCALHOST_WARNING": "false",
+                "ANSIBLE_INVENTORY_UNPARSED_WARNING": "false",
+                "FAKE_AUTH_KEYS_LOG": str(auth_log),
+            }
+            play = [{
+                "hosts": "proxmox",
+                "gather_facts": False,
+                "vars": {
+                    "ansible_python_interpreter": sys.executable,
+                    "pve_cluster_enabled": True,
+                },
+                "tasks": [
+                    {
+                        "name": "Seed minimal Debian facts without gathering host OS",
+                        "ansible.builtin.set_fact": {
+                            "ansible_facts": {
+                                "distribution_release": "bookworm",
+                                "fqdn": "{{ inventory_hostname }}.example.test",
+                                "hostname": "{{ inventory_hostname }}",
+                                "default_ipv4": {"address": "127.0.0.1"},
+                            }
+                        },
+                    },
+                    {
+                        "name": "Run cluster pre-install",
+                        "ansible.builtin.include_role": {
+                            "name": "thystips.proxmox.cluster",
+                            "tasks_from": "pre_install.yml",
+                        },
+                    },
+                ],
+            }]
+            playbook = workdir / "play.yml"
+
+            # serial: 1 must fail in asserts.yml before any key is generated or authorized.
+            playbook.write_text(yaml.safe_dump([{**play[0], "serial": 1}], sort_keys=False), encoding="utf-8")
+            limited = subprocess.run(
+                [ansible_playbook, "-i", str(inventory), str(playbook)],
+                cwd=workdir, env=env, capture_output=True, text=True, check=False,
+            )
+            limited_out = limited.stdout + limited.stderr
+            self.assertNotEqual(limited.returncode, 0, limited_out)
+            self.assertIn("Initial SSH key exchange requires all hosts in proxmox in a single batch", limited_out)
+            self.assertIn("ansible_play_batch is missing: node2", limited_out)
+            self.assertIn("pve_manage_ssh", limited_out)
+            self.assertNotIn("Authorize all hosts' root SSH public keys", limited_out)
+            self.assertFalse(auth_log.exists())
+            self.assertFalse((workdir / "root_ssh" / "node1" / "id_ed25519").exists())
+
+            # Without serial, both hosts slurp their own keys before authorized_key reads hostvars.
+            playbook.write_text(yaml.safe_dump(play, sort_keys=False), encoding="utf-8")
+            full = subprocess.run(
+                [ansible_playbook, "-i", str(inventory), str(playbook)],
+                cwd=workdir, env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
+            pub1 = (workdir / "root_ssh" / "node1" / "id_ed25519.pub").read_text(encoding="utf-8").strip()
+            pub2 = (workdir / "root_ssh" / "node2" / "id_ed25519.pub").read_text(encoding="utf-8").strip()
+            self.assertNotEqual(pub1.split()[1], pub2.split()[1])
+            authorized = auth_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(authorized), 4)
+            self.assertEqual(sum(pub1 in line for line in authorized), 2)
+            self.assertEqual(sum(pub2 in line for line in authorized), 2)
 
 
 if __name__ == "__main__":

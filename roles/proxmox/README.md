@@ -308,7 +308,6 @@ Finally, let's write our playbook. `site.yml` will look something like this:
 # Leave this out if you're not modifying networking through Ansible
 - hosts: pve01
   become: True
-  serial: 1
   tasks:
     - name: Install bridge-utils
       apt:
@@ -341,6 +340,19 @@ Basically, we run the NTP role across all hosts (you might want to add some
 non-Proxmox machines), configure networking on `pve01` with our separate cluster
 network and bridge layout, reboot to make those changes take effect, and then
 run this Proxmox role against the hosts to setup a cluster.
+
+Do not use `serial` (with a batch size smaller than the cluster) or `--limit`
+omitting peers on the play running `thystips.proxmox.proxmox` for the first
+time: with `pve_manage_ssh: true` (the default), the initial root SSH key
+exchange in `ssh_cluster_config.yml` reads every `pve_group` host's public key
+from `hostvars` in a single pass, and an early assertion fails if the current
+play batch does not contain the whole group. If you want to apply network
+changes and reboots one node at a time, use `serial: 1` only on the separate
+networking play before this role runs, or schedule rolling reboots after
+cluster creation in a separate serial play. Re-running this role in a `serial`
+play once SSH trust already exists requires adapting or disabling
+`pve_manage_ssh` (`pve_manage_ssh: false` skips SSH management entirely, so you
+must maintain the SSH config and join `known_hosts` trust yourself).
 
 At this point, our playbook is ready and we can run the playbook.
 
