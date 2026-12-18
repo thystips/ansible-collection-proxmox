@@ -116,8 +116,9 @@ leur propre kernel, installées en Proxmox VE 8 et regroupées dans le
 groupe d'inventaire `pve`. Ressources par défaut par VM : **4 vCPU**,
 **8 Gio de RAM**, **20 Gio de disque root** et un **volume bloc OSD
 dédié de 20 Gio** (`pve-ceph1-osd`, `pve-ceph2-osd`, `pve-ceph3-osd`)
-créé dans le pool Incus `default` puis attaché à la VM (visible en
-`/dev/sdb`). Pour les 3 VM, cela représente au total **12 vCPU**,
+créé dans le pool Incus `default` puis attaché à la VM (référencé par
+son lien stable `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd`,
+car les noms `/dev/sdX` ne sont pas déterministes). Pour les 3 VM, cela représente au total **12 vCPU**,
 **24 Gio de RAM** et **120 Gio de stockage** (60 Gio de disques root +
 60 Gio de volumes OSD). Surchargeable via `PVE_CEPH_CPU`,
 `PVE_CEPH_MEMORY`, `PVE_CEPH_DISK` et `PVE_CEPH_OSD_DISK`.

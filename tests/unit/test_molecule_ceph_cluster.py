@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCENARIO = REPO_ROOT / "extensions" / "molecule" / "ceph-cluster"
 NODES = ["pve-ceph1", "pve-ceph2", "pve-ceph3"]
 VOLUMES = ["pve-ceph1-osd", "pve-ceph2-osd", "pve-ceph3-osd"]
+OSD_DEVICE = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd"
 TEST_SEQUENCE = [
     "dependency",
     "destroy",
@@ -255,7 +256,8 @@ class MoleculeCephClusterTest(unittest.TestCase):
             self.assertIs(gv["pve_ceph_enabled"], True)
             self.assertEqual(gv["pve_ceph_mon_group"], "pve")
             self.assertEqual(gv["pve_ceph_mgr_group"], "pve")
-            self.assertEqual(gv["pve_ceph_osds"], [{"device": "/dev/sdb"}])
+            self.assertEqual(gv["pve_ceph_osds"], [{"device": OSD_DEVICE}])
+            self.assertNotIn("/dev/sd", str(gv["pve_ceph_osds"]))
             pools = gv["pve_ceph_pools"]
             self.assertEqual(len(pools), 1)
             pool = pools[0]
@@ -285,7 +287,7 @@ class MoleculeCephClusterTest(unittest.TestCase):
                 "pve_ceph_mon_group: pve",
                 "pve_ceph_mgr_group: pve",
                 "pve_watchdog: softdog",
-                "  - device: /dev/sdb",
+                "  - device: %s" % OSD_DEVICE,
                 "  - name: e2e-rbd",
                 "    application: rbd",
                 "    size: 3",
@@ -294,6 +296,7 @@ class MoleculeCephClusterTest(unittest.TestCase):
                 '    autoscale_mode: "off"',
             ):
                 self.assertIn(line, gv_text.splitlines())
+            self.assertNotIn("device: /dev/sd", gv_text)
 
     def test_prepare_installs_openssh_server_before_fuse(self):
         play, text = _load_play(SCENARIO / "prepare.yml")
@@ -352,18 +355,26 @@ class MoleculeCephClusterTest(unittest.TestCase):
             "_pool.pg_num | int == 32",
             "_pool.pg_autoscale_mode == 'off'",
             "_osd_device.stat.exists",
-            "_osd_device.stat.isblk",
+            "_osd_device.stat.isblk | default(false)",
         ):
             self.assertIn(expr, text)
 
+        stripped = [line.strip() for line in text.splitlines()]
+        self.assertIn("path: %s" % OSD_DEVICE, stripped)
+        self.assertIn("follow: true", stripped)
+        self.assertNotIn("path: /dev/sdb", stripped)
         if play is None:
             return
 
         node_play = next(p for p in play if p["hosts"] == "pve")
+        osd_stat = _task_named(node_play, "Check OSD block device is visible")
+        self.assertEqual(
+            osd_stat["ansible.builtin.stat"], {"path": OSD_DEVICE, "follow": True}
+        )
         osd_assert = _task_named(node_play, "Assert OSD block device exists")
         self.assertEqual(
             osd_assert["ansible.builtin.assert"]["that"],
-            ["_osd_device.stat.exists", "_osd_device.stat.isblk"],
+            ["_osd_device.stat.exists", "_osd_device.stat.isblk | default(false)"],
         )
         ceph_play = next(p for p in play if p["hosts"] == "pve-ceph1")
         quorum = _task_named(ceph_play, "Assert cluster has quorum and three nodes")

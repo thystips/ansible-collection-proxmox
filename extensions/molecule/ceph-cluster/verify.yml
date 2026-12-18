@@ -35,17 +35,23 @@
         that:
           - "_proxmox_ve_pkg.stdout == 'install ok installed'"
 
+    # Kernel sdX names are not stable across nodes; this by-id symlink
+    # selects the Incus `osd` volume, not `incus_root`. follow: true stats
+    # the resolved target so isblk checks the block device, not the link.
     - name: Check OSD block device is visible
       ansible.builtin.stat:
-        path: /dev/sdb
+        path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd
+        follow: true
       register: _osd_device
 
     - name: Assert OSD block device exists
       ansible.builtin.assert:
         that:
           - "_osd_device.stat.exists"
-          - "_osd_device.stat.isblk"
-        fail_msg: "/dev/sdb is missing or is not a block device"
+          - "_osd_device.stat.isblk | default(false)"
+        fail_msg: >-
+          Incus osd volume /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd
+          is missing or does not resolve to a block device
 
 - name: Verify Ceph cluster
   hosts: pve-ceph1
