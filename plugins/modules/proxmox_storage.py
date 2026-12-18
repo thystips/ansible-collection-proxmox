@@ -61,6 +61,7 @@ options:
         description:
             - Indicate that this is a single storage with the same contents on all nodes (or all listed in the O(nodes) option).
             - It will not make the contents of a local storage automatically accessible to other nodes, it just marks an already shared storage as such!
+            - Proxmox always enables this for C(nfs), C(cifs), C(rbd), C(cephfs) and C(pbs); setting C(false) for these types is rejected.
     path:
         required: false
         type: str
@@ -138,6 +139,8 @@ options:
             - The retention options are processed in the order given. Each option only covers backups
               within its time period. The next option does not take care of already covered backups.
               It will only consider older backups.
+            - C(keep-all) must be C(true) if set, and at least one other retention value must be greater
+              than 0, because Proxmox converts an all-zero retention to C(keep-all=1).
         suboptions:
             option:
                 required: true
@@ -375,6 +378,9 @@ BOOL_KEYS = frozenset({
     'is_mountpoint', 'create-subdirs',
 })
 
+# Storage types for which PVE::Storage::Plugin::parse_config forces shared=1.
+SHARED_STORAGE_TYPES = frozenset({'nfs', 'cifs', 'rbd', 'cephfs', 'pbs'})
+
 
 class ProxmoxStorage(object):
     def __init__(self, module):
@@ -446,6 +452,7 @@ class ProxmoxStorage(object):
                             self.encryption_key_secrets = list(_return_datastructure_name(parse_json(self.encryption_key)))
                             pvesh.register_secrets(self.encryption_key_secrets)
                         elif isinstance(self.encryption_key, dict):
+                            self.encryption_key_secrets = list(_return_datastructure_name(self.encryption_key))
                             self.encryption_key = to_json(self.encryption_key)
                 except JSONDecodeError:
                     self.module.fail_json(msg=("encryption_key needs to be valid "
@@ -456,6 +463,11 @@ class ProxmoxStorage(object):
 
             if self.snapshot_as_volume_chain is not None and self.type != 'lvm':
                 self.module.fail_json(msg="snapshot_as_volume_chain is only allowed with 'lvm' storage type")
+
+            if self.shared is False and self.type in SHARED_STORAGE_TYPES:
+                self.module.fail_json(
+                    msg="shared is always enabled by Proxmox for '{}' storage type and cannot be set to false".format(self.type)
+                )
 
         # Attempt to retrieve current/live storage definitions
         try:
@@ -592,11 +604,23 @@ class ProxmoxStorage(object):
             self.module.fail_json(
                 msg="all values except for the 'keep-all' option must be integers in 'prune_backups' parameter"
             )
+        if keep_all_entry and keep_all_entry['value'] is False:
+            self.module.fail_json(
+                msg="'keep-all' must be true when set in 'prune_backups' parameter; "
+                    "Proxmox converts 'keep-all=0' to 'keep-all=1'"
+            )
+        if not keep_all_entry and not any(cfg['value'] > 0 for cfg in other_entries):
+            self.module.fail_json(
+                msg="at least one retention option must be greater than 0 in 'prune_backups' parameter; "
+                    "Proxmox converts all-zero retention to 'keep-all=1'"
+            )
 
         return keep_all_entry, other_entries
 
     def create_storage(self):
         new_storage = self.prepare_storage_args()
+        # PVE omits empty strings from storage.cfg and rejects '' for formatted options.
+        new_storage = {key: value for key, value in new_storage.items() if value != ''}
         try:
             pvesh.create("storage", storage=self.name, **new_storage)
             return None
@@ -616,7 +640,7 @@ class ProxmoxStorage(object):
     def normalize_list(value):
         if value is None:
             return set()
-        items = value.split(',') if isinstance(value, str) else value
+        items = re.split(r'[,;\s]+', value) if isinstance(value, str) else value
         return {to_text(item).strip() for item in items if item is not None and to_text(item).strip()}
 
     @staticmethod
@@ -649,6 +673,7 @@ class ProxmoxStorage(object):
         new_storage = self.prepare_storage_args()
 
         staged_storage = {}
+        delete_fields = []
         updated_fields = []
         error = None
 
@@ -677,9 +702,18 @@ class ProxmoxStorage(object):
                     staged_storage[key] = new_storage[key]
             else:
                 new_value = to_text(new_storage[key]) if isinstance(new_storage[key], str) else new_storage[key]
+                if new_value == '':
+                    # PVE rejects '' for formatted options; remove existing keys via delete.
+                    if key in lookup and lookup[key] != '':
+                        updated_fields.append(key)
+                        delete_fields.append(key)
+                    continue
                 if key not in lookup or new_value != lookup[key]:
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
+
+        if delete_fields:
+            staged_storage['delete'] = ','.join(delete_fields)
 
         if self.module.check_mode:
             self.module.exit_json(changed=bool(updated_fields), expected_changes=updated_fields)

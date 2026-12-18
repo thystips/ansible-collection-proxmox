@@ -223,6 +223,8 @@ class ProxmoxMetricServer(object):
 
     def create_server(self):
         new_server = self.prepare_server_args()
+        # PVE omits empty strings from status.cfg and rejects '' for formatted options.
+        new_server = {key: value for key, value in new_server.items() if value != ''}
 
         try:
             pvesh.create(f"cluster/metrics/server/{self.id}", **new_server)
@@ -253,14 +255,22 @@ class ProxmoxMetricServer(object):
 
         modified_server = self.prepare_server_args(create=False)
         updated_fields = []
+        delete_fields = []
         error = None
 
-        for key, new_value in modified_server.items():
+        for key, new_value in list(modified_server.items()):
             if key == "token":
                 # PVE never returns the token, so it cannot be diffed. Re-apply
                 # it only when explicitly forced.
                 if self.force_token:
                     updated_fields.append(key)
+                continue
+            if new_value == "":
+                # PVE omits empty strings from status.cfg and rejects '' for formatted options.
+                modified_server.pop(key)
+                if existing_server.get(key) not in (None, ""):
+                    updated_fields.append(key)
+                    delete_fields.append(key)
                 continue
             if key in existing_server:
                 old_value = existing_server[key]
@@ -272,6 +282,9 @@ class ProxmoxMetricServer(object):
                 continue
             if self.normalize_value(new_value) != self.normalize_value(old_value):
                 updated_fields.append(key)
+
+        if delete_fields:
+            modified_server["delete"] = ",".join(delete_fields)
 
         if self.module.check_mode:
             self.module.exit_json(
@@ -322,7 +335,7 @@ def main():
     )
 
     if module.params["state"] == "present":
-        if module.params["force_token"] and module.params["token"] is None:
+        if module.params["force_token"] and not module.params["token"]:
             module.fail_json(
                 msg="The 'force_token' parameter requires 'token' to be set."
             )
@@ -357,7 +370,7 @@ def main():
             missing = [
                 param
                 for param in ["organization", "bucket", "token"]
-                if module.params.get(param) is None
+                if not module.params.get(param)
             ]
             if missing:
                 module.fail_json(

@@ -182,6 +182,27 @@ class StorageEncryptionKeyMaskingTest(unittest.TestCase):
         self.assertNotIn(self.key_hex, display_text)
         self.assertNotIn(self.key_hex, json.dumps(callback))
 
+    def test_dict_unicode_escaped_leaf_echo_masked_on_all_cores(self):
+        leaf = "clé-secrète-9988"
+        escaped_leaf = json.dumps(leaf)[1:-1]
+        key_dict = {"kdf": "scrypt", "data": leaf}
+        for echoed_leaf in (leaf, escaped_leaf):
+            echo = 'backend rejected: {"data": "' + echoed_leaf + '", "kdf": "scrypt"}'
+            with self.subTest(escaped=echoed_leaf == escaped_leaf), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                    mock.patch.object(self.module.pvesh, "create", side_effect=shell_error(400, echo)):
+                code, result = run_module(self.module, dict(self.params, encryption_key=key_dict))
+
+            self.assertEqual(code, 1, result)
+            self.assertNotIn(leaf, result["msg"])
+            self.assertNotIn(escaped_leaf, result["msg"])
+            self.assertIn("********", result["msg"])
+            display_text, callback = controller_output(result)
+            self.assertNotIn(leaf, display_text)
+            self.assertNotIn(escaped_leaf, display_text)
+            self.assertNotIn(leaf, json.dumps(callback))
+            self.assertNotIn(escaped_leaf, json.dumps(callback))
+
 
 class SingleSegmentIdentifierTest(unittest.TestCase):
     CASES = (
