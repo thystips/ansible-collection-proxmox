@@ -10,3 +10,6 @@ pve_extra_packages: []
 # standalone.
 pve_zfs_enabled: no
 pve_ceph_enabled: false
+# Referenced by load_variables.yml; owned by the cluster sub-role, duplicated
+# here so the install role works standalone. Empty when no default route exists.
+pve_cluster_addr0: "{{ ansible_facts['default_ipv4'].address | default(ansible_facts['default_ipv6'].address | default('')) }}"

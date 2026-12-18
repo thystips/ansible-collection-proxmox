@@ -58,6 +58,7 @@ pre-install configuration runs in between:
 | `pve_default_kernel_version` | string | _(unset)_ | Pin `proxmox-default-kernel` to this version via apt preferences |
 | `pve_zfs_enabled` | bool | `no` | Stage ZFS packages (`zfsutils-linux`, `zfs-initramfs`, `zfs-zed`) |
 | `pve_ceph_enabled` | bool | `false` | Stage Ceph packages and enable the Ceph repository (see `thystips.proxmox.repository`) |
+| `pve_cluster_addr0` | string | auto (default IPv4/IPv6, else `''`) | Primary cluster address exposed as a host fact by `load.yml` |
 
 Distribution-specific keys (`pve_ceph_default_version`,
 `pve_ceph_debian_component`) are provided in `vars/debian-*.yml`.
