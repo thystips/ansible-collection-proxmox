@@ -361,6 +361,38 @@ class RoleGuardsTest(unittest.TestCase):
             names.index("Install PVE SSL certificate chain and key"),
         )
 
+    def test_install_standalone_cluster_addr0_runtime(self):
+        coll = self.make_skeleton(["install"])
+        include = self.include_role_task("install", tasks_from="load_variables.yml")
+        check = {
+            "name": "Verify computed cluster addresses",
+            "ansible.builtin.assert": {
+                "that": [
+                    "pve_cluster_addr0 is defined and pve_cluster_addr0 is string",
+                    "pve_cluster_addr0 == _expected_addr0",
+                    "pve_cluster_ssh_addrs == _expected_ssh_addrs",
+                ],
+            },
+        }
+        base_facts = {"distribution_release": "bookworm", "fqdn": "node1.example.com", "hostname": "node1"}
+        for facts, extra_vars, expected_addr0 in (
+            ({"default_ipv4": {"address": "192.0.2.10"}, "default_ipv6": {}}, {}, "192.0.2.10"),
+            ({"default_ipv4": {}, "default_ipv6": {"address": "2001:db8::10"}}, {}, "2001:db8::10"),
+            ({"default_ipv4": {}, "default_ipv6": {}}, {}, ""),
+            ({}, {}, ""),
+            ({"default_ipv4": {"address": "192.0.2.10"}}, {"pve_cluster_addr0": "10.0.0.5"}, "10.0.0.5"),
+        ):
+            with self.subTest(facts=facts, extra_vars=extra_vars):
+                expected_ssh = ["node1.example.com", "node1"] + ([expected_addr0] if expected_addr0 else [])
+                variables = {
+                    "ansible_facts": {**base_facts, **facts},
+                    "_expected_addr0": expected_addr0,
+                    "_expected_ssh_addrs": expected_ssh,
+                    **extra_vars,
+                }
+                rc, out = self.run_play([include, check], variables, collections=coll.parents[2])
+                self.assertEqual(rc, 0, out)
+
     def test_pcie_standalone_role_runtime(self):
         etc = self.workdir / "etc"
         (etc / "default").mkdir(parents=True)

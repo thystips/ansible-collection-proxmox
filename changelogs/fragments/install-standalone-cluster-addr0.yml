@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    install - define ``pve_cluster_addr0`` in role defaults (default IPv4,
+    falling back to default IPv6, or empty when neither exists) so running
+    the install role standalone no longer fails with an undefined variable
+    in ``load_variables.yml``.
