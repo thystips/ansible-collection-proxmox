@@ -15,7 +15,8 @@ The control node needs the following collections:
 
 - `community.general`
 - `ansible.posix` (for `ansible.posix.mount`)
-- `ansible.utils` (for the `ansible.utils.ipaddr` filter)
+- `ansible.utils` (for the `ansible.utils.ipaddr` filter, which requires
+  Python `netaddr` on the controller)
 
 The managed nodes need the Proxmox VE and Ceph packages installed (the
 umbrella role guarantees this via the `repository` and `install` sub-roles);
@@ -35,7 +36,7 @@ this role only drives the already-installed `pveceph`/`ceph` tooling.
 | `pve_ceph_cluster_network` | string | *(undefined)* | Separate network for cluster replication, passed to `pveceph init --cluster-network` |
 | `pve_ceph_osds` | list | `[]` | OSD definitions (`device`, optional `crush.device.class`, `encrypted`, `block.db`, `block.wal`) |
 | `pve_ceph_pools` | list | `[]` | Pools to create via `pveceph pool create` (supports replication or erasure-coding with `k`/`m`) |
-| `pve_ceph_fs` | list | `[]` | Ceph filesystems to create (`name`, `storage`, `pgs`, optional `rule`, `mountpoint`) |
+| `pve_ceph_fs` | list | `[]` | Ceph filesystems to create (`name`, `storage` (bool), `pgs`, optional `rule`, `mountpoint`). CephFS mounts require all monitors in the current play batch (no partial `--limit`/`serial`) with facts gathered |
 | `pve_ceph_crush_rules` | list | `[]` | CRUSH rules to create/tune (`name`, optional `type`, `class`, `min_size`, `max_size`) |
 | `pve_no_log` | bool | `true` | Hide sensitive output, including CephFS keys, from logs |
 
@@ -55,7 +56,7 @@ this role only drives the already-installed `pveceph`/`ceph` tooling.
           - name: rbd
         pve_ceph_fs:
           - name: cephfs
-            storage: cephfs
+            storage: true
             pgs: 128
 ```
 

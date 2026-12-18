@@ -380,7 +380,7 @@ class RoleSecretsRuntimeTest(unittest.TestCase):
             "groups": {"proxmox": ["localhost"]},
             "pve_ceph_fs": [{
                 "name": "cephfs",
-                "storage": "cephfs",
+                "storage": True,
                 "pgs": 16,
                 "rule": "replicated_rule",
                 "mountpoint": "/mnt/cephfs",
