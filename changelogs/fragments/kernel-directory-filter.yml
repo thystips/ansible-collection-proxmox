@@ -1,0 +1,9 @@
+---
+bugfixes:
+  - >-
+    collect_kernel_info - ignore backup directories (``.bak``, ``.old``),
+    non-directories and entries not starting with a digit and ending with an
+    alphanumeric character in ``/lib/modules`` before comparing versions with
+    ``dpkg``, and capture ``dpkg`` stderr, so backup or stray entries no longer
+    trigger repeated reboots or purge the booted kernel when it is already the
+    latest installed kernel.

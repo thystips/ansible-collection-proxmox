@@ -1,12 +1,16 @@
 """Unit tests running module main() with real AnsibleModule validation and mocked transport."""
 
 import contextlib
+import glob
 import importlib
 import importlib.machinery
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -1526,20 +1530,50 @@ class CollectKernelInfoTest(unittest.TestCase):
     def setUp(self):
         self.module = _load_module("collect_kernel_info")
 
-    def _run_kernel_module(self, kernels, uname, params=None, compare=None, query=None):
+    def _run_kernel_module(self, kernels, uname, params=None, compare=None, query=None, non_dirs=()):
         def fake_run(cmd, **_kwargs):
             if cmd == ["uname", "-r"]:
                 return subprocess.CompletedProcess(cmd, 0, stdout=uname, stderr=b"")
+            if cmd[0] == "dpkg":
+                rc = (compare or (lambda c: 0 if c[2] == "6.8.12-1-pve" else 1))(cmd)
+                return subprocess.CompletedProcess(cmd, rc, stdout=b"", stderr=b"")
             if query is not None:
                 return query(cmd[2])
             return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
 
         with mock.patch.object(self.module.glob, "glob", return_value=kernels), \
-                mock.patch.object(self.module.subprocess, "run", side_effect=fake_run), \
                 mock.patch.object(
-                    self.module.subprocess, "call",
-                    side_effect=compare or (lambda cmd: 0 if cmd[2] == "6.8.12-1-pve" else 1)):
+                    self.module.os.path, "isdir",
+                    side_effect=lambda path: path not in non_dirs), \
+                mock.patch.object(self.module.subprocess, "run", side_effect=fake_run):
             return run_module(self.module, params or {})
+
+    def _run_real_dpkg_module(self, root, uname, params=None, query=None):
+        real_glob = glob.glob
+        real_run = subprocess.run
+
+        def fake_run(cmd, **kwargs):
+            if cmd == ["uname", "-r"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=uname, stderr=b"")
+            if query is not None and cmd[0] == "dpkg-query":
+                return query(cmd[2])
+            return real_run(cmd, **kwargs)
+
+        with tempfile.TemporaryFile() as err_file, \
+                mock.patch.object(
+                    self.module.glob, "glob",
+                    side_effect=lambda pattern: real_glob(os.path.join(root, "*"))), \
+                mock.patch.object(self.module.subprocess, "run", side_effect=fake_run):
+            saved_stderr = os.dup(2)
+            try:
+                os.dup2(err_file.fileno(), 2)
+                code, result = run_module(self.module, params or {})
+            finally:
+                os.dup2(saved_stderr, 2)
+                os.close(saved_stderr)
+            err_file.seek(0)
+            stderr = err_file.read().decode("utf-8", errors="replace")
+        return code, result, stderr
 
     def test_no_modules_directory_avoids_false_reboot_and_returns_lists(self):
         for params in ({}, {"lookup_packages": False}):
@@ -1603,6 +1637,90 @@ class CollectKernelInfoTest(unittest.TestCase):
         self.assertEqual(code, 0, result)
         self.assertEqual(result["booted_packages"], [])
         self.assertEqual(result["old_packages"], [])
+
+    def test_backup_suffixes_and_non_directories_are_ignored(self):
+        code, result = self._run_kernel_module(
+            [
+                "/lib/modules/6.8.12-1-pve",
+                "/lib/modules/6.8.12-1-pve.bak",
+                "/lib/modules/6.8.12-1-pve.old",
+                "/lib/modules/6.8.12-1-pve-",
+                "/lib/modules/backup",
+                "/lib/modules/6.8.99-1-pve",
+            ],
+            b"6.8.12-1-pve\n",
+            params={"lookup_packages": False},
+            compare=lambda cmd: 0 if cmd[2] in ("6.8.12-1-pve", "6.8.12-1-pve-") else 1,
+            non_dirs={"/lib/modules/6.8.99-1-pve"},
+        )
+
+        self.assertEqual(code, 0, result)
+        self.assertIs(result["new_kernel_exists"], False)
+
+    @unittest.skipUnless(shutil.which("dpkg") and shutil.which("dpkg-query"), "requires dpkg")
+    def test_real_dpkg_ignores_backups_and_non_kernel_entries_when_booted_latest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (
+                "6.8.11-1-pve", "6.8.12-1-pve", "6.8.12-1-pve.bak",
+                "6.8.12-1-pve.old", "6.8.11_bad", "6.8.12-1-pve-", "6.8.12-1-pve+",
+                "backup",
+            ):
+                os.mkdir(os.path.join(tmp, name))
+            Path(tmp, "6.8.99-1-pve").write_text("not a directory", encoding="utf-8")
+            os.symlink("missing", os.path.join(tmp, "6.8.98-1-pve"))
+
+            for params in ({"lookup_packages": False}, {"lookup_packages": True}):
+                with self.subTest(params=params):
+                    code, result, stderr = self._run_real_dpkg_module(tmp, b"6.8.12-1-pve\n", params=params)
+
+                    self.assertEqual(code, 0, result)
+                    self.assertFalse(result["changed"])
+                    self.assertIs(result["new_kernel_exists"], False)
+                    self.assertEqual(result["booted_packages"], [])
+                    self.assertEqual(result["old_packages"], [])
+                    self.assertEqual(stderr, "")
+
+    @unittest.skipUnless(shutil.which("dpkg") and shutil.which("dpkg-query"), "requires dpkg")
+    def test_real_dpkg_detects_newer_pve_debian_and_custom_kernels(self):
+        for newer in ("6.8.13-1-pve", "6.12.1+deb13-amd64", "6.8.13-custom"):
+            with self.subTest(newer=newer), tempfile.TemporaryDirectory() as tmp:
+                for name in ("6.8.12-1-pve", "6.8.12-1-pve.bak", "6.8.12-1-pve.old", "backup", newer):
+                    os.mkdir(os.path.join(tmp, name))
+                Path(tmp, "6.8.99-1-pve").write_text("not a directory", encoding="utf-8")
+
+                code, result, stderr = self._run_real_dpkg_module(
+                    tmp, b"6.8.12-1-pve\n", params={"lookup_packages": True})
+
+                self.assertEqual(code, 0, result)
+                self.assertIs(result["new_kernel_exists"], True)
+                self.assertEqual(stderr, "")
+
+    @unittest.skipUnless(shutil.which("dpkg"), "requires dpkg")
+    def test_booted_latest_classifies_booted_packages_with_backups_and_non_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("6.8.11-1-pve", "6.8.12-1-pve", "6.8.12-1-pve.bak", "6.8.12-1-pve.old", "backup"):
+                os.mkdir(os.path.join(tmp, name))
+            Path(tmp, "6.8.99-1-pve").write_text("not a directory", encoding="utf-8")
+            queried = []
+
+            def query(path):
+                queried.append(os.path.basename(path))
+                outputs = {
+                    "6.8.11-1-pve": b"linux-image-6.8.11-1-pve: /lib/modules/6.8.11-1-pve\n",
+                    "6.8.12-1-pve": b"linux-image-6.8.12-1-pve, linux-image-amd64: /lib/modules/6.8.12-1-pve\n",
+                }
+                return subprocess.CompletedProcess(
+                    ["dpkg-query", "-S", path], 0, stdout=outputs[os.path.basename(path)], stderr=b"")
+
+            code, result, stderr = self._run_real_dpkg_module(
+                tmp, b"6.8.12-1-pve\n", params={"lookup_packages": True}, query=query)
+
+            self.assertEqual(code, 0, result)
+            self.assertIs(result["new_kernel_exists"], False)
+            self.assertEqual(sorted(queried), ["6.8.11-1-pve", "6.8.12-1-pve"])
+            self.assertEqual(result["booted_packages"], ["linux-image-6.8.12-1-pve", "linux-image-amd64"])
+            self.assertEqual(result["old_packages"], ["linux-image-6.8.11-1-pve"])
+            self.assertEqual(stderr, "")
 
 
 class PveCephVolumeTest(unittest.TestCase):
