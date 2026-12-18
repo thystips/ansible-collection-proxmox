@@ -1,0 +1,10 @@
+---
+bugfixes:
+  - >-
+    cluster role - fail early with an explicit assertion when
+    ``pve_cluster_enabled`` and ``pve_manage_ssh`` are enabled but the current
+    play batch does not include every host in ``pve_group`` (for example with
+    ``serial: 1`` or a partial ``--limit``), instead of failing mid-run on
+    missing peer public keys in ``authorized_key``; remove ``serial: 1`` from
+    the umbrella cluster creation example and document the single-batch
+    requirement for the initial SSH key exchange.
