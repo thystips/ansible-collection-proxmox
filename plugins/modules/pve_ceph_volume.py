@@ -104,6 +104,7 @@ def run_module():
     module = AnsibleModule(
         argument_spec=module_args,
         supports_check_mode=True,
+        required_by={"data_vg": "data"},
     )
 
     for param in ('cluster', 'data', 'data_vg'):

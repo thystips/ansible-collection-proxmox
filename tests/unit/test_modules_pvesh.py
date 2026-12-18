@@ -110,6 +110,19 @@ def shell_error(status, message):
     return pvesh.ProxmoxShellError({"status": status, "message": message})
 
 
+def pve_delete_aware_set(stored, reject_empty=()):
+    """Simulate PVE SectionConfig update: reject empty formatted values and apply --delete."""
+    def _set(resource, **params):
+        for key in reject_empty:
+            if params.get(key) == "":
+                raise shell_error(400, "{}: invalid format - empty value rejected".format(key))
+        for key in params.get("delete", "").split(","):
+            if key:
+                stored.pop(key, None)
+        stored.update({k: v for k, v in params.items() if k != "delete"})
+    return _set
+
+
 class ProxmoxUserTokenTest(unittest.TestCase):
     def setUp(self):
         self.module = _load_module("proxmox_user_token")
@@ -372,6 +385,42 @@ class ProxmoxMetricServerTest(unittest.TestCase):
         self.assertIn("token", result["msg"])
         get_mock.assert_not_called()
 
+    def test_present_http_rejects_empty_organization_bucket_token(self):
+        for protocol in ("http", "https"):
+            for empty_param in ("organization", "bucket", "token"):
+                params = {
+                    "id": "influxdb",
+                    "server": "metrics.example.com",
+                    "protocol": protocol,
+                    "organization": "org",
+                    "bucket": "bkt",
+                    "token": "s3cret",
+                    empty_param: "",
+                }
+                with self.subTest(protocol=protocol, empty_param=empty_param), \
+                        mock.patch.object(self.module.pvesh, "get") as get_mock:
+                    code, result = run_module(self.module, params)
+
+                self.assertEqual(code, 1, result)
+                self.assertIn("missing", result["msg"])
+                self.assertIn(empty_param, result["msg"])
+                get_mock.assert_not_called()
+
+        with mock.patch.object(self.module.pvesh, "get") as get_mock:
+            code, result = run_module(self.module, {
+                "id": "influxdb",
+                "server": "metrics.example.com",
+                "protocol": "http",
+                "organization": "org",
+                "bucket": "bkt",
+                "token": "",
+                "force_token": True,
+            })
+
+        self.assertEqual(code, 1, result)
+        self.assertIn("force_token", result["msg"])
+        get_mock.assert_not_called()
+
     def test_type_change_on_existing_server_is_refused(self):
         detail = {
             "id": "metrics",
@@ -507,6 +556,149 @@ class ProxmoxMetricServerTest(unittest.TestCase):
         self.assertTrue(result["failed"])
         get_mock.assert_not_called()
 
+    def test_write_errors_fail_json(self):
+        detail = {
+            "id": "influxdb",
+            "type": "influxdb",
+            "influxdbproto": "udp",
+            "server": "old.example.com",
+            "port": 8089,
+        }
+        cases = (
+            ("create", {"id": "influxdb", "server": "metrics.example.com"}, [[]]),
+            ("set", {"id": "influxdb", "server": "new.example.com"}, [[{"id": "influxdb"}], detail]),
+            ("delete", {"id": "influxdb", "server": "metrics.example.com", "state": "absent"}, [[{"id": "influxdb"}]]),
+        )
+        for action, params, get_side_effect in cases:
+            with self.subTest(action=action), \
+                    mock.patch.object(self.module.pvesh, "get", side_effect=get_side_effect), \
+                    mock.patch.object(self.module.pvesh, action, side_effect=shell_error(500, action + " boom")):
+                code, result = run_module(self.module, params)
+
+            self.assertEqual(code, 1, result)
+            self.assertTrue(result["failed"])
+            self.assertEqual(result["msg"], action + " boom")
+
+    def test_empty_string_options_clear_via_delete_and_converge_on_second_run(self):
+        cases = (
+            (
+                {"id": "graphite", "type": "graphite", "server": "metrics.example.com", "port": 2003, "protocol": "udp"},
+                {"path": "proxmox.mycluster"},
+                {"path": ""},
+                ["path"],
+                ("path",),
+                {"port": 2003, "server": "metrics.example.com", "proto": "udp", "disable": 0, "delete": "path"},
+            ),
+            (
+                {"id": "influxdb", "type": "influxdb", "server": "metrics.example.com", "port": 8086,
+                 "protocol": "http", "organization": "org", "bucket": "bkt", "token": "s3cret"},
+                {"organization": "org", "bucket": "bkt", "api-path-prefix": "influx"},
+                {"api_path_prefix": ""},
+                ["api-path-prefix"],
+                (),
+                {"port": 8086, "server": "metrics.example.com", "influxdbproto": "http", "disable": 0,
+                 "organization": "org", "bucket": "bkt", "token": "s3cret", "delete": "api-path-prefix"},
+            ),
+        )
+        for base_params, initial_extra, desired_extra, expected_fields, reject_empty, expected_set in cases:
+            with self.subTest(params=base_params):
+                stored = {
+                    "id": base_params["id"], "type": base_params["type"],
+                    "server": base_params["server"], "port": str(base_params["port"]),
+                    "disable": 0, **initial_extra,
+                }
+                stored["influxdbproto" if base_params["type"] == "influxdb" else "proto"] = base_params["protocol"]
+                params = dict(base_params, **desired_extra)
+                with mock.patch.object(
+                        self.module.pvesh, "get",
+                        side_effect=lambda r: [{"id": base_params["id"]}] if r == "cluster/metrics/server"
+                        else {k: v for k, v in stored.items() if v != ""}), \
+                        mock.patch.object(
+                            self.module.pvesh, "set",
+                            side_effect=pve_delete_aware_set(stored, reject_empty=reject_empty)) as set_mock:
+                    for run in (1, 2):
+                        code, result = run_module(self.module, params)
+                        self.assertEqual(code, 0, result)
+                        if run == 1:
+                            self.assertTrue(result["changed"])
+                            self.assertEqual(result["updated_fields"], expected_fields)
+                            set_mock.assert_called_once_with(
+                                "cluster/metrics/server/{}".format(base_params["id"]), **expected_set
+                            )
+                        else:
+                            self.assertFalse(result["changed"])
+                            set_mock.assert_called_once()
+
+    def test_empty_string_absent_from_lookup_does_not_set_or_delete(self):
+        detail = {
+            "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+            "port": 2003, "proto": "udp", "disable": 0,
+        }
+        with mock.patch.object(
+                self.module.pvesh, "get", side_effect=[[{"id": "graphite"}], detail]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+                "port": 2003, "protocol": "udp", "path": "",
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_empty_string_delete_in_check_mode_skips_set(self):
+        detail = {
+            "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+            "port": 2003, "proto": "udp", "disable": 0, "path": "proxmox.mycluster",
+        }
+        with mock.patch.object(
+                self.module.pvesh, "get", side_effect=[[{"id": "graphite"}], detail]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+                "port": 2003, "protocol": "udp", "path": "", "_ansible_check_mode": True,
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["expected_changes"], ["path"])
+        set_mock.assert_not_called()
+
+    def test_create_omits_empty_string_options(self):
+        for params, absent_key in (
+            ({"id": "graphite", "type": "graphite", "server": "metrics.example.com", "protocol": "udp", "path": ""}, "path"),
+            ({"id": "influxdb", "type": "influxdb", "server": "metrics.example.com", "protocol": "http",
+              "organization": "org", "bucket": "bkt", "token": "s3cret", "api_path_prefix": ""}, "api-path-prefix"),
+        ):
+            with self.subTest(id=params["id"]), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                    mock.patch.object(self.module.pvesh, "create") as create:
+                code, result = run_module(self.module, params)
+
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            create.assert_called_once()
+            self.assertNotIn(absent_key, create.call_args.kwargs)
+
+    def test_delete_option_api_error_fails_json(self):
+        detail = {
+            "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+            "port": 2003, "proto": "udp", "disable": 0, "path": "proxmox.mycluster",
+        }
+        with mock.patch.object(
+                self.module.pvesh, "get", side_effect=[[{"id": "graphite"}], detail]), \
+                mock.patch.object(
+                    self.module.pvesh, "set",
+                    side_effect=shell_error(500, "delete path boom")) as set_mock:
+            code, result = run_module(self.module, {
+                "id": "graphite", "type": "graphite", "server": "metrics.example.com",
+                "port": 2003, "protocol": "udp", "path": "",
+            })
+
+        self.assertEqual(code, 1, result)
+        self.assertEqual(result["msg"], "delete path boom")
+        self.assertEqual(set_mock.call_args.kwargs["delete"], "path")
+
 
 class ProxmoxStorageTest(unittest.TestCase):
     def setUp(self):
@@ -631,21 +823,19 @@ class ProxmoxStorageTest(unittest.TestCase):
         )
 
     def test_prune_backups_keep_all_bool_validation(self):
-        for value, expected in ((True, "keep-all=1"), (False, "keep-all=0")):
-            with self.subTest(value=value):
-                with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
-                        mock.patch.object(self.module.pvesh, "create") as create:
-                    code, result = run_module(self.module, {
-                        "name": "dir1",
-                        "type": "dir",
-                        "path": "/mydir",
-                        "content": ["images", "iso", "backup"],
-                        "prune_backups": [{"option": "keep-all", "value": value}],
-                    })
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "dir1",
+                "type": "dir",
+                "path": "/mydir",
+                "content": ["images", "iso", "backup"],
+                "prune_backups": [{"option": "keep-all", "value": True}],
+            })
 
-                self.assertEqual(code, 0, result)
-                self.assertTrue(result["changed"])
-                self.assertEqual(create.call_args.kwargs["prune-backups"], expected)
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(create.call_args.kwargs["prune-backups"], "keep-all=1")
 
         with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
                 mock.patch.object(self.module.pvesh, "create") as create:
@@ -702,10 +892,6 @@ class ProxmoxStorageTest(unittest.TestCase):
             (True, {"keep-all": True}),
             (True, '{"keep-all":"1"}'),
             (True, 'keep-all=1'),
-            (False, {"keep-all": "0"}),
-            (False, {"keep-all": 0}),
-            (False, {"keep-all": False}),
-            (False, 'keep-all=0'),
         )
         for value, pve_value in cases:
             with self.subTest(value=value, pve_value=pve_value):
@@ -763,6 +949,241 @@ class ProxmoxStorageTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn(expected_msg, result["msg"])
                 create.assert_not_called()
+
+    def test_prune_backups_rejects_keep_all_false_and_all_zero_retention(self):
+        invalid_prunes = (
+            [{"option": "keep-all", "value": False}],
+            [{"option": "keep-last", "value": 0}],
+            [{"option": "keep-hourly", "value": 0}, {"option": "keep-daily", "value": 0}],
+            [{"option": "keep-last", "value": -1}],
+        )
+        base = {"name": "local", "type": "dir", "path": "/var/lib/vz", "content": ["backup"]}
+        existing = {"storage": "local", "type": "dir", "content": "backup", "path": "/var/lib/vz", "disable": 0}
+        for prune in invalid_prunes:
+            with self.subTest(prune=prune, mode="create"), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                    mock.patch.object(self.module.pvesh, "create") as create:
+                code, result = run_module(self.module, dict(base, prune_backups=prune))
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertIn("keep-all", result["msg"])
+                create.assert_not_called()
+
+            with self.subTest(prune=prune, mode="modify"):
+                code, result, set_mock, create = self._run_existing(
+                    existing, dict(base, prune_backups=prune)
+                )
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertIn("keep-all", result["msg"])
+                set_mock.assert_not_called()
+                create.assert_not_called()
+
+    def test_prune_backups_allows_zero_retention_when_another_is_positive(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create:
+            code, result = run_module(self.module, {
+                "name": "local", "type": "dir", "path": "/var/lib/vz", "content": ["backup"],
+                "prune_backups": [{"option": "keep-last", "value": 0}, {"option": "keep-daily", "value": 7}],
+            })
+        self.assertEqual(code, 0, result)
+        self.assertEqual(create.call_args.kwargs["prune-backups"], "keep-last=0,keep-daily=7")
+
+    def test_shared_false_rejected_on_forced_shared_types(self):
+        cases = (
+            ("nfs", ["iso"], {"server": "10.0.0.1", "export": "/data"}),
+            ("cifs", ["iso"], {"server": "10.0.0.1", "share": "data"}),
+            ("rbd", ["images"], {"pool": "rbd"}),
+            ("cephfs", ["iso"], {}),
+            ("pbs", ["backup"], {"server": "pbs", "username": "u@pbs", "password": "pw", "datastore": "main"}),
+        )
+        for stype, content, extra in cases:
+            params = {"name": "st1", "type": stype, "content": content, "shared": False, **extra}
+            for check_mode in (False, True):
+                with self.subTest(stype=stype, check_mode=check_mode), \
+                        mock.patch.object(self.module.pvesh, "get", return_value=[]) as get_mock, \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock, \
+                        mock.patch.object(self.module.pvesh, "create") as create:
+                    code, result = run_module(self.module, dict(params, _ansible_check_mode=check_mode))
+
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertIn("shared", result["msg"])
+                get_mock.assert_not_called()
+                set_mock.assert_not_called()
+                create.assert_not_called()
+
+    def test_content_with_spaces_is_idempotent(self):
+        for pve_content in ("images, rootdir", " images , rootdir "):
+            with self.subTest(pve_content=pve_content), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[{
+                        "storage": "ceph1", "type": "rbd", "content": pve_content,
+                        "pool": "rbd", "disable": 0, "shared": 1,
+                    }]), \
+                    mock.patch.object(self.module.pvesh, "set") as set_mock:
+                code, result = run_module(self.module, {
+                    "name": "ceph1", "type": "rbd", "pool": "rbd", "content": ["images", "rootdir"],
+                })
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+    def test_normalize_list_strips_list_items_and_ignores_empty(self):
+        self.assertEqual(
+            self.module.ProxmoxStorage.normalize_list(["images ", " rootdir", "", "   ", None]),
+            {"images", "rootdir"},
+        )
+
+    def test_empty_string_options_clear_via_delete_and_converge_on_second_run(self):
+        cases = (
+            (
+                {"storage": "nfs1", "type": "nfs", "content": "iso",
+                 "server": "10.0.0.1", "export": "/data", "options": "rw,hard",
+                 "disable": 0, "shared": 1},
+                {"name": "nfs1", "type": "nfs", "content": ["iso"],
+                 "server": "10.0.0.1", "export": "/data", "options": ""},
+                ["options"],
+                ("options",),
+                {"delete": "options"},
+            ),
+            (
+                {"storage": "cifs1", "type": "cifs", "content": "iso",
+                 "server": "10.0.0.1", "share": "data", "options": "rw",
+                 "subdir": "/data", "domain": "CORP", "disable": 0, "shared": 1},
+                {"name": "cifs1", "type": "cifs", "content": ["iso"],
+                 "server": "10.0.0.1", "share": "data", "options": "",
+                 "subdir": "", "domain": ""},
+                ["options", "subdir", "domain"],
+                ("options", "subdir"),
+                {"delete": "options,subdir,domain"},
+            ),
+        )
+        for existing, params, expected_fields, reject_empty, expected_set in cases:
+            with self.subTest(name=params["name"]):
+                stored = dict(existing)
+                with mock.patch.object(
+                        self.module.pvesh, "get",
+                        side_effect=lambda resource: [{k: v for k, v in stored.items() if v != ""}]), \
+                        mock.patch.object(
+                            self.module.pvesh, "set",
+                            side_effect=pve_delete_aware_set(stored, reject_empty=reject_empty)) as set_mock:
+                    for run in (1, 2):
+                        code, result = run_module(self.module, params)
+                        self.assertEqual(code, 0, result)
+                        if run == 1:
+                            self.assertTrue(result["changed"])
+                            self.assertEqual(result["updated_fields"], expected_fields)
+                            set_mock.assert_called_once_with("storage/{}".format(params["name"]), **expected_set)
+                        else:
+                            self.assertFalse(result["changed"])
+                            set_mock.assert_called_once()
+
+    def test_empty_string_update_and_delete_combined(self):
+        existing = {
+            "storage": "nfs1", "type": "nfs", "content": "iso",
+            "server": "10.0.0.1", "export": "/data", "options": "rw,hard",
+            "disable": 0, "shared": 1,
+        }
+        stored = dict(existing)
+        with mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                mock.patch.object(
+                    self.module.pvesh, "set",
+                    side_effect=pve_delete_aware_set(stored, reject_empty=("options",))) as set_mock:
+            code, result = run_module(self.module, {
+                "name": "nfs1", "type": "nfs", "content": ["iso"],
+                "server": "10.0.0.2", "export": "/data", "options": "",
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["updated_fields"], ["server", "options"])
+        set_mock.assert_called_once_with("storage/nfs1", server="10.0.0.2", delete="options")
+        self.assertNotIn("options", stored)
+
+    def test_empty_string_absent_from_lookup_does_not_set_or_delete(self):
+        existing = {
+            "storage": "nfs1", "type": "nfs", "content": "iso",
+            "server": "10.0.0.1", "export": "/data", "disable": 0, "shared": 1,
+        }
+        code, result, set_mock, _ = self._run_existing(existing, {
+            "name": "nfs1", "type": "nfs", "content": ["iso"],
+            "server": "10.0.0.1", "export": "/data", "options": "",
+        })
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_empty_string_delete_in_check_mode_skips_set(self):
+        existing = {
+            "storage": "nfs1", "type": "nfs", "content": "iso",
+            "server": "10.0.0.1", "export": "/data", "options": "rw,hard",
+            "disable": 0, "shared": 1,
+        }
+        code, result, set_mock, _ = self._run_existing(existing, {
+            "name": "nfs1", "type": "nfs", "content": ["iso"],
+            "server": "10.0.0.1", "export": "/data", "options": "",
+        }, check_mode=True)
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["expected_changes"], ["options"])
+        set_mock.assert_not_called()
+
+    def test_create_omits_empty_string_options(self):
+        for params, absent_keys in (
+            ({"name": "nfs1", "type": "nfs", "content": ["iso"], "server": "10.0.0.1",
+              "export": "/data", "options": ""}, ("options",)),
+            ({"name": "cifs1", "type": "cifs", "content": ["iso"], "server": "10.0.0.1",
+              "share": "data", "options": "", "subdir": "", "domain": ""}, ("options", "subdir", "domain")),
+        ):
+            with self.subTest(name=params["name"]), \
+                    mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                    mock.patch.object(self.module.pvesh, "create") as create:
+                code, result = run_module(self.module, params)
+
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            create.assert_called_once()
+            for key in absent_keys:
+                self.assertNotIn(key, create.call_args.kwargs)
+
+    def test_delete_option_api_error_fails_json(self):
+        existing = {
+            "storage": "nfs1", "type": "nfs", "content": "iso",
+            "server": "10.0.0.1", "export": "/data", "options": "rw,hard",
+            "disable": 0, "shared": 1,
+        }
+        with mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                mock.patch.object(
+                    self.module.pvesh, "set",
+                    side_effect=shell_error(500, "delete options boom")) as set_mock:
+            code, result = run_module(self.module, {
+                "name": "nfs1", "type": "nfs", "content": ["iso"],
+                "server": "10.0.0.1", "export": "/data", "options": "",
+            })
+
+        self.assertEqual(code, 1, result)
+        self.assertEqual(result["msg"], "delete options boom")
+        set_mock.assert_called_once_with("storage/nfs1", delete="options")
+
+    def test_write_errors_fail_json(self):
+        existing = {"storage": "local", "type": "dir", "content": "images", "path": "/old", "disable": 0}
+        with mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                mock.patch.object(self.module.pvesh, "set", side_effect=shell_error(500, "set boom")):
+            code, result = run_module(self.module, {
+                "name": "local", "type": "dir", "content": ["images"], "path": "/new",
+            })
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "set boom")
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[existing]), \
+                mock.patch.object(self.module.pvesh, "delete", side_effect=shell_error(500, "delete boom")):
+            code, result = run_module(self.module, {
+                "name": "local", "type": "dir", "state": "absent",
+            })
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "delete boom")
 
     def test_pbs_secrets_are_ignored_on_update(self):
         existing = {
@@ -862,6 +1283,10 @@ class ProxmoxStorageTest(unittest.TestCase):
              {"nodes": ["pve2", "pve1"], "monhost": ["10.0.0.2", "10.0.0.1"]}),
             ({"nodes": "pve1,,pve2,", "monhost": ""},
              {"nodes": ["pve1", "pve2", ""], "monhost": []}),
+            ({"nodes": "pve1;pve2", "monhost": "10.0.0.1;10.0.0.2"},
+             {"nodes": ["pve2", "pve1"], "monhost": ["10.0.0.2", "10.0.0.1"]}),
+            ({"nodes": " ; pve1 , ; pve2 ; ", "monhost": " , 10.0.0.1; ; 10.0.0.2, "},
+             {"nodes": ["pve2", "pve1"], "monhost": ["10.0.0.1", "10.0.0.2"]}),
             ({"nodes": "", "monhost": None},
              {"nodes": [], "monhost": []}),
             ({},
@@ -2180,6 +2605,17 @@ class PveCephVolumeTest(unittest.TestCase):
         self.assertTrue(result["failed"])
         self.assertEqual(result["msg"], "non-zero return code")
         self.assertEqual(result["stderr"], "boom")
+
+    def test_data_vg_without_data_fails_before_run_command(self):
+        with mock.patch.object(
+                self.module.AnsibleModule, "run_command",
+                return_value=(0, "[]\n", "")) as run_cmd:
+            code, result = run_module(self.module, {"data_vg": "vg1"})
+
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertIn("data", result["msg"])
+        run_cmd.assert_not_called()
 
 
 class ProxmoxGroupPoolLookupTest(unittest.TestCase):
