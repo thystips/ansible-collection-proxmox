@@ -26,6 +26,7 @@ EXAMPLES = '''
 
 import glob
 import os
+import re
 import subprocess
 
 from ansible.module_utils.basic import AnsibleModule
@@ -42,8 +43,14 @@ def main():
 
     params = module.params
 
-    # Collect a list of installed kernels
-    kernels = glob.glob("/lib/modules/*")
+    # Collect installed kernel directories, ignoring backups (.bak/.old),
+    # non-directories and other entries that dpkg would misrank as newer.
+    kernels = [
+        kernel for kernel in glob.glob("/lib/modules/*")
+        if os.path.isdir(kernel)
+        and re.match(r"^[0-9].*[a-zA-Z0-9]$", os.path.basename(kernel))
+        and not kernel.endswith((".bak", ".old"))
+    ]
 
     # Identify path to the latest kernel
     latest_kernel = ""
@@ -56,7 +63,9 @@ def main():
         right = latest_kernel.split("/")[-1]
         left = kernel.split("/")[-1]
         cmp_str = "gt"
-        if subprocess.call(["dpkg", "--compare-versions", left, cmp_str, right]) == 0:
+        if subprocess.run(
+                ["dpkg", "--compare-versions", left, cmp_str, right],
+                capture_output=True, check=False).returncode == 0:
             latest_kernel = kernel
 
     booted_kernel = "/lib/modules/{}".format(to_text(
