@@ -82,6 +82,7 @@ elif args[:2] == ["osd", "pool"]:
 
 FAKE_CRUSHTOOL = '''#!/usr/bin/env python3
 import os
+import re
 import sys
 
 args = sys.argv[1:]
@@ -100,11 +101,26 @@ if args[0] == "-d":
             "    step chooseleaf firstn 0 type host\\n"
             "    step emit\\n"
             "}\\n"
+            "rule ssd {\\n"
+            "    id 1\\n"
+            "    type replicated\\n"
+            "    min_size 1\\n"
+            "    step take default class ssd\\n"
+            "    step chooseleaf firstn 0 type host\\n"
+            "    step emit\\n"
+            "}\\n"
         )
 elif args[0] == "-c":
     if os.environ.get("FAKE_CRUSHTOOL_FAIL") == "1":
         print("simulated crushtool compile failure", file=sys.stderr)
         sys.exit(1)
+    with open(args[1], encoding="utf-8") as fh:
+        text = fh.read()
+    buckets = set(re.findall(r"^\\s*(?:root|host|bucket)\\s+(\\S+)", text, re.M)) | {"default"}
+    for match in re.finditer(r"^\\s*step\\s+take\\s+(\\S+)", text, re.M):
+        if match.group(1) not in buckets:
+            print(f"unknown bucket {match.group(1)}", file=sys.stderr)
+            sys.exit(1)
     with open(out, "w", encoding="utf-8") as fh:
         fh.write("new compressed crushmap")
 '''
@@ -116,6 +132,96 @@ import sys
 with open(os.environ["FAKE_CRUSH_LOG"], "a", encoding="utf-8") as fh:
     fh.write("pveceph " + " ".join(sys.argv[1:]) + "\\n")
 print("created pool")
+'''
+
+FAKE_CEPHFS_CEPH = '''#!/usr/bin/env python3
+import os
+import sys
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_CEPHFS_LOG"], "a", encoding="utf-8") as fh:
+    fh.write("ceph " + " ".join(args) + "\\n")
+if args[:3] == ["fs", "ls", "-f"]:
+    print("[]")
+elif args[:3] == ["-f", "json", "osd"]:
+    print('{"crush_rule": "replicated"}')
+elif args[:3] == ["osd", "pool", "set"] and (len(args) < 5 or not args[4]):
+    print("missing crush_rule value", file=sys.stderr)
+    sys.exit(1)
+'''
+
+FAKE_CEPHFS_PVECEPH = '''#!/usr/bin/env python3
+import os
+import sys
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_CEPHFS_LOG"], "a", encoding="utf-8") as fh:
+    fh.write("pveceph " + " ".join(args) + "\\n")
+if args[:2] == ["fs", "create"]:
+    value = args[args.index("--add-storage") + 1]
+    if value not in ("0", "1"):
+        print(f"invalid add-storage boolean: {value}", file=sys.stderr)
+        sys.exit(1)
+'''
+
+# Minimal stdlib-backed netaddr shim so ansible.utils.ipaddr runs offline.
+FAKE_NETADDR = '''import ipaddress
+
+class IPAddress:
+    def __init__(self, value):
+        self._ip = ipaddress.ip_address(value)
+        self.version = self._ip.version
+    def __int__(self):
+        return int(self._ip)
+    def __str__(self):
+        return str(self._ip)
+    def __eq__(self, other):
+        return self._ip == getattr(other, "_ip", other)
+    def __hash__(self):
+        return hash(self._ip)
+
+class IPNetwork:
+    def __init__(self, value):
+        self._net = ipaddress.ip_network(str(value), strict=False)
+        self.version = self._net.version
+        self.ip = IPAddress(self._net.network_address)
+        self.network = self.ip
+        self.prefixlen = self._net.prefixlen
+        self.size = self._net.num_addresses
+        self.first = int(self._net.network_address)
+        self.last = int(self._net.broadcast_address)
+    def __str__(self):
+        return str(self._net)
+    def __contains__(self, item):
+        if isinstance(item, IPNetwork):
+            return item._net.subnet_of(self._net)
+        ip = item._ip if isinstance(item, IPAddress) else ipaddress.ip_address(str(item))
+        return ip in self._net
+
+class IPSet:
+    def __init__(self, networks):
+        self._nets = list(networks)
+    def __contains__(self, item):
+        return any(item in n for n in self._nets)
+
+class IPRange:
+    def __init__(self, first, last):
+        self._first = int(IPAddress(first))
+        self._last = int(IPAddress(last))
+    def __contains__(self, item):
+        return self._first <= int(IPAddress(str(item))) <= self._last
+
+class mac_unix:
+    word_fmt = "%.2x"
+class mac_bare(mac_unix):
+    pass
+class mac_cisco(mac_unix):
+    pass
+class mac_pgsql(mac_unix):
+    pass
+class EUI:
+    def __init__(self, value):
+        self.value = value
 '''
 
 
@@ -181,9 +287,9 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def run_play(self, tasks, variables=None, extra_args=(), extra_env=None, handlers=None):
+    def run_play(self, tasks, variables=None, extra_args=(), extra_env=None, handlers=None, hosts="localhost", inventory=None, pre_tasks=None, serial=None):
         play = [{
-            "hosts": "localhost",
+            "hosts": hosts,
             "connection": "local",
             "gather_facts": False,
             "vars": {
@@ -192,6 +298,10 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
             },
             "tasks": tasks,
         }]
+        if pre_tasks:
+            play[0]["pre_tasks"] = pre_tasks
+        if serial is not None:
+            play[0]["serial"] = serial
         if handlers:
             play[0]["handlers"] = handlers
         playbook = self.workdir / "play.yml"
@@ -209,7 +319,7 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
             **(extra_env or {}),
         }
         proc = subprocess.run(
-            [str(ANSIBLE_PLAYBOOK), "-i", "localhost,", *extra_args, str(playbook)],
+            [str(ANSIBLE_PLAYBOOK), "-i", inventory or "localhost,", *extra_args, str(playbook)],
             cwd=self.workdir,
             env=env,
             capture_output=True,
@@ -563,6 +673,275 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         self.assertIn("ceph osd setcrushmap -i new_crush_map_compressed", calls)
         self.assertEqual(list(self.workdir.glob("crush_map_*")), [])
         self.assertEqual(list(self.workdir.glob("new_crush_map_*")), [])
+
+    def test_ceph_crush_rule_update_preserves_optional_class(self):
+        crush_log = self.workdir / "crush.log"
+        self.write_bin("crushtool", FAKE_CRUSHTOOL)
+        modify = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")["Modify local crushmap for rules that should be updated"]
+        crushmap = (
+            "root default {\n"
+            "    id -1\n"
+            "    item host1 weight 1.000\n"
+            "}\n"
+            "rule ssd {\n"
+            "    id 1\n"
+            "    type replicated\n"
+            "    min_size 1\n"
+            "    step take default{step_class}\n"
+            "    step chooseleaf firstn 0 type host\n"
+            "    step emit\n"
+            "}\n"
+        )
+        for label, step_class, rule in (
+            ("without_class", "", {"name": "ssd", "min_size": 2}),
+            ("existing_class_omitted", " class ssd", {"name": "ssd", "min_size": 2}),
+            ("existing_class_defined", " class ssd", {"name": "ssd", "min_size": 2, "class": "ssd"}),
+        ):
+            with self.subTest(label=label):
+                map_file = self.workdir / "crush_map_decompressed"
+                map_file.write_text(crushmap.replace("{step_class}", step_class), encoding="utf-8")
+                rc, out = self.run_play(
+                    [modify, {"ansible.builtin.command": "crushtool -c crush_map_decompressed -o compiled"}],
+                    {"pve_ceph_crush_rules": [rule]},
+                    extra_env={"FAKE_CRUSH_LOG": str(crush_log)},
+                )
+                self.assertEqual(rc, 0, out)
+                text = map_file.read_text(encoding="utf-8")
+                self.assertIn(f"    step take default{step_class}\n    step chooseleaf", text)
+                self.assertNotIn("defaultssd", text)
+
+    def test_ceph_crush_rule_partial_update_preserves_min_max_size(self):
+        modify = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")["Modify local crushmap for rules that should be updated"]
+        map_file = self.workdir / "crush_map_decompressed"
+        full_rule = (
+            "rule ssd {\n"
+            "    id 1\n"
+            "    type replicated\n"
+            "    min_size 1\n"
+            "    max_size 10\n"
+            "    step take default class ssd\n"
+            "    step chooseleaf firstn 0 type host\n"
+            "    step emit\n"
+            "}\n"
+        )
+        bare_rule = (
+            "rule hdd {\n"
+            "    id 2\n"
+            "    type replicated\n"
+            "    step take default\n"
+            "    step chooseleaf firstn 0 type host\n"
+            "    step emit\n"
+            "}\n"
+        )
+        for label, original, rule, expected_lines, absent_lines in (
+            ("min_only", full_rule, {"name": "ssd", "min_size": 2}, ["    min_size 2\n", "    max_size 10\n"], []),
+            ("max_only", full_rule, {"name": "ssd", "max_size": 20}, ["    min_size 1\n", "    max_size 20\n"], []),
+            ("neither_omitted", full_rule, {"name": "ssd"}, ["    min_size 1\n", "    max_size 10\n"], []),
+            ("null_min_preserves", full_rule, {"name": "ssd", "min_size": None}, ["    min_size 1\n", "    max_size 10\n"], []),
+            ("absent_max_not_added", full_rule.replace("    max_size 10\n", ""), {"name": "ssd", "min_size": 2}, ["    min_size 2\n"], ["max_size"]),
+            ("absent_both_not_added", bare_rule, {"name": "hdd"}, [], ["min_size", "max_size"]),
+            ("absent_min_added", bare_rule, {"name": "hdd", "min_size": 2}, ["    min_size 2\n"], ["max_size"]),
+        ):
+            with self.subTest(label=label):
+                map_file.write_text(original, encoding="utf-8")
+                rc, out = self.run_play([modify], {"pve_ceph_crush_rules": [rule]})
+                self.assertEqual(rc, 0, out)
+                text = map_file.read_text(encoding="utf-8")
+                for line in expected_lines:
+                    self.assertIn(line, text)
+                for token in absent_lines:
+                    self.assertNotIn(token, text)
+                if not expected_lines:
+                    self.assertEqual(text, original)
+
+    def test_ceph_fs_optional_rule_and_storage_bool(self):
+        ceph_log = self.workdir / "cephfs.log"
+        self.write_bin("ceph", FAKE_CEPHFS_CEPH)
+        self.write_bin("pveceph", FAKE_CEPHFS_PVECEPH)
+        block = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")["Create Ceph filesystems and client keys"]
+        env = {"FAKE_CEPHFS_LOG": str(ceph_log)}
+
+        for label, fs_item, add_storage, sets_rule in (
+            ("readme_example", {"name": "cephfs", "storage": True, "pgs": 128, "rule": "ssd"}, "1", True),
+            ("omitted_rule_and_storage", {"name": "cephfs", "pgs": 128}, "0", False),
+            ("empty_rule", {"name": "cephfs", "pgs": 128, "rule": ""}, "0", False),
+            ("null_rule", {"name": "cephfs", "pgs": 128, "rule": None}, "0", False),
+            ("matching_rule", {"name": "cephfs", "storage": False, "pgs": 128, "rule": "replicated"}, "0", False),
+        ):
+            with self.subTest(label=label):
+                if ceph_log.exists():
+                    ceph_log.unlink()
+                rc, out = self.run_play(
+                    [block],
+                    {"_ceph_init_mon": "localhost", "pve_no_log": True, "pve_ceph_fs": [fs_item]},
+                    extra_env=env,
+                )
+                self.assertEqual(rc, 0, out)
+                calls = ceph_log.read_text(encoding="utf-8").splitlines()
+                self.assertTrue(any(f"--add-storage {add_storage}" in c for c in calls), calls)
+                self.assertFalse(any("--add-storage cephfs" in c for c in calls), calls)
+                gets = [c for c in calls if "osd pool get" in c]
+                sets = [c for c in calls if "osd pool set" in c]
+                if fs_item.get("rule"):
+                    self.assertEqual(len(gets), 2, calls)
+                    self.assertEqual(len(sets), 2 if sets_rule else 0, calls)
+                else:
+                    self.assertEqual(gets, [], calls)
+                    self.assertEqual(sets, [], calls)
+
+    def test_ceph_osd_by_id_symlink_idempotent(self):
+        osd_log = self.workdir / "osd.log"
+        self.write_bin("ceph-volume", "#!/usr/bin/env python3\nprint('{\"0\": [{\"devices\": [\"/dev/sdb\"]}]}')\n")
+        self.write_bin("pveceph", """#!/usr/bin/env python3
+import os
+import sys
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_OSD_LOG"], "a", encoding="utf-8") as fh:
+    fh.write("pveceph " + " ".join(args) + "\\n")
+if args[2].endswith("fake-osd0") or args[2].endswith("scsi-remote-disk") or args[2] == "/dev/sdb":
+    print(f"device '{args[2]}' is already in use", file=sys.stderr)
+    sys.exit(1)
+""")
+        by_id = self.workdir / "dev" / "disk" / "by-id"
+        by_id.mkdir(parents=True)
+        existing = by_id / "fake-osd0"
+        new_dev = by_id / "fake-osd1"
+        existing.symlink_to("/dev/sdb")
+        new_dev.symlink_to("/dev/sdc")
+        coll = self.workdir / "collections" / "ansible_collections" / "thystips" / "proxmox"
+        coll.parent.mkdir(parents=True)
+        coll.symlink_to(REPO_ROOT)
+        tasks = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")
+        block = tasks["Create Ceph OSDs from unprovisioned devices"]
+        collections_path = os.environ.get("ANSIBLE_COLLECTIONS_PATH") or str(Path.home() / ".ansible" / "collections")
+        env = {
+            "FAKE_OSD_LOG": str(osd_log),
+            "ANSIBLE_COLLECTIONS_PATH": str(self.workdir / "collections") + os.pathsep + collections_path,
+        }
+
+        # Target-side stat resolves the symlink and feeds the diff/create tasks.
+        rc, out = self.run_play(
+            [block],
+            {"pve_ceph_osds": [{"device": str(existing)}, {"device": str(new_dev)}, {"device": "/dev/sdd"}]},
+            extra_env=env,
+        )
+        self.assertEqual(rc, 0, out)
+        calls = osd_log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(calls, [f"pveceph osd create {new_dev}", "pveceph osd create /dev/sdd"])
+
+        # Simulate a managed node whose /dev/disk/by-id links do not exist on the controller:
+        # stat ran on the node and returned lnk_source=/dev/sdb, so the OSD must not be recreated.
+        osd_log.unlink()
+        remote_osds = [
+            {"device": "/dev/disk/by-id/scsi-remote-disk", "encrypted": True},
+            {"device": "/dev/disk/by-id/scsi-new-disk", "encrypted": True},
+            {"device": "/dev/sdb"},
+            {"device": "/dev/disk/by-id/scsi-missing-disk"},
+        ]
+        remote_stats = {
+            "changed": False,
+            "results": [
+                {"item": remote_osds[0], "stat": {"exists": True, "islnk": True, "lnk_source": "/dev/sdb"}},
+                {"item": remote_osds[1], "stat": {"exists": True, "islnk": True, "lnk_source": "/dev/sdc"}},
+                {"item": remote_osds[2], "stat": {"exists": True, "isblk": True}},
+                {"item": remote_osds[3], "stat": {"exists": False}},
+            ],
+        }
+        self.assertFalse(Path("/dev/disk/by-id/scsi-remote-disk").exists())
+        rc, out = self.run_play(
+            [tasks["Generate list of unprovisioned OSDs"], tasks["Create Ceph OSDs"]],
+            {
+                "pve_ceph_osds": remote_osds,
+                "_existing_ceph_osds": ["/dev/sdb"],
+                "_ceph_osd_stats": remote_stats,
+            },
+            extra_env=env,
+        )
+        self.assertEqual(rc, 0, out)
+        calls = osd_log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(calls, [
+            "pveceph osd create /dev/disk/by-id/scsi-new-disk --encrypted 1",
+            "pveceph osd create /dev/disk/by-id/scsi-missing-disk",
+        ])
+
+    def test_ceph_mount_guard_limit_serial_and_facts(self):
+        shim_dir = self.workdir / "pyshim"
+        shim_dir.mkdir()
+        (shim_dir / "netaddr.py").write_text(FAKE_NETADDR, encoding="utf-8")
+        inventory = self.workdir / "inventory.yml"
+        inventory.write_text(yaml.safe_dump({
+            "all": {
+                "children": {
+                    "mons": {
+                        "hosts": {
+                            "pve1": {"monitor_ips": ["10.0.0.1", "192.168.1.1"]},
+                            "pve2": {"monitor_ips": ["10.0.0.2"]},
+                        },
+                    },
+                },
+                "hosts": {
+                    "pve1": {"ansible_python_interpreter": sys.executable},
+                    "pve2": {"ansible_python_interpreter": sys.executable},
+                },
+            },
+        }), encoding="utf-8")
+        top = yaml.safe_load((ROLES / "ceph" / "tasks" / "main.yml").read_text(encoding="utf-8"))
+        guard = next(t for t in top if t["name"].startswith("Ensure Ceph monitors are in the current play batch"))
+        variables = {
+            "pve_ceph_mon_group": "mons",
+            "pve_ceph_network": "10.0.0.0/24",
+            "pve_ceph_fs": [{"name": "cephfs", "mountpoint": "/mnt/cephfs"}],
+        }
+        pre_tasks = [{
+            "name": "Seed monitor facts",
+            "ansible.builtin.set_fact": {"ansible_facts": {"all_ipv4_addresses": "{{ monitor_ips }}"}},
+        }]
+        env = {"PYTHONPATH": str(shim_dir)}
+
+        for extra_args, serial in ((["--limit", "pve1"], None), ([], 1)):
+            with self.subTest(extra_args=extra_args, serial=serial):
+                rc, out = self.run_play(
+                    [guard], variables, extra_args=extra_args, extra_env=env,
+                    hosts="mons", inventory=str(inventory), pre_tasks=pre_tasks, serial=serial,
+                )
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn("missing: pve2", out)
+                self.assertIn("without partial --limit or serial", out)
+
+        rc, out = self.run_play(
+            [guard], variables, extra_env=env,
+            hosts="mons", inventory=str(inventory), pre_tasks=pre_tasks,
+        )
+        self.assertEqual(rc, 0, out)
+
+        no_mount = {**variables, "pve_ceph_fs": [{"name": "cephfs"}]}
+        rc, out = self.run_play(
+            [guard], no_mount, extra_args=["--limit", "pve1"], extra_env=env,
+            hosts="mons", inventory=str(inventory), pre_tasks=pre_tasks,
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("skipping:", out)
+
+        inventory.write_text(inventory.read_text(encoding="utf-8").replace("10.0.0.2", "172.16.0.2"), encoding="utf-8")
+        rc, out = self.run_play(
+            [guard], variables, extra_env=env,
+            hosts="mons", inventory=str(inventory), pre_tasks=pre_tasks,
+        )
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("monitor 'pve2'", out)
+        self.assertIn("addresses: 172.16.0.2", out)
+
+        inv_data = yaml.safe_load(inventory.read_text(encoding="utf-8"))
+        inv_data["all"]["children"]["mons"]["hosts"]["pve2"]["monitor_ips"] = None
+        inventory.write_text(yaml.safe_dump(inv_data), encoding="utf-8")
+        rc, out = self.run_play(
+            [guard], variables, extra_env=env,
+            hosts="mons", inventory=str(inventory), pre_tasks=pre_tasks,
+        )
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("monitor 'pve2'", out)
+        self.assertIn("addresses: none", out)
 
 
 if __name__ == "__main__":

@@ -269,6 +269,62 @@ class RoleGuardrailsTest(unittest.TestCase):
         ])
         self.assertNotIn("groups[pve_ceph_mon_group][0]", (ROLES / "ceph" / "tasks" / "main.yml").read_text(encoding="utf-8"))
 
+    def test_ceph_review_guards_and_readme_example(self):
+        ceph_dir = ROLES / "ceph"
+        raw = (ceph_dir / "tasks" / "main.yml").read_text(encoding="utf-8")
+        parsed = yaml.safe_load(raw)
+        top_names = [t["name"] for t in parsed]
+        self.assertLess(
+            top_names.index("Ensure Ceph monitors are in the current play batch with network facts for CephFS mounts"),
+            top_names.index("Initialize Ceph configuration and first monitor"),
+        )
+        flat = {}
+        stack = list(parsed)
+        while stack:
+            task = stack.pop()
+            flat[task["name"]] = task
+            for section in ("block", "always", "rescue"):
+                stack.extend(task.get(section, []))
+        self.assertNotIn("realpath", raw)
+        osd_resolve = flat["Resolve configured OSD devices on the target host"]
+        self.assertEqual(osd_resolve["ansible.builtin.stat"], {"path": "{{ item.device }}"})
+        self.assertEqual(osd_resolve["loop"], "{{ pve_ceph_osds }}")
+        self.assertEqual(osd_resolve["register"], "_ceph_osd_stats")
+        osd_diff = flat["Generate list of unprovisioned OSDs"]
+        self.assertEqual(osd_diff["loop"], "{{ _ceph_osd_stats.results }}")
+        self.assertIn("+ [item.item]", osd_diff["ansible.builtin.set_fact"]["_ceph_osds_diff"])
+        osd_when = osd_diff["when"]
+        self.assertIn("item.item.device not in _existing_ceph_osds", osd_when)
+        self.assertIn("(item.stat.lnk_source | default(item.item.device)) not in _existing_ceph_osds", osd_when)
+        for existing, device, stat_result, expected in (
+            (["/dev/sdb"], "/dev/disk/by-id/scsi-remote-disk", {"exists": True, "islnk": True, "lnk_source": "/dev/sdb"}, False),
+            (["/dev/sdb"], "/dev/sdb", {"exists": True, "islnk": False}, False),
+            (["/dev/sdb"], "/dev/disk/by-id/scsi-new-disk", {"exists": True, "islnk": True, "lnk_source": "/dev/sdc"}, True),
+            (["/dev/sdb"], "/dev/sdc", {"exists": True, "isblk": True}, True),
+            (["/dev/sdb"], "/dev/disk/by-id/scsi-missing-disk", {"exists": False}, True),
+        ):
+            self.assertEqual(
+                self.eval_when(
+                    osd_diff,
+                    item={"item": {"device": device, "encrypted": True}, "stat": stat_result},
+                    _existing_ceph_osds=existing,
+                ),
+                expected,
+                (device, stat_result),
+            )
+        crush_regexp = flat["Modify local crushmap for rules that should be updated"]["ansible.builtin.replace"]["regexp"]
+        self.assertIn(r"(?P<class>\s+class\s+[^\n]*)", crush_regexp)
+        self.assertIn("--add-storage {{ item.storage | default(false) | bool | int }}", raw)
+
+        guard = flat["Ensure Ceph monitors are in the current play batch with network facts for CephFS mounts"]
+        self.assertEqual(guard["when"], "pve_ceph_fs | selectattr('mountpoint', 'defined') | list | length > 0")
+        self.assertIn("groups[pve_ceph_mon_group] | difference(ansible_play_batch) | length == 0", guard["ansible.builtin.assert"]["that"])
+
+        readme = (ceph_dir / "README.md").read_text(encoding="utf-8")
+        self.assertIn("            storage: true\n", readme)
+        self.assertNotIn("storage: cephfs", readme)
+        self.assertIn("`storage` (bool)", readme)
+
     def test_ceph_wait_mds_accepts_active_or_standby_state_or_standbys(self):
         tasks = _load_tasks(ROLES / "ceph" / "tasks" / "main.yml")
         self.assertNotIn("Wait for standby MDS", tasks)
