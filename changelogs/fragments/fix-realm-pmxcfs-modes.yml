@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    pve role - keep ``/etc/pve/priv/realm`` at ``0700`` and pre-create LDAP/AD
+    ``.pw`` bind-password files at ``0600`` before copying secrets, because
+    ``pmxcfs`` rejects ``0750``/``0640`` under ``priv/`` and the initial
+    ``copy`` fallback chmods new files to the umask (``0644``) with ``EPERM``.
