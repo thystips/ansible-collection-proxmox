@@ -1,5 +1,5 @@
 ---
-# Adapted from the upstream lae.proxmox tests/install.yml (Vagrant/LXC era):
+# Adapted from the upstream lae.proxmox tests/install.yml:
 # generates a throwaway test CA and per-host TLS certificates on localhost,
 # then preps the VMs (CA trust, /etc/hosts fixtures) before the converge
 # installs Proxmox VE.

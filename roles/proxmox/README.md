@@ -7,10 +7,12 @@ Installs and configures Proxmox Virtual Environment 7.x/8.x/9.x on Debian server
 
 Part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
 collection, imported from the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
-role by Musee Ullah. In `0.0.1-alpha.1`, this umbrella role orchestrates the
-collection's eight sub-roles (`repository`, `install`, `cluster`, `kernel`,
-`pcie`, `ceph`, `pve`, `ssl`) via `include_role` while keeping the `pve_*`
-variables documented below.
+role by Musee Ullah. Splitting the monolithic role into specialized sub-roles
+adds the flexibility to run only the pieces needed for a given use case,
+either standalone or composed together. In `0.0.1-alpha.1`, this umbrella
+role orchestrates the collection's eight sub-roles (`repository`, `install`,
+`cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`) via `include_role` while
+keeping the `pve_*` variables documented below.
 
 This role allows you to deploy and manage single-node PVE installations and PVE
 clusters (3+ nodes) on Debian Bullseye (11), Bookworm (12) and Trixie (13) with
@@ -1062,8 +1064,7 @@ While this error is outside the scope of this role to fix, please open an issue 
 ## Developer Notes
 
 When developing new features or fixing something in this role, you can test out
-your changes with Molecule (local Incus, recommended) or the legacy Vagrant
-harness (only libvirt is supported currently). Neither harness runs in CI; run
+your changes with Molecule (local Incus). Neither scenario runs in CI; run
 them locally on a test machine.
 
 The Molecule scenarios under `extensions/molecule/` apply the full umbrella role
@@ -1079,51 +1080,11 @@ on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
 Both scenarios pin `ansible_incus_remote: local` and refuse to adopt existing
 instances; see the root `README.md` ("Tests Molecule") for prerequisites.
 
-The legacy multi-node Vagrant harness (`Vagrantfile` and `tests/vagrant`) is
-kept in the repository (not removed or replaced by Molecule), but it is not run
-in CI and has not been validated for this release. If you use it, be sure to
-modify the group variables in `tests/vagrant` as needed and test any changes on
-all supported versions of Debian (update the Vagrantfile locally to use
-`debian/bookworm64` or `debian/bullseye64`) before submitting a PR.
+## Credits
 
-You can also specify an apt caching proxy (e.g. `apt-cacher-ng`, and it must
-run on port 3142) with the `APT_CACHE_HOST` environment variable to speed up
-package downloads if you have one running locally in your environment. The
-vagrant playbook will detect whether or not the caching proxy is available and
-only use it if it is accessible from your network, so you could just
-permanently set this variable in your development environment if you prefer.
-
-For example, you could run the following to show verbose/easier to read output,
-use a caching proxy, and keep the VMs running if you run into an error (so that
-you can troubleshoot it and/or run `vagrant provision` after fixing):
-
-    APT_CACHE_HOST=10.71.71.10 ANSIBLE_STDOUT_CALLBACK=debug vagrant up --no-destroy-on-error
-
-## Contributors
-
-Musee Ullah ([@lae](https://github.com/lae), <lae@lae.is>) - Main developer  
-Fabien Brachere ([@Fbrachere](https://github.com/Fbrachere)) - Storage config support  
-Gaudenz Steinlin ([@gaundez](https://github.com/gaudenz)) - Ceph support, etc  
-Richard Scott ([@zenntrix](https://github.com/zenntrix)) - Ceph support, PVE 7.x support, etc  
-Thoralf Rickert-Wendt ([@trickert76](https://github.com/trickert76)) - PVE 6.x support, etc  
-Engin Dumlu ([@roadrunner](https://github.com/roadrunner))  
-Jonas Meurer ([@mejo-](https://github.com/mejo-))  
-Ondrej Flidr ([@SniperCZE](https://github.com/SniperCZE))  
-niko2 ([@niko2](https://github.com/niko2))  
-Christian Aublet ([@caublet](https://github.com/caublet))  
-Gille Pietri ([@gilou](https://github.com/gilou))  
-Michael Holasek ([@mholasek](https://github.com/mholasek))  
-Alexander Petermann ([@lexxxel](https://github.com/lexxxel)) - PVE 8.x support, etc  
-Bruno Travouillon ([@btravouillon](https://github.com/btravouillon)) - UX improvements   
-Tobias Negd ([@wu3rstle](https://github.com/wu3rstle)) - Ceph support  
-PendaGTP ([@PendaGTP](https://github.com/PendaGTP)) - Ceph support  
-John Marion ([@jmariondev](https://github.com/jmariondev))  
-foerkede ([@foerkede](https://github.com/foerkede)) - ZFS storage support  
-Guiffo Joel ([@futuriste](https://github.com/futuriste)) - Pool configuration support  
-Adam Delo ([@ol3d](https://github.com/ol3d)) - PCIe Passthrough Support
-Antoine Thys ([@thystips](https://github.com/thystips)) - Metric Servers Support
-
-[Full list of contributors](https://github.com/lae/ansible-role-proxmox/graphs/contributors)
+Based on the upstream [`lae.proxmox`](https://github.com/lae/ansible-role-proxmox)
+role. Thanks to Musee Ullah ([@lae](https://github.com/lae)) and the
+[upstream contributors](https://github.com/lae/ansible-role-proxmox/graphs/contributors).
 
 [pve-cluster]: https://pve.proxmox.com/wiki/Cluster_Manager
 [install-ansible]: http://docs.ansible.com/ansible/intro_installation.html
