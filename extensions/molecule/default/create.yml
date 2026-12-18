@@ -15,11 +15,13 @@
 #     cgroup-full:rw
 #   lxc.cgroup.devices.allow = a *:* rmw       implied by security.privileged=true
 #   lxc.mount.entry = /lib/modules/<k> ...  ro incus config device add <n> host-modules
-#                                              disk (hot-applied, read-only bind)
+#                                              disk (hot-applied, read-only bind at
+#                                              /usr/lib/modules/<k>)
 #
 # The device-disk form is preferred over a raw.lxc lxc.mount.entry because
 # Incus applies config devices live, while raw.lxc entries only take effect
-# on container restart.
+# on container restart. Debian 12/cloud has /lib -> usr/lib and no modules
+# directory, so the mount parent /usr/lib/modules is created first.
 
 - name: Create Incus instances
   hosts: localhost
@@ -119,11 +121,16 @@
       register: _incus_devices
       changed_when: false
 
+    - name: Create mount parent for kernel modules
+      ansible.builtin.command: incus exec local:{{ item.name }} -- mkdir -p /usr/lib/modules
+      loop: "{{ molecule_incus_instances }}"
+      changed_when: false  # mkdir -p is idempotent
+
     - name: Bind host kernel modules directory read-only
       ansible.builtin.command: >-
         incus config device add local:{{ item.name }} host-modules disk
         source=/lib/modules/{{ ansible_facts['kernel'] }}
-        path=/lib/modules/{{ ansible_facts['kernel'] }}
+        path=/usr/lib/modules/{{ ansible_facts['kernel'] }}
         readonly=true
       loop: "{{ molecule_incus_instances }}"
       when: >-

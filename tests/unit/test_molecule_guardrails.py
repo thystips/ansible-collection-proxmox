@@ -95,6 +95,15 @@ class MoleculeGuardrailsTest(unittest.TestCase):
         )
         self.assertIn("security.privileged=true", text)
         self.assertIn(condition, text)
+        self.assertIn(
+            "incus exec local:{{ item.name }} -- mkdir -p /usr/lib/modules", text
+        )
+        self.assertIn("path=/usr/lib/modules/{{ ansible_facts['kernel'] }}", text)
+        self.assertIn("readonly=true", text)
+        self.assertLess(
+            text.index("Create mount parent for kernel modules"),
+            text.index("Bind host kernel modules directory read-only"),
+        )
         if play is not None:
             names = [task["name"] for task in play[0]["tasks"]]
             opt_in = _task_named(play[0], "Require explicit opt-in for privileged container")
@@ -102,6 +111,22 @@ class MoleculeGuardrailsTest(unittest.TestCase):
             self.assertLess(
                 names.index("Require explicit opt-in for privileged container"),
                 names.index("Launch Incus instance"),
+            )
+            parent = _task_named(play[0], "Create mount parent for kernel modules")
+            self.assertIn(
+                "mkdir -p /usr/lib/modules", parent["ansible.builtin.command"]
+            )
+            bind = _task_named(
+                play[0], "Bind host kernel modules directory read-only"
+            )
+            self.assertIn(
+                "path=/usr/lib/modules/{{ ansible_facts['kernel'] }}",
+                bind["ansible.builtin.command"],
+            )
+            self.assertIn("readonly=true", bind["ansible.builtin.command"])
+            self.assertLess(
+                names.index("Create mount parent for kernel modules"),
+                names.index("Bind host kernel modules directory read-only"),
             )
 
     def test_prepare_localhost_delegation_never_sudos_on_host(self):
