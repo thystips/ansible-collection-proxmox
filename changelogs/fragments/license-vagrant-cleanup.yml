@@ -1,0 +1,10 @@
+---
+bugfixes:
+  - >-
+    Packaging and documentation - remove the mutually exclusive
+    ``license_file`` key from ``galaxy.yml`` while keeping the ``MIT`` and
+    ``Apache-2.0`` license declarations, drop the unvalidated legacy Vagrant
+    harness (``Vagrantfile`` and ``tests/vagrant/``) before the first
+    publication, shorten the umbrella role credits, and document the
+    collection goal of composable, standalone sub-roles with ``pve_*``
+    variable compatibility.

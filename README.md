@@ -5,10 +5,12 @@ nodes and clusters on Debian servers.
 
 This collection is the successor of the community role
 [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) (by Musee Ullah), repackaged
-under the `thystips` namespace. It is currently in alpha (`0.0.1-alpha.1`): the
-monolithic role has been extracted into eight focused sub-roles, orchestrated by
-the `proxmox` umbrella role while keeping the `pve_*` variables so existing
-playbooks keep working with a one-line change.
+under the `thystips` namespace. A single standalone role lacks the flexibility
+needed across different Proxmox use cases. To address this, the monolithic role
+has been decomposed into eight specialized, composable sub-roles that can also
+be used standalone, orchestrated by the `proxmox` umbrella role while keeping
+the existing `pve_*` variable compatibility so current playbooks keep working
+with a one-line change. It is currently in alpha (`0.0.1-alpha.1`).
 
 ## Roles
 
@@ -128,24 +130,28 @@ téléchargés.
 Les scénarios v1 sont volontairement **mono-nœuds** avec clustering,
 ZFS, Ceph et watchdog IPMI désactivés (voir les
 `group_vars/all.yml` de chaque scénario, pour des raisons différentes
-selon le scénario). La structure (`group` `pve`, vars portées de
-l'ancien harnais upstream Vagrant/LXC) permet de passer à 3 nœuds comme
-l'upstream en ajoutant des instances dans `create.yml` et des plateformes
-dans `molecule.yml`.
+selon le scénario). La structure (`group` `pve`, variables `pve_*`)
+permet de passer à 3 nœuds comme l'upstream en ajoutant des instances
+dans `create.yml` et des plateformes dans `molecule.yml`.
 
 **Historique / alternatives** : le premier jet du scénario utilisait le
 pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,
 ce qui rend impossible son remplacement atomique (EBUSY dans `prepare.yml`),
 et PVE veut de toute façon un vrai conteneur système. Pour tester le kernel
 réel (ZFS, watchdog IPMI, modules), le scénario Molecule `vm` est le chemin
-recommandé. Le harnais multi-nœud legacy `Vagrantfile` (libvirt) et
-`tests/vagrant/` existe toujours : il n'a été ni supprimé ni remplacé, mais
-il n'est ni exécuté en CI ni validé pour cette release.
+recommandé. Les scénarios Molecule ne sont pas exécutés en CI : ils se
+lancent localement sur une machine de test.
 
 ## Release
 
 Voir [docs/release.md](docs/release.md) pour la préparation du changelog, les
 gates CI avant publication et les validations requises (ThysTips / E2E).
+
+## Credits
+
+Thanks to Musee Ullah ([@lae](https://github.com/lae)) and the
+[upstream `lae.proxmox` contributors](https://github.com/lae/ansible-role-proxmox/graphs/contributors)
+for the original role this collection builds on.
 
 ## License
 

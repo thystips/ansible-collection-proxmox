@@ -1,4 +1,4 @@
-"""Static contract checks for CI workflows, Vagrant packaging, and metadata."""
+"""Static contract checks for CI workflows, packaging, and metadata."""
 
 import fnmatch
 import os
@@ -143,34 +143,10 @@ class CiPackagingContractsTest(unittest.TestCase):
             "ansible-test sanity plugins/modules/ plugins/module_utils/", sanity_run
         )
 
-    def test_vagrant_package_role_expands_tarball_with_fileglob(self):
-        play = _load_yaml(REPO_ROOT / "tests" / "vagrant" / "package_role.yml")[0]
-        self.assertEqual(play["hosts"], "localhost")
-        self.assertEqual(play["connection"], "local")
-        self.assertIs(play["gather_facts"], False)
-        install = next(
-            task
-            for task in play["tasks"]
-            if task["name"]
-            == "Install the built collection into the playbook-local collections path"
-        )
-        self.assertEqual(
-            install["with_fileglob"],
-            "{{ playbook_dir }}/thystips-proxmox-*.tar.gz",
-        )
-        command = install["ansible.builtin.command"]
-        self.assertIn("{{ item }}", command)
-        self.assertNotIn("*.tar.gz", command)
-        self.assertIn("--force", command)
-        self.assertIn('-p "{{ playbook_dir }}/collections"', command)
-        self.assertIs(install["changed_when"], True)
-        gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-        self.assertIn("tests/vagrant/collections/", gitignore)
-
     def test_galaxy_declares_licenses_and_ships_license_files(self):
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
         self.assertEqual(set(galaxy["license"]), {"MIT", "Apache-2.0"})
-        self.assertEqual(galaxy["license_file"], "LICENSE")
+        self.assertNotIn("license_file", galaxy)
         imports = (REPO_ROOT / "LICENSE_IMPORTS").read_text(encoding="utf-8")
         self.assertIn("plugins/modules/pve_ceph_volume.py", imports)
         self.assertIn("Apache License, Version 2.0", imports)
@@ -222,8 +198,17 @@ class CiPackagingContractsTest(unittest.TestCase):
         proxmox_readme = (REPO_ROOT / "roles" / "proxmox" / "README.md").read_text(
             encoding="utf-8"
         )
-        for phrase in ("molecule test -s default", "molecule test -s vm", "tests/vagrant"):
+        for phrase in ("molecule test -s default", "molecule test -s vm"):
             self.assertIn(phrase, proxmox_readme)
+        self.assertIn("## Credits", proxmox_readme)
+        self.assertNotIn("## Contributors", proxmox_readme)
+        self.assertIn("Musee Ullah", proxmox_readme)
+        self.assertIn("lae.proxmox", proxmox_readme)
+        self.assertIn(
+            "https://github.com/lae/ansible-role-proxmox/graphs/contributors",
+            proxmox_readme,
+        )
+        self.assertNotIn("Fabien Brachere", proxmox_readme)
 
         lint_ignore = (REPO_ROOT / ".ansible-lint-ignore").read_text(encoding="utf-8")
         self.assertNotIn("roles/proxmox/handlers/main.yml", lint_ignore)
@@ -267,13 +252,41 @@ class CiPackagingContractsTest(unittest.TestCase):
         proxmox_flat = " ".join(proxmox_readme.split())
         root_flat = " ".join(root_readme.split())
         self.assertIn("recommended path for kernel validation", proxmox_flat)
-        self.assertIn("not run in CI and has not been validated", proxmox_flat)
         self.assertIn("chemin recommandé", root_flat)
-        self.assertIn("ni exécuté en CI ni validé", root_flat)
+        for phrase in ("flexibility", "composable", "standalone", "use cases"):
+            self.assertIn(phrase, root_flat)
+        self.assertIn("flexibility", proxmox_flat)
+        self.assertIn("## Credits", root_readme)
+        self.assertIn("Musee Ullah", root_readme)
         self.assertIn("pip install jmespath\n", proxmox_readme)
         self.assertNotIn("pip install jmespath dnspython", proxmox_readme)
         self.assertIn("lookup('dig', ...)", proxmox_readme)
         self.assertIn("pip install dnspython", proxmox_readme)
+
+    def test_vagrant_harness_removed_from_tree_and_active_docs(self):
+        self.assertFalse((REPO_ROOT / "Vagrantfile").exists())
+        self.assertFalse((REPO_ROOT / "tests" / "vagrant").exists())
+
+        active_paths = [
+            REPO_ROOT / "README.md",
+            REPO_ROOT / "galaxy.yml",
+            REPO_ROOT / ".gitignore",
+            REPO_ROOT / ".ansible-lint.yml",
+            REPO_ROOT / ".ansible-lint-ignore",
+        ]
+        active_paths.extend((REPO_ROOT / "docs").glob("*.md"))
+        active_paths.extend((REPO_ROOT / "roles").glob("*/README.md"))
+        active_paths.extend((REPO_ROOT / "extensions" / "molecule").glob("**/*.yml"))
+        active_paths.extend(WORKFLOWS.glob("*.yml"))
+        for path in active_paths:
+            with self.subTest(path=path.relative_to(REPO_ROOT)):
+                self.assertNotIn("vagrant", path.read_text(encoding="utf-8").lower())
+
+        galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
+        self.assertNotIn("Vagrantfile", galaxy.get("build_ignore", []))
+        gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertNotIn(".vagrant/", gitignore)
+        self.assertNotIn("tests/vagrant/collections/", gitignore)
 
     def test_workflows_restrict_permissions_and_checkout_credentials(self):
         workflow_paths = sorted(WORKFLOWS.glob("*.yml"))

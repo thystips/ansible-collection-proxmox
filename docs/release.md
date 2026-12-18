@@ -112,7 +112,7 @@ Références Forgejo officielles (v16.0, version de l'instance cible
   e75f7381, ex. tags `v*` protégés et restriction du secret).
 - **Validation de fusion** : la carte release interdit tout merge sans
   validation explicite et séparée de ThysTips.
-- **Tests E2E** : les scénarios lourds (Molecule/Incus, Vagrant) restent sous la
+- **Tests E2E** : les scénarios lourds (Molecule/Incus) restent sous la
   responsabilité de ThysTips et ne sont pas exécutés par la préparation locale.
 - **Aucune publication automatique depuis la préparation** : la préparation
   locale ne crée ni commit, ni push, ni tag, ni publication Galaxy.

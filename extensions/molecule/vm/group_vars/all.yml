@@ -72,7 +72,7 @@ pve_acls:
 
 # Storage: only plain dir storages in v1 (no zfspool/rbd/cephfs on the
 # stock kernel). The `disabled` and `no-content` entries exercise edge
-# cases of the proxmox_storage module, as in the upstream vagrant harness.
+# cases of the proxmox_storage module, as in upstream lae.proxmox.
 pve_storages:
   - name: dir1
     type: dir

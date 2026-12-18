@@ -9,9 +9,9 @@
 # Requires explicit opt-in PVE_MOLECULE_ALLOW_PRIVILEGED=1 (privileged LXC).
 #
 # Multi-node: the scenario is structured around the `pve` group (see
-# group_vars/all.yml) so it can be extended to 3 nodes like the upstream
-# lae.proxmox Vagrant/LXC harness; v1 intentionally runs a single node with
-# clustering disabled (pvecm requires >= 2 nodes and real corosync links).
+# group_vars/all.yml) so it can be extended to 3 nodes like upstream
+# lae.proxmox; v1 intentionally runs a single node with clustering
+# disabled (pvecm requires >= 2 nodes and real corosync links).
 
 dependency:
   name: shell
