@@ -110,7 +110,8 @@ class ProxmoxPool(object):
 
         for key in staged_pool:
             staged_value = to_text(staged_pool[key]) if isinstance(staged_pool[key], str) else staged_pool[key]
-            if key not in lookup or staged_value != lookup[key]:
+            # PVE omits empty comments when parsing user.cfg.
+            if staged_value != (lookup.get(key) or ''):
                 updated_fields.append(key)
 
         if self.module.check_mode:

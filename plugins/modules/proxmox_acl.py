@@ -84,6 +84,8 @@ EXAMPLES = '''
 RETURN = '''
 '''
 
+import re
+
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.thystips.proxmox.plugins.module_utils.pvesh import ProxmoxShellError
 from ansible_collections.thystips.proxmox.plugins.module_utils import pvesh
@@ -93,11 +95,24 @@ class ProxmoxACL(object):
     def __init__(self, module):
         self.module = module
         self.path = module.params['path']
+        if not self.path:
+            module.fail_json(msg="Invalid 'path': must not be empty.")
+        # Match PVE::AccessControl::normalize_path so lookups and deletes match stored ACLs.
+        self.path = re.sub(r'/+', '/', self.path)
+        if self.path != '/':
+            self.path = self.path.rstrip('/')
+        if not self.path.startswith('/'):
+            self.path = '/' + self.path
         self.state = module.params['state']
-        self.roles = module.params['roles']
-        self.groups = module.params['groups']
-        self.users = module.params['users']
-        self.tokens = module.params['tokens']
+        self.roles = [role.strip() for role in module.params['roles'] if role.strip()]
+        self.groups = [group.strip() for group in module.params['groups'] or [] if group.strip()] or None
+        self.users = [user.strip() for user in module.params['users'] or [] if user.strip()] or None
+        self.tokens = [token.strip() for token in module.params['tokens'] or [] if token.strip()] or None
+
+        if not (self.groups or self.users or self.tokens):
+            module.fail_json(msg="One of 'groups', 'users', or 'tokens' must contain at least one entry.")
+        if not self.roles:
+            module.fail_json(msg="The 'roles' parameter must contain at least one entry.")
 
         try:
             self.existing_acl = pvesh.get("access/acl")
@@ -181,11 +196,6 @@ def main():
         required_one_of=[["groups", "users", "tokens"]],
         supports_check_mode=True
     )
-
-    if not (module.params['groups'] or module.params['users'] or module.params['tokens']):
-        module.fail_json(msg="One of 'groups', 'users', or 'tokens' must contain at least one entry.")
-    if not module.params['roles']:
-        module.fail_json(msg="The 'roles' parameter must contain at least one entry.")
 
     acl = ProxmoxACL(module)
 

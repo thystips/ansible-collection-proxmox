@@ -74,7 +74,7 @@ class ProxmoxRole(object):
     def format_privileges(privileges):
         if isinstance(privileges, str):
             privileges = privileges.split(',') if privileges else []
-        return ','.join(sorted(set(privileges)))
+        return ','.join(sorted({priv.strip() for priv in privileges if priv.strip()}))
 
     def lookup(self):
         for existing_role in self.existing_roles:

@@ -1129,6 +1129,158 @@ class ProxmoxUserTest(unittest.TestCase):
         self.assertEqual(result["updated_fields"], ["enable"])
         set_mock.assert_called_once()
 
+    def test_create_user_forwards_password_without_leaking(self):
+        password = "FAKE-USER-PW-7f3a9c1e5b2d4086"
+        created = {"userid": "ops@pve", "enable": 1, "expire": 0, "groups": [], "email": ""}
+        with mock.patch.object(self.module.pvesh, "get", side_effect=[None, created]), \
+                mock.patch.object(self.module.pvesh, "create") as create_mock, \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {"name": "ops@pve", "password": password})
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["password"], "NOT_LOGGING_PASSWORD")
+        self.assertNotIn(password, json.dumps(result))
+        create_mock.assert_called_once_with(
+            "access/users", userid="ops@pve", enable=1, expire=0, password=password
+        )
+        set_mock.assert_not_called()
+
+    def test_empty_comment_and_names_idempotent_when_omitted(self):
+        existing = {"userid": "ops@pve", "enable": 1, "expire": 0, "groups": [], "email": ""}
+        params = {"name": "ops@pve", "comment": "", "firstname": "", "lastname": ""}
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_clearing_comment_and_names_is_idempotent_on_second_run(self):
+        record = {
+            "userid": "ops@pve", "enable": 1, "expire": 0, "groups": [], "email": "",
+            "comment": "old", "firstname": "Jane", "lastname": "Doe",
+        }
+
+        def fake_set(resource, **kwargs):
+            self.assertEqual(resource, "access/users/ops@pve")
+            for key, value in kwargs.items():
+                if key in ("comment", "firstname", "lastname") and value == "":
+                    record.pop(key, None)
+                else:
+                    record[key] = value
+
+        params = {"name": "ops@pve", "comment": "", "firstname": "", "lastname": ""}
+        with mock.patch.object(self.module.pvesh, "get", side_effect=lambda resource: dict(record)), \
+                mock.patch.object(self.module.pvesh, "set", side_effect=fake_set) as set_mock:
+            code, first = run_module(self.module, dict(params, _ansible_check_mode=True))
+            self.assertEqual(code, 0, first)
+            self.assertTrue(first["changed"])
+            self.assertEqual(first["expected_changes"], ["comment", "firstname", "lastname"])
+            set_mock.assert_not_called()
+
+            code, first = run_module(self.module, params)
+            self.assertEqual(code, 0, first)
+            self.assertTrue(first["changed"])
+            self.assertEqual(first["updated_fields"], ["comment", "firstname", "lastname"])
+            set_mock.assert_called_once_with(
+                "access/users/ops@pve", enable=1, expire=0, comment="", firstname="", lastname=""
+            )
+
+            code, second = run_module(self.module, params)
+            self.assertEqual(code, 0, second)
+            self.assertFalse(second["changed"])
+            set_mock.assert_called_once()
+
+    def test_groups_csv_with_spaces_trimmed_and_idempotent(self):
+        groups = [{"groupid": "Admins"}, {"groupid": "APIUsers"}]
+        existing = {"userid": "ops@pve", "enable": 1, "expire": 0, "groups": ["Admins", "APIUsers"], "email": ""}
+        params = {"name": "ops@pve", "groups": "Admins, APIUsers, "}
+
+        with mock.patch.object(
+                self.module.pvesh, "get",
+                side_effect=lambda resource: existing if resource.startswith("access/users/") else groups), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+        with mock.patch.object(
+                self.module.pvesh, "get",
+                side_effect=lambda resource: (
+                    groups if resource == "access/groups"
+                    else existing if create_mock.called else None
+                )), \
+                mock.patch.object(self.module.pvesh, "create") as create_mock:
+            code, result = run_module(self.module, params)
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create_mock.assert_called_once_with(
+            "access/users", userid="ops@pve", enable=1, expire=0, groups="Admins,APIUsers"
+        )
+
+    def test_missing_group_fails_without_create_or_set(self):
+        groups = [{"groupid": "Admins"}]
+        existing = {"userid": "ops@pve", "enable": 1, "expire": 0, "groups": ["Admins"], "email": "old@x"}
+        for operation in ("create", "update"):
+            with self.subTest(operation=operation):
+                with mock.patch.object(
+                        self.module.pvesh, "get",
+                        side_effect=lambda resource: (
+                            groups if resource == "access/groups"
+                            else None if operation == "create" else existing
+                        )), \
+                        mock.patch.object(self.module.pvesh, "create") as create_mock, \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, {
+                        "name": "ops@pve", "email": "new@x", "groups": ["Admins", "Missing"],
+                    })
+
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertEqual(result["msg"], "One or more specified groups do not exist.")
+                create_mock.assert_not_called()
+                set_mock.assert_not_called()
+
+    def test_absent_existing_missing_check_mode_and_delete_error(self):
+        existing = {"userid": "ops@pve", "enable": 1, "expire": 0, "groups": [], "email": ""}
+        params = {"name": "ops@pve", "state": "absent"}
+        with mock.patch.object(
+                self.module.pvesh, "get",
+                side_effect=lambda resource: None if delete_mock.called else existing), \
+                mock.patch.object(self.module.pvesh, "delete") as delete_mock:
+            code, result = run_module(self.module, dict(params, _ansible_check_mode=True))
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            delete_mock.assert_not_called()
+
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            self.assertNotIn("user", result)
+            delete_mock.assert_called_once_with("access/users/ops@pve")
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=None), \
+                mock.patch.object(self.module.pvesh, "delete") as delete_mock:
+            code, result = run_module(self.module, params)
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        delete_mock.assert_not_called()
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(
+                    self.module.pvesh, "delete",
+                    side_effect=shell_error(500, "delete denied")) as delete_mock:
+            code, result = run_module(self.module, params)
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "delete denied")
+        delete_mock.assert_called_once_with("access/users/ops@pve")
+
 
 class ProxmoxACLTest(unittest.TestCase):
     def setUp(self):
@@ -1295,6 +1447,162 @@ class ProxmoxACLTest(unittest.TestCase):
             roles="PVEVMAdmin,PVEAuditor",
             users="pveapi@pve",
         )
+
+    def test_path_normalized_for_present_and_absent(self):
+        existing = [{
+            "path": "/vms/100",
+            "propagate": 1,
+            "roleid": "PVEVMAdmin",
+            "type": "user",
+            "ugid": "pveapi@pve",
+        }]
+        for raw_path in ("/vms/100/", "vms/100", "/vms//100", "///vms//100//"):
+            params = {"path": raw_path, "roles": ["PVEVMAdmin"], "users": ["pveapi@pve"]}
+            with self.subTest(path=raw_path, state="present"):
+                with mock.patch.object(self.module.pvesh, "get", return_value=[dict(existing[0])]), \
+                        mock.patch.object(self.module.pvesh, "set") as set_mock:
+                    code, result = run_module(self.module, params)
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+            for check_mode in (True, False):
+                with self.subTest(path=raw_path, state="absent", check_mode=check_mode):
+                    with mock.patch.object(self.module.pvesh, "get", return_value=[dict(existing[0])]), \
+                            mock.patch.object(self.module.pvesh, "set") as set_mock:
+                        code, result = run_module(self.module, dict(
+                            params, state="absent", _ansible_check_mode=check_mode,
+                        ))
+                    self.assertEqual(code, 0, result)
+                    self.assertTrue(result["changed"])
+                    if check_mode:
+                        set_mock.assert_not_called()
+                    else:
+                        set_mock.assert_called_once_with(
+                            "access/acl",
+                            delete=1,
+                            path="/vms/100",
+                            roles="PVEVMAdmin",
+                            users="pveapi@pve",
+                        )
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "path": "/vms/100/", "roles": ["PVEVMAdmin"], "users": ["pveapi@pve"],
+            })
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        self.assertEqual(set_mock.call_args.kwargs["path"], "/vms/100")
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "path": "///", "roles": ["Administrator"], "groups": ["Admins"],
+            })
+        self.assertEqual(code, 0, result)
+        self.assertEqual(set_mock.call_args.kwargs["path"], "/")
+
+    def test_empty_path_fails_json_without_pvesh_call(self):
+        with mock.patch.object(self.module.pvesh, "get") as get_mock, \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "path": "",
+                "roles": ["PVEVMAdmin"],
+                "users": ["pveapi@pve"],
+            })
+
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertIn("path", result["msg"])
+        get_mock.assert_not_called()
+        set_mock.assert_not_called()
+
+    def test_csv_lists_with_spaces_trimmed_for_present_and_absent(self):
+        subjects = (
+            ("user", "pveapi@pve"),
+            ("group", "Admins"),
+            ("token", "pveapi@pve!tf"),
+        )
+        existing = [
+            {"path": "/vms", "propagate": 1, "roleid": role, "type": typ, "ugid": ugid}
+            for role in ("PVEVMAdmin", "PVEAuditor")
+            for typ, ugid in subjects
+        ]
+        params = {
+            "path": "/vms/",
+            "roles": "PVEVMAdmin, PVEAuditor, ",
+            "users": " pveapi@pve ",
+            "groups": " Admins, ",
+            "tokens": " pveapi@pve!tf , ",
+        }
+        expected_args = {
+            "path": "/vms",
+            "roles": "PVEVMAdmin,PVEAuditor",
+            "users": "pveapi@pve",
+            "groups": "Admins",
+            "tokens": "pveapi@pve!tf",
+        }
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertFalse(result["changed"])
+            set_mock.assert_not_called()
+
+            code, result = run_module(self.module, dict(params, state="absent"))
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            set_mock.assert_called_once_with("access/acl", delete=1, **expected_args)
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        set_mock.assert_called_once_with("access/acl", delete=0, **expected_args)
+
+    def test_absent_missing_acl_is_unchanged(self):
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, {
+                "path": "/vms/100",
+                "roles": ["PVEVMAdmin"],
+                "users": ["pveapi@pve"],
+                "state": "absent",
+            })
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+    def test_set_error_fails_json(self):
+        existing = [{
+            "path": "/bad",
+            "propagate": 1,
+            "roleid": "PVEVMAdmin",
+            "type": "user",
+            "ugid": "pveapi@pve",
+        }]
+        for state, lookup, status, message in (
+                ("present", [], 400, "invalid ACL path"),
+                ("absent", existing, 500, "ACL delete denied")):
+            with self.subTest(state=state):
+                with mock.patch.object(self.module.pvesh, "get", return_value=lookup), \
+                        mock.patch.object(
+                            self.module.pvesh, "set",
+                            side_effect=shell_error(status, message)) as set_mock:
+                    code, result = run_module(self.module, {
+                        "path": "/bad",
+                        "roles": ["PVEVMAdmin"],
+                        "users": ["pveapi@pve"],
+                        "state": state,
+                    })
+
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertEqual(result["msg"], message)
+                set_mock.assert_called_once()
 
 
 class ProxmoxQueryTest(unittest.TestCase):
@@ -1520,6 +1828,104 @@ class ProxmoxRoleTest(unittest.TestCase):
             self.assertTrue(result["changed"])
             self.assertEqual(result["updated_fields"], ["privs"])
             set_mock.assert_called_once_with("access/roles/monitoring", privs="Sys.Audit,VM.Monitor")
+
+    def test_privileges_csv_with_spaces_trimmed_and_idempotent(self):
+        stored = {"roleid": "monitoring", "privs": "Sys.Audit,VM.Monitor"}
+        params = {"name": "monitoring", "privileges": "Sys.Audit, VM.Monitor, "}
+        with mock.patch.object(self.module.pvesh, "get", return_value=[stored]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, result = run_module(self.module, params)
+
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        set_mock.assert_not_called()
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "create") as create_mock:
+            code, result = run_module(self.module, params)
+
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["changed"])
+        create_mock.assert_called_once_with(
+            "access/roles", roleid="monitoring", privs="Sys.Audit,VM.Monitor"
+        )
+
+        stored["privs"] = "Sys.Audit"
+        with mock.patch.object(self.module.pvesh, "get", return_value=[stored]), \
+                mock.patch.object(self.module.pvesh, "set") as set_mock:
+            code, first = run_module(self.module, params)
+            self.assertEqual(code, 0, first)
+            self.assertTrue(first["changed"])
+            set_mock.assert_called_once_with("access/roles/monitoring", privs="Sys.Audit,VM.Monitor")
+
+            stored["privs"] = "Sys.Audit,VM.Monitor"
+            code, second = run_module(self.module, params)
+            self.assertEqual(code, 0, second)
+            self.assertFalse(second["changed"])
+            set_mock.assert_called_once()
+
+    def test_absent_existing_missing_and_check_mode(self):
+        existing = [{"roleid": "monitoring", "privs": "Sys.Audit"}]
+        params = {"name": "monitoring", "privileges": ["Sys.Audit"], "state": "absent"}
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(self.module.pvesh, "delete") as delete_mock:
+            code, result = run_module(self.module, dict(params, _ansible_check_mode=True))
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            delete_mock.assert_not_called()
+
+            code, result = run_module(self.module, params)
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["changed"])
+            delete_mock.assert_called_once_with("access/roles/monitoring")
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=[]), \
+                mock.patch.object(self.module.pvesh, "delete") as delete_mock:
+            code, result = run_module(self.module, params)
+        self.assertEqual(code, 0, result)
+        self.assertFalse(result["changed"])
+        delete_mock.assert_not_called()
+
+    def test_errors_fail_json(self):
+        existing = [{"roleid": "monitoring", "privs": "Sys.Audit"}]
+        params = {"name": "monitoring", "privileges": ["VM.Monitor"]}
+        cases = (
+            ("lookup", shell_error(500, "lookup failed"), existing, "lookup failed"),
+            ("create", shell_error(500, "create failed"), [], "create failed"),
+            ("set", shell_error(500, "set failed"), existing, "set failed"),
+        )
+        for operation, error, lookup, expected_msg in cases:
+            with self.subTest(operation=operation):
+                get_kwargs = {"side_effect": error} if operation == "lookup" else {"return_value": lookup}
+                with mock.patch.object(self.module.pvesh, "get", **get_kwargs), \
+                        mock.patch.object(self.module.pvesh, "create", side_effect=error) as create_mock, \
+                        mock.patch.object(self.module.pvesh, "set", side_effect=error) as set_mock, \
+                        mock.patch.object(self.module.pvesh, "delete", side_effect=error) as delete_mock:
+                    code, result = run_module(self.module, params)
+
+                self.assertEqual(code, 1, result)
+                self.assertTrue(result["failed"])
+                self.assertEqual(result["msg"], expected_msg)
+                if operation == "create":
+                    create_mock.assert_called_once()
+                else:
+                    create_mock.assert_not_called()
+                if operation == "set":
+                    set_mock.assert_called_once()
+                else:
+                    set_mock.assert_not_called()
+                delete_mock.assert_not_called()
+
+        with mock.patch.object(self.module.pvesh, "get", return_value=existing), \
+                mock.patch.object(
+                    self.module.pvesh, "delete",
+                    side_effect=shell_error(500, "delete failed")) as delete_mock:
+            code, result = run_module(self.module, dict(params, state="absent"))
+
+        self.assertEqual(code, 1, result)
+        self.assertTrue(result["failed"])
+        self.assertEqual(result["msg"], "delete failed")
+        delete_mock.assert_called_once_with("access/roles/monitoring")
 
 
 class CollectKernelInfoTest(unittest.TestCase):
@@ -1775,6 +2181,41 @@ class ProxmoxGroupPoolLookupTest(unittest.TestCase):
                 get_mock.assert_called_once_with("{}/admins".format(base))
                 delete_mock.assert_not_called()
 
+    def test_empty_comment_idempotent_when_omitted_and_cleared(self):
+        for mod_name, key, base, id_key in self.CASES:
+            module = _load_module(mod_name)
+            resource = "{}/admins".format(base)
+            with self.subTest(module=mod_name, case="omitted"):
+                with mock.patch.object(module.pvesh, "get", return_value={id_key: "admins"}), \
+                        mock.patch.object(module.pvesh, "set") as set_mock:
+                    code, result = run_module(module, {"name": "admins", "comment": ""})
+                self.assertEqual(code, 0, result)
+                self.assertFalse(result["changed"])
+                set_mock.assert_not_called()
+
+            with self.subTest(module=mod_name, case="cleared"):
+                record = {id_key: "admins", "comment": "old"}
+
+                def fake_set(res, **kwargs):
+                    for field, value in kwargs.items():
+                        if value == "":
+                            record.pop(field, None)
+                        else:
+                            record[field] = value
+
+                with mock.patch.object(module.pvesh, "get", side_effect=lambda res: dict(record)), \
+                        mock.patch.object(module.pvesh, "set", side_effect=fake_set) as set_mock:
+                    code, first = run_module(module, {"name": "admins", "comment": ""})
+                    self.assertEqual(code, 0, first)
+                    self.assertTrue(first["changed"])
+                    self.assertEqual(first["updated_fields"], ["comment"])
+                    set_mock.assert_called_once_with(resource, comment="")
+
+                    code, second = run_module(module, {"name": "admins", "comment": ""})
+                    self.assertEqual(code, 0, second)
+                    self.assertFalse(second["changed"])
+                    set_mock.assert_called_once()
+
     def test_errors_fail_without_extra_lookup(self):
         for mod_name, key, base, id_key in self.CASES:
             module = _load_module(mod_name)
@@ -1782,27 +2223,36 @@ class ProxmoxGroupPoolLookupTest(unittest.TestCase):
             for operation, existing, expected_calls in (
                     ("lookup", shell_error(500, "lookup failed"), 1),
                     ("set", {id_key: "admins", "comment": "old"}, 1),
-                    ("create", None, 1)):
+                    ("create", None, 1),
+                    ("delete", {id_key: "admins"}, 1)):
                 with self.subTest(module=mod_name, operation=operation):
                     with mock.patch.object(module.pvesh, "get", return_value=existing) as get_mock, \
                             mock.patch.object(module.pvesh, "set", side_effect=shell_error(500, "set failed")) as set_mock, \
-                            mock.patch.object(module.pvesh, "create", side_effect=shell_error(500, "create failed")) as create_mock:
+                            mock.patch.object(module.pvesh, "create", side_effect=shell_error(500, "create failed")) as create_mock, \
+                            mock.patch.object(module.pvesh, "delete", side_effect=shell_error(500, "delete failed")) as delete_mock:
                         if operation == "lookup":
                             get_mock.side_effect = existing
-                        code, result = run_module(module, {"name": "admins", "comment": "new"})
+                        params = (
+                            {"name": "admins", "state": "absent"}
+                            if operation == "delete" else {"name": "admins", "comment": "new"}
+                        )
+                        code, result = run_module(module, params)
 
                     self.assertEqual(code, 1)
                     self.assertTrue(result["failed"])
                     self.assertIn("failed", result["msg"])
                     self.assertEqual(get_mock.call_count, expected_calls)
+                    if operation == "delete":
+                        delete_mock.assert_called_once_with(resource)
+                    else:
+                        delete_mock.assert_not_called()
                     if operation == "set":
                         set_mock.assert_called_once_with(resource, comment="new")
-                        create_mock.assert_not_called()
-                    elif operation == "create":
-                        create_mock.assert_called_once()
-                        set_mock.assert_not_called()
                     else:
                         set_mock.assert_not_called()
+                    if operation == "create":
+                        create_mock.assert_called_once()
+                    else:
                         create_mock.assert_not_called()
 
     def test_no_caching_between_module_instances(self):
