@@ -456,6 +456,7 @@ class RoleGuardsTest(unittest.TestCase):
             {"pve_cluster_enabled": False, "pve_manage_hosts_enabled": True},
             {"pve_cluster_enabled": True, "pve_manage_hosts_enabled": True},
             {"pve_cluster_enabled": False, "pve_manage_hosts_enabled": True, "pve_cluster_addr0": "  "},
+            {"pve_cluster_enabled": True, "pve_manage_hosts_enabled": False, "pve_cluster_addr0": 123},
         ):
             with self.subTest(missing_or_empty_addr0=flags):
                 rc, out = self.run_play(
