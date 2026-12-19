@@ -5,6 +5,12 @@
   register: _pve_kernel_update
   when: "pve_reboot_on_kernel_update | bool"
 
+- name: "Flush handlers before kernel update reboot"
+  ansible.builtin.meta: flush_handlers
+  when:
+    - "pve_reboot_on_kernel_update | bool"
+    - "_pve_kernel_update.new_kernel_exists"
+
 - name: "Reboot for kernel update"
   ansible.builtin.reboot:
     msg: "PVE kernel update detected by Ansible"

@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - >-
+    kernel role - flush pending handlers immediately before rebooting for a
+    kernel update when ``pve_reboot_on_kernel_update`` is enabled, so notified
+    GRUB and initramfs updates run before the node restarts.
