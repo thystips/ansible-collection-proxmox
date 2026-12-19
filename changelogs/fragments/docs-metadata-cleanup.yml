@@ -1,5 +1,5 @@
 ---
-minor_changes:
+bugfixes:
   - >-
     galaxy metadata - use ThysTips ``contact@thystips.net`` and the future
     GitHub repository URL, and remove the upstream FUNDING file.
