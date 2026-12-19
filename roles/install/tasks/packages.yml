@@ -1,12 +1,4 @@
 ---
-# Packages phase of the install role: Proxmox repository setup, dist-upgrade
-# and system upgrades, staging of the packages to install
-# (identify_needed_packages.yml), optional kernel pinning, installation of the
-# Proxmox VE packages, post-install os-prober removal, repository re-assertion
-# after install and subscription warning removal. The umbrella role runs this
-# phase after the cluster pre-install configuration and before the other
-# sub-roles.
-
 - name: Setup Proxmox repositories
   ansible.builtin.include_role:
     name: thystips.proxmox.repository
@@ -65,8 +57,7 @@
     name: os-prober
     state: absent
 
-# Once Proxmox is installed, enterprise repositories are automatically added
-# This task ensure to update repositories with desired configuration
+# PVE package installation auto-adds enterprise repositories; re-assert desired config.
 - name: Ensure Proxmox repositories configuration
   ansible.builtin.include_role:
     name: thystips.proxmox.repository

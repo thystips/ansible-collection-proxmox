@@ -1,11 +1,11 @@
 # ansible-role-proxmox-kernel
 
-Manage Proxmox VE kernel updates, kernel modules, the HA watchdog and ZFS
-kernel configuration (modprobe, module loading on init, ZED notifications).
+Manage Proxmox VE kernel updates, kernel modules, the HA watchdog, and ZFS
+kernel configuration (modprobe, module loading at boot, ZED notifications).
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually invoked via the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
 
 ## Variables
 
@@ -37,29 +37,29 @@ collection and is usually invoked via the umbrella `proxmox` role
 `pve_watchdog` is validated against the allowlist above before any file is
 written; unknown values fail the play explicitly.
 
-- `none` (default; also unset or `null`) stops the `watchdog-mux`
-  service, then unloads `softdog` and removes any `WATCHDOG_MODULE` line from
-  `/etc/default/pve-ha-manager` without restarting `watchdog-mux`.
-  Upstream `watchdog-mux.service` is a `static` unit (`WantedBy=pve-ha-crm.service
+- `none` (default; also unset or `null`) stops `watchdog-mux`, unloads
+  `softdog`, and removes any `WATCHDOG_MODULE` line from
+  `/etc/default/pve-ha-manager` without restarting `watchdog-mux`. Upstream
+  `watchdog-mux.service` is a `static` unit (`WantedBy=pve-ha-crm.service
   pve-ha-lrm.service`): it is stopped, never disabled or masked (disabling a
   static unit is a no-op that reports `changed` on every run), and keeping HA
   stopped prevents it from pulling `watchdog-mux` back in.
-  `WATCHDOG_MODULE=none` is never written: `watchdog-mux` would still open
-  `/dev/watchdog` whenever a watchdog device exists. With `none`, PVE HA runs
-  without a watchdog on the node (no watchdog reset on hang).
+  `WATCHDOG_MODULE=none` is never written because `watchdog-mux` would still
+  open `/dev/watchdog` whenever a watchdog device exists. With `none`, PVE HA
+  runs without a watchdog (no watchdog reset on hang).
   Before any write or service change, `ansible.builtin.service_facts` checks
   `pve-ha-lrm` and `pve-ha-crm` (including their systemd `.service` unit names):
   `none` is refused while either service is running. Drain and disable HA (or
-  stop both services) first, because stopping `watchdog-mux` under active HA
-  can exit without magic-close/fencing and lose the watchdog socket.
-- `softdog`, `i6300esb` and `iTCO_wdt` load the named kernel module and set
+  stop both services) first, because stopping `watchdog-mux` under active HA can
+  exit without magic-close/fencing and lose the watchdog socket.
+- `softdog`, `i6300esb`, and `iTCO_wdt` load the named kernel module and set
   `WATCHDOG_MODULE` accordingly (`iTCO_wdt` is the hardware watchdog module
   documented in the Proxmox VE HA guide).
-- `ipmi` disables the NMI watchdog, loads `ipmi_watchdog` with the `pve_watchdog_ipmi_*`
-  parameters below and sets `WATCHDOG_MODULE=ipmi_watchdog`.
+- `ipmi` disables the NMI watchdog, loads `ipmi_watchdog` with the
+  `pve_watchdog_ipmi_*` parameters above, and sets `WATCHDOG_MODULE=ipmi_watchdog`.
 
-Switching from `ipmi` to any other `pve_watchdog` value stops `watchdog-mux`
-and unloads a still-loaded `ipmi_watchdog` module before applying the new
+Switching from `ipmi` to any other `pve_watchdog` value stops `watchdog-mux` and
+unloads a still-loaded `ipmi_watchdog` module before applying the new
 configuration.
 
 ## Example usage

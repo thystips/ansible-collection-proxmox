@@ -1,23 +1,22 @@
-[![Forgejo Collection](https://img.shields.io/badge/Forgejo-thystips.proxmox-blue.svg)](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
+[![GitHub Collection](https://img.shields.io/badge/GitHub-thystips.proxmox-blue.svg)](https://github.com/thystips/ansible-collection-proxmox)
 
 thystips.proxmox.proxmox
 =======================
 
 Installs and configures Proxmox Virtual Environment 7.x/8.x/9.x on Debian servers.
 
-Part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection, imported from the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
+Part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection, based on the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
 role by Musee Ullah. Splitting the monolithic role into specialized sub-roles
-adds the flexibility to run only the pieces needed for a given use case,
-either standalone or composed together. In `0.0.1-alpha.1`, this umbrella
-role orchestrates the collection's eight sub-roles (`repository`, `install`,
+adds the flexibility to run only the pieces needed for a given use case, either
+standalone or composed together. In `0.0.1-alpha.1`, this umbrella role
+orchestrates the collection's eight sub-roles (`repository`, `install`,
 `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`) via `include_role` while
 keeping the `pve_*` variables documented below.
 
-This role allows you to deploy and manage single-node PVE installations and PVE
-clusters (3+ nodes) on Debian Bullseye (11), Bookworm (12) and Trixie (13) with
-Python 3.9+ on target hosts (required by ansible-core 2.21). You are able to
-configure the following with the assistance of this role:
+Deploys and manages single-node PVE installations and PVE clusters (3+ nodes) on
+Debian Bullseye (11), Bookworm (12) and Trixie (13) with Python 3.9+ on target
+hosts (required by ansible-core 2.21). Configurable features:
 
   - PVE RBAC definitions (roles, groups, users, and access control lists)
   - PVE Storage definitions
@@ -39,16 +38,13 @@ WARNING: Support for servers provisioned using the Proxmox ISO installer is limi
 
 ## Quickstart
 
-The primary goal for this role is to configure and manage a
-[Proxmox VE cluster][pve-cluster] (see example playbook), however this role can
-be used to quickly install single node Proxmox servers.
+This role configures and manages a [Proxmox VE cluster][pve-cluster] (see the
+example playbook below) or a single-node Proxmox server.
 
-I'm assuming you already have [Ansible installed][install-ansible]. You will
-need to use an external machine to the one you're installing Proxmox on
-(primarily because of the reboot in the middle of the installation, though I
-may handle this somewhat differently for this use case later).
+Prerequisites: [Ansible installed][install-ansible] on a control machine
+separate from the target host (the installation reboots the target mid-run).
 
-Copy the following playbook to a file like `install_proxmox.yml`:
+Save this playbook as `install_proxmox.yml`:
 
     - hosts: all
       become: True
@@ -65,66 +61,57 @@ Copy the following playbook to a file like `install_proxmox.yml`:
             pve_group: all
             pve_reboot_on_kernel_update: true
 
-Install the collection and a role for configuring NTP (use the Git URL while
-in alpha):
+Install the collection and an NTP role (use the Git URL while in alpha):
 
-    ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+    ansible-galaxy collection install git+https://github.com/thystips/ansible-collection-proxmox.git,main
     ansible-galaxy role install geerlingguy.ntp
 
-Now you can perform the installation:
+Run the installation:
 
     ansible-playbook install_proxmox.yml -i $SSH_HOST_FQDN, -u $SSH_USER
 
-If your `SSH_USER` has a sudo password, pass the `-K` flag to the above command.
-If you also authenticate to the host via password instead of pubkey auth, pass
-the `-k` flag (make sure you have `sshpass` installed as well). You can set
-those variables prior to running the command or just replace them. Do note the
-comma is important, as a list is expected (otherwise it'll attempt to look up a
-file containing a list of hosts).
+Pass `-K` if `SSH_USER` needs a sudo password, and `-k` for SSH password
+authentication instead of public key auth (requires `sshpass`). Export
+`SSH_HOST_FQDN` and `SSH_USER` first or replace them inline. Keep the trailing
+comma in `-i $SSH_HOST_FQDN,`: it passes an inline host list rather than a path
+to an inventory file.
 
-Once complete, you should be able to access your Proxmox VE instance at
+When complete, the Proxmox VE web UI is available at
 `https://$SSH_HOST_FQDN:8006`.
 
 ## Deploying a fully-featured PVE 9.x cluster
 
-Create a new playbook directory. We call ours `lab-cluster`. Our playbook will
-eventually look like this, but yours does not have to follow all of the steps:
+Create a playbook directory (for example, `lab-cluster`) with this layout:
 
 ```
 lab-cluster/
 ├── files
-│   └── pve01
-│       ├── lab-node01.local.key
-│       ├── lab-node01.local.pem
-│       ├── lab-node02.local.key
-│       ├── lab-node02.local.pem
-│       ├── lab-node03.local.key
-│       └── lab-node03.local.pem
+│   └── pve01
+│       ├── lab-node01.local.key
+│       ├── lab-node01.local.pem
+│       ├── lab-node02.local.key
+│       ├── lab-node02.local.pem
+│       ├── lab-node03.local.key
+│       └── lab-node03.local.pem
 ├── group_vars
-│   ├── all
-│   └── pve01
+│   ├── all
+│   └── pve01
 ├── inventory
 ├── roles
-│   └── requirements.yml
+│   └── requirements.yml
 ├── site.yml
 └── templates
     └── interfaces-pve01.j2
-
-6 directories, 12 files
 ```
 
-First thing you may note is that we have a bunch of `.key` and `.pem` files.
-These are private keys and SSL certificates that this role will use to configure
-the web interface for Proxmox across all the nodes. These aren't necessary,
-however, if you want to keep using the signed certificates by the CA that
-Proxmox sets up internally. You may typically use Ansible Vault to encrypt the
-private keys, e.g.:
+The `.key` and `.pem` files are the TLS private keys and certificates used to
+configure the Proxmox web interface on every node. They are optional if you keep
+the certificates signed by Proxmox's internal CA. Encrypt private keys with
+Ansible Vault and pass the Vault password when running the playbook:
 
     ansible-vault encrypt files/pve01/*.key
 
-This would then require you to pass the Vault password when running the playbook.
-
-Let's first specify our cluster hosts. Our `inventory` file may look like this:
+Define the cluster hosts in `inventory` (use one inventory group per cluster):
 
 ```
 [pve01]
@@ -133,26 +120,21 @@ lab-node02.local
 lab-node03.local
 ```
 
-You could have multiple clusters, so it's a good idea to have one group for each
-cluster. Now, let's specify our role requirements in `roles/requirements.yml`:
+Declare role dependencies in `roles/requirements.yml` (skip NTP if it is already
+configured by other means):
 
 ```
 ---
 - src: geerlingguy.ntp
 ```
 
-We need an NTP role to configure NTP, so we're using Jeff Geerling's role to do
-so. You wouldn't need it if you already have NTP configured or have a different
-method for configuring NTP.
-
-Install the collection separately from Git (while in alpha), then the role from
+Install the collection from Git (while in alpha), then the roles from
 `roles/requirements.yml`:
 
-    ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+    ansible-galaxy collection install git+https://github.com/thystips/ansible-collection-proxmox.git,main
     ansible-galaxy role install -r roles/requirements.yml
 
-Now, let's specify some group variables. First off, let's create `group_vars/all`
-for setting NTP-related variables:
+Configure NTP in `group_vars/all` (replace the servers as needed):
 
 ```
 ---
@@ -162,10 +144,7 @@ ntp_servers:
   - lab-ntp02.local iburst
 ```
 
-Of course, replace those NTP servers with ones you prefer.
-
-Now for the flesh of your playbook, `pve01`'s group variables. Create a file
-`group_vars/pve01`, add the following, and modify accordingly for your environment.
+Configure the cluster in `group_vars/pve01`:
 
 ```
 ---
@@ -205,66 +184,55 @@ pve_ssh_port: 22
 interfaces_template: "interfaces-{{ pve_group }}.j2"
 ```
 
-`pve_group` is set to the group name of our cluster, `pve01` - it will be used
-for the purposes of ensuring all hosts within that group can connect to each
-other and are clustered together. Note that the PVE cluster name will be set to
-this group name as well, unless otherwise specified by `pve_cluster_clustername`.
-Leaving this undefined will default to `proxmox`.
-
-`pve_watchdog` selects the PVE HA Manager watchdog: `none` (default, also
-unset or `null`) stops `watchdog-mux`, unloads `softdog` and
-removes `WATCHDOG_MODULE` from `/etc/default/pve-ha-manager` (PVE HA then runs
-without a watchdog on the node), `softdog` selects Proxmox's software watchdog,
-`ipmi` enables and configures the IPMI hardware watchdog (`ipmi_watchdog`), and
-`i6300esb` or `iTCO_wdt` load the corresponding hardware watchdog module. Any
-other value is rejected before writing files. Upstream `watchdog-mux.service`
-is `static` (`WantedBy=pve-ha-crm.service pve-ha-lrm.service`), so it is
-stopped rather than disabled or masked. `none` is also rejected before
-any write or service change while `pve-ha-lrm` or `pve-ha-crm` is running
-(checked via `ansible.builtin.service_facts`, including systemd `.service`
-unit names): drain and disable HA (or stop both services) first, because
-stopping `watchdog-mux` under active HA can exit without magic-close/fencing
-and lose the watchdog socket.
-
-`pve_ssl_private_key` and `pve_ssl_certificate` point to the SSL certificates for
-pvecluster. Here, a file lookup is used to read the contents of a file in the
-playbook, e.g. `files/pve01/lab-node01.key`. You could possibly just use host
-variables instead of files, if you prefer.
-
-`pve_cluster_enabled` enables the role to perform all cluster management tasks.
-This includes creating a cluster if it doesn't exist, or adding nodes to the
-existing cluster. There are checks to make sure you're not mixing nodes that
-are already in existing clusters with different names.
-
-`pve_groups`, `pve_users`, and `pve_acls` authorizes some local UNIX users (they
-must already exist) to access PVE and gives them the Administrator role as part
-of the `ops` group. Read the **User and ACL Management** section for more info.
-
-`pve_storages` allows to create different types of storage and configure them.
-The backend needs to be supported by [Proxmox][pvesm]. Read the **Storage
-Management** section for more info.
-
-`pve_metric_servers` allows you to configure a metric server for the PVE cluster.
-This is useful if you want to use InfluxDB, Graphite or other (with telegraf).
-
-`pve_ssh_port` allows you to change the SSH port. If your SSH is listening on
-a port other than the default 22, please set this variable. If a new node is
-joining the cluster, the PVE cluster needs to communicate once via SSH.
-
-`pve_manage_ssh` (default true) allows you to disable any changes this module
-would make to your SSH server config. This is useful if you use another role
-to manage your SSH server. Note that setting this to false is not officially
-supported, you're on your own to replicate the changes normally made in
-`ssh_cluster_config.yml` and `pve_add_node.yml`.
-
-`interfaces_template` is set to the path of a template we'll use for configuring
-the network on these Debian machines. This is only necessary if you want to
-manage networking from Ansible rather than manually or via each host in PVE.
-You should probably be familiar with Ansible prior to doing this, as your method
-may involve setting host variables for the IP addresses for each host, etc.
-
-Let's get that interface template out of the way. Feel free to skip this file
-(and leave it undefined in `group_vars/pve01`) otherwise. Here's one that I use:
+- `pve_group` (default `proxmox`) names the inventory group of cluster hosts
+  (`pve01`). All hosts in this group must reach one another (including root SSH
+  for clustering) and are clustered together. The PVE cluster name defaults to
+  `pve_group` unless set via `pve_cluster_clustername`.
+- `pve_watchdog` selects the PVE HA Manager watchdog. Allowed values:
+  - `none` (default; also unset or `null`): stops `watchdog-mux`, unloads
+    `softdog`, and removes `WATCHDOG_MODULE` from `/etc/default/pve-ha-manager`
+    (PVE HA then runs without a watchdog on the node).
+  - `softdog`: selects Proxmox's software watchdog.
+  - `ipmi`: enables and configures the IPMI hardware watchdog (`ipmi_watchdog`).
+  - `i6300esb` or `iTCO_wdt`: load the corresponding hardware watchdog module.
+  - Any other value is rejected before writing files. Upstream
+    `watchdog-mux.service` is `static` (`WantedBy=pve-ha-crm.service
+    pve-ha-lrm.service`), so it is stopped rather than disabled or masked.
+    **Guard:** `none` is rejected before any write or service change while
+    `pve-ha-lrm` or `pve-ha-crm` is running (checked via
+    `ansible.builtin.service_facts`, including systemd `.service` unit names).
+    Drain and disable HA (or stop both services) first: stopping `watchdog-mux`
+    under active HA can exit without magic-close/fencing and lose the watchdog
+    socket.
+- `pve_ssl_private_key` and `pve_ssl_certificate` set the TLS private key and
+  certificate chain served by `pveproxy` (HTTPS web UI) on each node. Optional
+  if you keep Proxmox's internal CA-signed certificates. This example reads file
+  contents from the playbook directory (e.g. `files/pve01/lab-node01.key`);
+  host variables can supply the contents instead.
+- `pve_cluster_enabled` enables all cluster management tasks: creating a
+  cluster if none exists or adding nodes to an existing cluster. Guards reject
+  mixing nodes that already belong to clusters with different names.
+- `pve_groups`, `pve_users`, and `pve_acls` grant local UNIX users (which must
+  already exist) access to PVE and the Administrator role via the `ops` group.
+  See [User and ACL Management](#user-and-acl-management).
+- `pve_storages` creates and configures storage backends supported by
+  [Proxmox][pvesm]. See [Storage Management](#storage-management).
+- `pve_metric_servers` configures metric servers for the cluster (InfluxDB,
+  Graphite, or other backends via Telegraf). See
+  [Metrics Server Configuration](#metrics-server-configuration).
+- `pve_ssh_port` (default `22`) sets the SSH port used for cluster
+  communication when a new node joins; set it if SSH listens on a non-default
+  port.
+- `pve_manage_ssh` (default `true`) controls root SSH key exchange and SSH
+  server configuration between cluster hosts. Set it to `false` to disable all
+  SSH changes (for example, when another role manages SSH). **Warning:** `false`
+  is not officially supported; you must replicate the changes normally made in
+  `ssh_cluster_config.yml` and `pve_add_node.yml` yourself.
+- `interfaces_template` sets the Jinja2 template path used to configure Debian
+  networking (`/etc/network/interfaces`) from Ansible instead of manually or in
+  PVE. Requires per-host network variables (such as IP addresses or DNS
+  records). Leave undefined to skip network management. Example
+  `templates/interfaces-pve01.j2`:
 
 ```
 # {{ ansible_managed }}
@@ -290,15 +258,13 @@ iface enp2s0f1 inet static
     netmask 255.255.255.0
 ```
 
-You might not be familiar with the `dig` lookup, but basically here we're doing
-an A record lookup for each machine (e.g. lab-node01.local) for the first
-interface (and configuring it as a bridge we'll use for VM interfaces), and then
-another slightly modified lookup for the "clustering" network we might use for
-Ceph ("lab-node01-clusternet.local"). Of course, yours may look completely
-different, especially if you're using bonding, three different networks for
-management/corosync, storage and VM traffic, etc.
+The `dig` lookup resolves an A record for each host (`lab-node01.local`) for the
+VM bridge (`vmbr0`) and a second record (`lab-node01-clusternet.local`) for the
+cluster/Ceph interface. Adapt the template to your network (bonding, separate
+management/corosync, storage, and VM networks).
 
-Finally, let's write our playbook. `site.yml` will look something like this:
+`site.yml` runs NTP on all hosts, configures networking on `pve01`, reboots to
+apply network changes, and then runs the Proxmox role:
 
 ```
 ---
@@ -338,66 +304,52 @@ Finally, let's write our playbook. `site.yml` will look something like this:
     - thystips.proxmox.proxmox
 ```
 
-Basically, we run the NTP role across all hosts (you might want to add some
-non-Proxmox machines), configure networking on `pve01` with our separate cluster
-network and bridge layout, reboot to make those changes take effect, and then
-run this Proxmox role against the hosts to setup a cluster.
-
-Do not use `serial` (with a batch size smaller than the cluster) or `--limit`
-omitting peers on the play running `thystips.proxmox.proxmox` for the first
-time: with `pve_manage_ssh: true` (the default), the initial root SSH key
-exchange in `ssh_cluster_config.yml` reads every `pve_group` host's public key
-from `hostvars` in a single pass, and an early assertion fails if the current
-play batch does not contain the whole group. If you want to apply network
+**Batch requirement:** do not use `serial` (with a batch size smaller than the
+cluster) or `--limit` omitting peers on the first play running
+`thystips.proxmox.proxmox`. With `pve_manage_ssh: true` (the default), the
+initial root SSH key exchange in `ssh_cluster_config.yml` reads every `pve_group`
+host's public key from `hostvars` in a single pass, and an early assertion fails
+if the current play batch does not contain the whole group. To apply network
 changes and reboots one node at a time, use `serial: 1` only on the separate
-networking play before this role runs, or schedule rolling reboots after
-cluster creation in a separate serial play. Re-running this role in a `serial`
-play once SSH trust already exists requires adapting or disabling
-`pve_manage_ssh` (`pve_manage_ssh: false` skips SSH management entirely, so you
-must maintain the SSH config and join `known_hosts` trust yourself).
+networking play before this role runs, or schedule rolling reboots after cluster
+creation in a separate serial play. Re-running this role in a `serial` play once
+SSH trust exists requires adapting or disabling `pve_manage_ssh`
+(`pve_manage_ssh: false` skips SSH management entirely; you must maintain SSH
+config and join `known_hosts` trust yourself).
 
-At this point, our playbook is ready and we can run the playbook.
-
-Ensure that roles and dependencies are installed:
+Install roles and Python dependencies:
 
     ansible-galaxy install -r roles/requirements.yml --force
     pip install jmespath
 
-`jmespath` is required for some of the tasks involving clustering. If you use
-the `lookup('dig', ...)` examples in the networking configuration above, also
-install `dnspython` (`pip install dnspython`); it is not needed otherwise. We
-pass `--force` to `ansible-galaxy` here so that roles are updated to their
-latest versions if already installed.
+`jmespath` is required for clustering tasks. The `lookup('dig', ...)` example in
+the network template also requires `dnspython` (`pip install dnspython`);
+otherwise `dnspython` is not needed. `--force` updates already-installed roles to
+their latest versions.
 
-Now run the playbook:
+Run the playbook:
 
     ansible-playbook -i inventory site.yml -e '{"pve_reboot_on_kernel_update": true}'
 
-The `-e '{"pve_reboot_on_kernel_update": true}'` should mainly be run the first
-time you do the Proxmox cluster setup, as it'll reboot the server to boot into
-a PVE kernel. Subsequent runs should leave this out, as you want to sequentially
-reboot servers after the cluster is running.
+Use `-e '{"pve_reboot_on_kernel_update": true}'` mainly on the first cluster
+setup so hosts reboot into the PVE kernel. Omit it on subsequent runs and reboot
+cluster nodes sequentially during maintenance instead.
 
-To specify a particular user, use `-u root` (replacing `root`), and if you need
-to provide passwords, use `-k` for SSH password and/or `-K` for sudo password.
-For example:
+Pass `-u <user>` to select the SSH user (e.g. `root`), `-k` for an SSH password,
+and `-K` for a sudo password:
 
     ansible-playbook -i inventory site.yml -K -u admin1
 
-This will ask for a sudo password, then login to the `admin1` user (using public
-key auth - add `-k` for pw) and run the playbook.
-
-That's it! You should now have a fully deployed Proxmox cluster. You may want
-to create Ceph storage on it afterwards (see Ceph for more info) and other
-tasks possibly, but the hard part is mostly complete.
+This prompts for the sudo password, logs in as `admin1` with public key auth
+(add `-k` for password auth), and runs the playbook. See **Ceph configuration**
+to add Ceph storage afterwards.
 
 
 ## Example Playbook
 
-This will configure hosts in the group `pve01` as one cluster, as well as
-reboot the machines should the kernel have been updated. (Only recommended to
-set this flag during installation - reboots during operation should occur
-serially during a maintenance period.) It will also enable the IPMI watchdog.
+Configures hosts in `pve01` as one cluster, enables the IPMI watchdog, and
+reboots hosts when the kernel is updated (recommended only during installation;
+reboot hosts serially during maintenance afterwards):
 
     - hosts: pve01
       become: True
@@ -418,7 +370,7 @@ serially during a maintenance period.) It will also enable the IPMI watchdog.
 
 ## Role Variables
 
-*About default values: Some of the default values are selected at run time and so can differ from the example listed here.*
+*Default values: some defaults are computed at runtime and may differ from the values shown here.*
 
 ```
 [variable]: [default] #[description/purpose]
@@ -440,9 +392,9 @@ pve_remove_old_kernels: true # Currently removes kernel from main Debian reposit
 pve_pcie_passthrough_enabled: false # Set this to true to enable PCIe passthrough.
 pve_iommu_passthrough_mode: false # Set this to true to allow VMs to bypass the DMA translation. This might increase performance for IOMMU passthrough.
 pve_iommu_unsafe_interrupts: false # Set this to true if your system doesn't support interrupt remapping.
-pve_mediated_devices_enabled: false # Set this to true if your device supports gtv-g and you wish to enable split functionality.
+pve_mediated_devices_enabled: false # Set this to true if your device supports GVT-g and you wish to enable split functionality.
 pve_pcie_ovmf_enabled: false # Set this to true to enable GPU OVMF PCI passthrough.
-pve_pci_device_ids: [] # List of pci device ID's (see https://pve.proxmox.com/wiki/Pci_passthrough#GPU_Passthrough).
+pve_pci_device_ids: [] # List of PCI device IDs (see https://pve.proxmox.com/wiki/Pci_passthrough#GPU_Passthrough).
 pve_vfio_blacklist_drivers: [] # List of device drivers to blacklist from the Proxmox host (see https://pve.proxmox.com/wiki/PCI(e)_Passthrough).
 pve_pcie_ignore_msrs: false # Set this to true if passing through to Windows machine to prevent VM crashing.
 pve_pcie_report_msrs: true # Set this to false to prevent dmesg system from logging msrs crash reports.
@@ -456,7 +408,7 @@ pve_zfs_enabled: no # Specifies whether or not to install and configure ZFS pack
 # pve_zfs_options: "" # modprobe parameters to pass to zfs module on boot/modprobe
 # pve_zfs_zed_email: "" # Should be set to an email to receive ZFS notifications
 pve_zfs_create_volumes: [] # List of ZFS Volumes to create (to use as PVE Storages). See section on Storage Management.
-pve_ceph_enabled: false # Specifies wheter or not to install and configure Ceph packages. See below for an example configuration.
+pve_ceph_enabled: false # Specifies whether or not to install and configure Ceph packages. See below for an example configuration.
 # Proxmox Ceph Repository
 pve_ceph_repository:
   uris: http://download.proxmox.com/debian/ceph-{{ pve_ceph_default_version }}
@@ -476,7 +428,7 @@ pve_ceph_crush_rules: [] # List of CRUSH rules to create
 # pve_ssl_private_key: "" # Should be set to the contents of the private key to use for HTTPS
 # pve_ssl_certificate: "" # Should be set to the contents of the certificate to use for HTTPS
 pve_pools: [] # List of pools to manage in PVE. See section on User Management.
-pve_roles: [] # Added more roles with specific privileges. See section on User Management.
+pve_roles: [] # Additional roles with specific privileges. See section on User Management.
 pve_groups: [] # List of group definitions to manage in PVE. See section on User Management.
 pve_users: [] # List of user definitions to manage in PVE. See section on User Management.
 pve_user_tokens: [] # List of user API tokens to manage in PVE. See section on User Management.
@@ -488,7 +440,7 @@ pve_domains_cfg: [] # List of realms to use as authentication sources in the PVE
 pve_no_log: true # Set this to false if you need to debug the content via run logs for certain configuration tasks, such as for storage or SSL.
 ```
 
-To enable clustering with this role, configure the following variables appropriately:
+Set these variables to enable clustering:
 
 ```
 pve_cluster_enabled: no # Set this to yes to configure hosts to be clustered together
@@ -496,13 +448,12 @@ pve_cluster_clustername: "{{ pve_group }}" # Should be set to the name of the PV
 pve_manage_hosts_enabled : yes # Set this to no to NOT configure hosts file (case of using vpn and hosts file is already configured)
 ```
 
-The following variables are used to provide networking information to corosync.
-These are known as ring0_addr/ring1_addr or link0_addr/link1_addr, depending on
-PVE version. They should be IPv4 or IPv6 addresses. You can also configure the
-[priority of these interfaces][pvecm-network-priority] to hint to corosync
-which interface should handle cluster traffic (lower numbers indicate higher
-priority). For more information, refer to the [Cluster Manager][pvecm-network]
-chapter in the PVE Documentation.
+These variables provide corosync network addresses (`ring0_addr`/`ring1_addr` or
+`link0_addr`/`link1_addr`, depending on the PVE version) as IPv4 or IPv6
+addresses. You can also set [interface priorities][pvecm-network-priority] to
+hint to corosync which interface should handle cluster traffic (lower numbers
+mean higher priority). See the [Cluster Manager][pvecm-network] chapter in the
+PVE documentation.
 
 ```
 # pve_cluster_addr0: "{{ defaults to the default interface ipv4 or ipv6 if detected }}"
@@ -511,20 +462,21 @@ chapter in the PVE Documentation.
 # pve_cluster_addr1_priority: 0
 ```
 
-You can set options in the datacenter.cfg configuration file:
+Set `datacenter.cfg` options with `pve_datacenter_cfg`:
 
 ```
 pve_datacenter_cfg:
   keyboard: en-us
 ```
 
-You can also configure [HA manager groups][ha-group] (deprecated since Proxmox VE 9.0):
+Configure [HA manager groups][ha-group] (deprecated since Proxmox VE 9.0):
+
 ```
 pve_cluster_ha_groups: [] # List of HA groups to create in PVE.
 ```
 
-This example creates a group "lab_node01" for resources assigned to the
-lab-node01 host:
+This example creates a group `lab_node01` for resources assigned to `lab-node01`:
+
 ```
 pve_cluster_ha_groups:
   - name: lab_node01
@@ -534,22 +486,21 @@ pve_cluster_ha_groups:
     restricted: 0
 ```
 
-All configuration options supported in the datacenter.cfg file are documented
-in the [Proxmox manual datacenter.cfg section][datacenter-cfg].
+All supported `datacenter.cfg` options are documented in the [Proxmox manual
+datacenter.cfg section][datacenter-cfg].
 
-In order for live reloading of network interfaces to work via the PVE web UI,
-you need to install the `ifupdown2` package. Note that this will remove
-`ifupdown`. You can specify this using the `pve_extra_packages` role variable.
+Live reloading of network interfaces from the PVE web UI requires the
+`ifupdown2` package, which replaces `ifupdown`. Add it via `pve_extra_packages`.
 
-You can set realms / domains as authentication sources in the `domains.cfg` configuration file.
-If this file is not present, only the `Linux PAM` and `Proxmox VE authentication server` realms
-are available. Supported types are `pam`, `pve`, `ad` and `ldap`.
-It’s possible to automatically sync users and groups for LDAP-based realms (LDAP & Microsoft Active Directory) with `sync: true`.
+Configure authentication realms in `domains.cfg` with `pve_domains_cfg`. Without
+this file, only `Linux PAM` and `Proxmox VE authentication server` are available.
+Supported types are `pam`, `pve`, `ad`, and `ldap`. LDAP-based realms (LDAP and
+Microsoft Active Directory) support automatic user/group sync with `sync: true`.
+Pass extra `pveum realm sync` arguments with `sync_extra_opts` in
+`pve_domains_cfg`; see the [Proxmox pveum CLI manual][pveum-realm-sync] for
+available options.
 
-You can also specify extra paremeters for the realm sync using `sync_extra_opts` in the `pve_domains_cfg` config. These opts are appended to the realm sync command.
-The available options are defined in the [Proxmox pveum cli util manual][pveum-realm-sync]
-
-One realm should have the `default: 1` property to mark it as the default:
+Mark one realm as the default with `default: 1`:
 
 ```
 pve_domains_cfg:
@@ -587,18 +538,16 @@ pve_domains_cfg:
 
 ## Dependencies
 
-This role does not install NTP, so you should configure NTP yourself, e.g. with
-the `geerlingguy.ntp` role as shown in the example playbook.
+This role does not install or configure NTP; configure it separately (for
+example, with the `geerlingguy.ntp` role shown above).
 
-When clustering is enabled, this role makes use of the `json_query` filter,
-which requires that the `jmespath` library be installed on your control host.
-You can either `pip install jmespath` or install it via your distribution's
-package manager, e.g. `apt-get install python-jmespath`.
+Clustering uses the `json_query` filter, which requires `jmespath` on the
+control host (`pip install jmespath` or your distribution's package, e.g.
+`apt-get install python-jmespath`).
 
 ## User and ACL Management
 
-You can use this role to manage users and groups within Proxmox VE (both in
-single server deployments and cluster deployments). Here are some examples.
+Manage PVE users and groups on single nodes and clusters:
 
 ```
 pve_groups:
@@ -633,10 +582,10 @@ pve_users:
     lastname: User
 ```
 
-Refer to `plugins/modules/proxmox_user.py` [link][user-module] and
-`plugins/modules/proxmox_group.py` [link][group-module] for module documentation.
+Refer to the `plugins/modules/proxmox_user.py` [link][user-module] and
+`plugins/modules/proxmox_group.py` [link][group-module] module documentation.
 
-API tokens can be managed for existing users with `pve_user_tokens`:
+Manage API tokens for existing users with `pve_user_tokens`:
 
 ```
 pve_user_tokens:
@@ -652,17 +601,15 @@ pve_user_tokens:
     state: absent
 ```
 
-Tokens with privilege separation (`privsep: yes`, the default) don't have any
-privileges on their own, so make sure to grant them some with `pve_acls` (see
-below).
+Tokens with privilege separation (`privsep: yes`, the default) have no
+privileges of their own; grant them permissions with `pve_acls`.
 
-Note that PVE only reveals a token's secret when it gets created, so this role
-cannot update or retrieve it afterwards: existing tokens are left as is apart
-from their `comment`, `expire` and `privsep` settings. The secrets of tokens
-created during a run are exposed in the `pve_user_token_secrets` fact (a
-dictionary indexed by full token ID, e.g. `pveapi@pve!terraform`) on the host
-that created them (the first node of a cluster), so you can store them
-somewhere afterwards, e.g.:
+PVE reveals a token's secret only at creation time, so this role cannot retrieve
+or rotate it later: existing tokens only update `comment`, `expire`, and
+`privsep`. Secrets of tokens created during a run are stored in the
+`pve_user_token_secrets` fact (a dictionary keyed by full token ID, e.g.
+`pveapi@pve!terraform`) on the host that created them (the first cluster node).
+Save them immediately, for example:
 
 ```
 - name: Save newly created PVE API tokens
@@ -675,12 +622,10 @@ somewhere afterwards, e.g.:
   no_log: true
 ```
 
-Refer to `plugins/modules/proxmox_user_token.py` [link][user-token-module] for module
-documentation.
+Refer to the `plugins/modules/proxmox_user_token.py` [link][user-token-module]
+module documentation.
 
-For managing roles and ACLs, a similar module is employed, but the main
-difference is that most of the parameters only accept lists (subject to
-change):
+Role and ACL parameters mostly accept lists:
 
 ```
 pve_roles:
@@ -707,15 +652,13 @@ pve_acls:
       - pveapi@pve!monitoring
 ```
 
-Refer to `plugins/modules/proxmox_role.py` [link][role-module] and
-`plugins/modules/proxmox_acl.py` [link][acl-module] for module documentation.
+Refer to the `plugins/modules/proxmox_role.py` [link][role-module] and
+`plugins/modules/proxmox_acl.py` [link][acl-module] module documentation.
 
 ## Storage Management
 
-You can use this role to manage storage within Proxmox VE (both in single
-server deployments and cluster deployments). For now, the only supported types
-are `dir`, `rbd`, `nfs`, `cephfs`, `lvm`,`lvmthin`, `zfspool`, `btrfs`, `cifs`
-and `pbs`. Here are some examples.
+Manage PVE storage on single nodes and clusters. Supported types are `dir`,
+`rbd`, `nfs`, `cephfs`, `lvm`, `lvmthin`, `zfspool`, `btrfs`, `cifs`, and `pbs`:
 
 ```
 pve_storages:
@@ -796,12 +739,13 @@ pve_storages:
     create_subdirs: false
 ```
 
-Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html for more information.
+See the [Proxmox API viewer](https://pve.proxmox.com/pve-docs/api-viewer/index.html)
+for all storage options.
 
-Currently the `zfspool` type can be used only for `images` and `rootdir` contents.
-If you want to store the other content types on a ZFS volume, you need to specify
-them with type `dir`, path `/<POOL>/<VOLUME>` and add an entry in
-`pve_zfs_create_volumes`. This example adds a `iso` storage on a ZFS pool:
+`zfspool` supports only `images` and `rootdir` content. To store other content
+types on a ZFS volume, create a `dir` storage at `/<POOL>/<VOLUME>` and list the
+volume in `pve_zfs_create_volumes`. This example adds an `iso` storage on a ZFS
+pool:
 
 ```
 pve_zfs_create_volumes:
@@ -813,23 +757,16 @@ pve_storages:
     content: [ "iso" ]
 ```
 
-Refer to `plugins/modules/proxmox_storage.py` [link][storage-module] for module
+Refer to the `plugins/modules/proxmox_storage.py` [link][storage-module] module
 documentation.
 
 ## Ceph configuration
 
-*This section could use a little more love. If you are actively using this role
-to manage your PVE Ceph cluster, please feel free to flesh this section more
-thoroughly and open a pull request! See issue #68.*
+**PVE Ceph management with this role is experimental.** It is not fully tested
+in CI because CI lacks usable block devices for OSDs. Validate your configuration
+in a test environment before production and report any issues.
 
-**PVE Ceph management with this role is experimental.** While users have
-successfully used this role to deploy PVE Ceph, it is not fully tested in CI
-(due to a lack of usable block devices to use as OSDs in Travis CI). Please
-deploy a test environment with your configuration first prior to prod, and
-report any issues if you run into any.
-
-This role can configure the Ceph storage system on your Proxmox hosts. The
-following definitions show some of the configurations that are possible.
+Example Ceph configuration:
 
 ```
 pve_ceph_enabled: true
@@ -903,7 +840,7 @@ pve_ceph_pools:
     pgs: 1024
     # Using "erasure" will use pveceph to create a new error coding (EC) pool
     # plus the needed replicated pool to store the RBD omap and other metadata.
-    # In the end, there will be a <pool name>-data and <pool name>-metadata pool. 
+    # In the end, there will be a <pool name>-data and <pool name>-metadata pool.
     protection_strategy: "erasure-coding" # "replicated" (default) or "erasure-coding"
     k: 3 # Erasure code data blocks, only valid and required for EC pool
     m: 2 # Erasure code parity blocks, only valid and required for EC pool
@@ -916,26 +853,29 @@ pve_ceph_fs:
     mountpoint: /srv/proxmox/backup
 ```
 
-`pve_ceph_network` by default uses the `ansible.utils.ipaddr` filter, which
-requires the `netaddr` library to be installed and usable by your Ansible
-controller.
+`pve_ceph_network` defaults to the `ansible.utils.ipaddr` filter on the default
+IPv4 network, which requires `netaddr` on the Ansible controller.
 
-`pve_ceph_nodes` by default uses `pve_group`, this parameter allows to specify
-on which nodes install Ceph (e.g. if you don't want to install Ceph on all your
-nodes).
+`pve_ceph_nodes` defaults to `pve_group`; set it to install Ceph on a subset of
+nodes.
 
-`pve_ceph_osds` by default creates unencrypted ceph volumes. To use encrypted
-volumes the parameter `encrypted` has to be set per drive to `true`.
+`pve_ceph_osds` creates unencrypted OSDs by default; set `encrypted: true` per
+device to encrypt an OSD.
 
 ## PCIe Passthrough
 
-This role can be configured to allow PCI device passthrough from the Proxmox host to VMs. This feature is not enabled by default since not all motherboards and CPUs support this feature. To enable passthrough, the devices CPU must support hardware virtualization (VT-d for Intel based systems and AMD-V for AMD based systems). Refer to the manuals of all components to determine whether this feature is supported or not. Naming conventions of will vary, but is usually referred to as IOMMU, VT-d, or AMD-V.
+PCIe passthrough assigns host PCI devices (such as GPUs or USB controllers) to
+VMs. It is disabled by default and requires CPU/motherboard IOMMU support
+(Intel VT-d or AMD-Vi/AMD-V); check your hardware manuals. Supported integrated
+GPUs (such as Intel or AMD iGPUs) can also be passed through.
 
-By enabling this feature, dedicated devices (such as a GPU or USB devices) can be passed through to the VMs. Along with dedicated devices, various integrated devices such as Intel or AMD's integrated GPU's are also able to be passed through to VMs.
+Mediated devices share a physical device across multiple VMs while keeping it
+usable by the host. Device splitting is not universally supported; verify
+hardware support before enabling it to prevent errors. This role supports only
+GVT-g; SR-IOV is not supported and must be configured manually after the role
+runs.
 
-Some devices are able to take advantage of Mediated usage. Mediated devices are able to be passed through to multiple VMs to share resources, while still remaining usable by the host system. Splitting of devices is not always supported and should be validated before being enabled to prevent errors. Refer to the manual of the device you want to pass through to determine whether the device is capable of mediated usage (Currently this role only supports GVT-g; SR-IOV is not currently supported and must be enable manually after role completion).
-
-The following is an example configuration which enables PCIe passthrough:
+Example configuration:
 
 ```yaml
 pve_pcie_passthrough_enabled: true
@@ -954,32 +894,39 @@ pve_pcie_ignore_msrs: false
 pve_pcie_report_msrs: true
 ```
 
-`pve_pcie_passthrough_enabled` is required to use any PCIe passthrough functionality. Without this enabled, all other PCIe related fields will be unused.
+- `pve_pcie_passthrough_enabled` is required for any PCIe passthrough
+  functionality; without it, all other PCIe variables are ignored.
+- `pve_iommu_passthrough_mode` lets VMs bypass hypervisor DMA translation and
+  pass DMA requests directly to the hardware IOMMU, which may improve device
+  performance.
+- `pve_iommu_unsafe_interrupts` is required on systems without interrupt
+  remapping. Check `dmesg | grep 'remapping'` for either of these lines:
 
-`pve_iommu_passthrough_mode` enabling IOMMU passthrough mode might increase device performance. By enabling this feature, it allows VMs to bypass the default DMA translation which would normally be performed by the hyper-visor. Instead, VMs pass DMA requests directly to the hardware IOMMU.
+  - `"AMD-Vi: Interrupt remapping enabled"`
+  - `"DMAR-IR: Enabled IRQ remapping in x2apic mode"` (`x2apic` may differ on
+    older CPUs, but should still work)
 
-`pve_iommu_unsafe_interrupts` is required to be enabled to allow PCI passthrough if your system doesn't support interrupt remapping. You can find check whether the device supports interrupt remapping by using `dmesg | grep 'remapping'`. If you see one of the following lines:
-
-- "AMD-Vi: Interrupt remapping enabled"
-- "DMAR-IR: Enabled IRQ remapping in x2apic mode" ('x2apic' can be different on old CPUs, but should still work)
-
-Then system interrupt remapping is supported and you do not need to enable unsafe interrupts. Be aware that by enabling this value your system can become unstable.
-
-`pve_mediated_devices_enabled` enables GVT-g support for integrated devices such as Intel iGPU's. Not all devices support GVT-g so it is recommended to check with your specific device beforehand to ensure it is allowed.
-
-`pve_pcie_ovmf_enabled` enables GPU OVMF PCI passthrough. When using OVMF you should select 'OVMF' as the BIOS option for the VM instead of 'SeaBIOS' within Proxmox. This setting will try to opt-out devices from VGA arbitration if possible.
-
-`pve_pci_device_ids` is a list of device and vendor ids that is wished to be passed through to VMs from the host. See the section 'GPU Passthrough' on the [Proxmox WIKI](https://pve.proxmox.com/wiki/Pci_passthrough) to find your specific device and vendor id's. When setting this value, it is required to specify an 'id' for each new element in the array.
-
-`pve_vfio_blacklist_drivers` is a list of drivers to be excluded/blacklisted from the host. This is required when passing through a PCI device to prevent the host from using the device before it can be assigned to a VM. When setting this value, it is required to specify a 'name' for each new element in the array.
-
-`pve_pcie_ignore_msrs` prevents some Windows applications like GeForce Experience, Passmark Performance Test and SiSoftware Sandra from crashing the VM. This value is only required when passing PCI devices to Windows based systems.
-
-`pve_pcie_report_msrs` can be used to enable or disable logging messages of msrs warnings. If you see a lot of warning messages in your 'dmesg' system log, this value can be used to silence msrs warnings.
+  If present, interrupt remapping is supported and unsafe interrupts are not
+  needed. **Warning:** enabling unsafe interrupts can make the host unstable.
+- `pve_mediated_devices_enabled` enables GVT-g for integrated devices such as
+  Intel iGPUs; verify that your device supports GVT-g first.
+- `pve_pcie_ovmf_enabled` enables GPU OVMF passthrough by opting devices out of
+  VGA arbitration where possible. Select `OVMF` instead of `SeaBIOS` as the
+  guest BIOS in Proxmox.
+- `pve_pci_device_ids` lists vendor:device IDs to pass through (each item
+  requires an `id` key). Find IDs under GPU Passthrough in the
+  [Proxmox Wiki](https://pve.proxmox.com/wiki/Pci_passthrough).
+- `pve_vfio_blacklist_drivers` blacklists host drivers (each item requires a
+  `name` key) so the host does not claim a device before assigning it to a VM.
+- `pve_pcie_ignore_msrs` is required only when passing PCI devices to Windows
+  guests; it prevents applications such as GeForce Experience, PassMark
+  PerformanceTest, and SiSoftware Sandra from crashing the VM.
+- `pve_pcie_report_msrs` controls MSR warning logs in `dmesg`; set it to `false`
+  to silence repeated MSR warnings.
 
 ## Metrics Server Configuration
 
-You can configure metric servers in Proxmox VE using the `pve_metric_servers` role variable. Below is an example configuration for different types of metric servers:
+Configure metric servers in PVE with `pve_metric_servers`:
 
 ```yaml
 pve_metric_servers:
@@ -1026,31 +973,33 @@ pve_metric_servers:
 
 ### Preventing upgrade to Linux kernel 6.8
 
-Proxmox 8.2 introduces Linux 6.8, which may cause issues in some deployments.
-To work around this, you can pin the kernel version used to 6.5 by adding the following role variable:
+Proxmox 8.2 ships Linux 6.8, which can cause issues in some deployments. Pin
+`proxmox-default-kernel` to stay on 6.5 using [the method recommended by
+PVE](https://pve.proxmox.com/wiki/Roadmap#Kernel_6.8):
 
 ```yaml
 pve_default_kernel_version: 1.0.1
 ```
 
-This creates a pin on the `proxmox-default-kernel` package, which is [the method suggested by PVE](https://pve.proxmox.com/wiki/Roadmap#Kernel_6.8).
-It can be later removed by unsetting this role variable.
+Unset `pve_default_kernel_version` to remove the pin later.
 
 ## Troubleshooting
 
-### The APT installation of proxmox-ve no longer responds, Ansible aborts, the SSH session stops.
+### APT installation of `proxmox-ve` hangs, Ansible aborts, and SSH disconnects
 
-Add this section to your ``ansible.cfg``.
+Add this to `ansible.cfg`:
 
-```yaml
+```ini
 [ssh_connection]
 ssh_args = -o ServerAliveInterval=20
 ```
-[Reference Issue](https://github.com/lae/ansible-role-proxmox/issues/279)
 
-### Proxmox doesn't boot/does not update GRUB config correctly.
+[Reference issue](https://github.com/lae/ansible-role-proxmox/issues/279)
 
-There is no known issue for this, however the following error message is silently ignored because of a false positive on certain systems using ZFS:
+### Proxmox does not boot or update GRUB correctly
+
+The role silently ignores this `update-grub` error because `grub-probe` reports
+a false positive on some ZFS systems:
 
 ```
 $ sudo update-grub
@@ -1059,16 +1008,17 @@ $ sudo update-grub
 <...>
 ```
 
-While this error is outside the scope of this role to fix, please open an issue with details if this ignore masks a true positive for your system.
+Fixing `grub-probe` is outside this role's scope. Open an issue with system
+details if ignoring this error masks a real boot problem on your host.
 
 ## Developer Notes
 
-When developing new features or fixing something in this role, you can test out
-your changes with Molecule (local Incus). Neither scenario runs in CI; run
-them locally on a test machine.
+Test changes locally with Molecule (local Incus) on a test machine. These
+scenarios do not run in CI.
 
-The Molecule scenarios under `extensions/molecule/` apply the full umbrella role
-on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
+The `default` and `vm` scenarios under `extensions/molecule/` apply the full
+umbrella role on a single Debian 12 node (clustering, ZFS, Ceph, and IPMI
+watchdog disabled):
 
   - `PVE_MOLECULE_ALLOW_PRIVILEGED=1 molecule test -s default` runs in a
     privileged Incus container for fast iteration; kernel module loads are
@@ -1078,7 +1028,7 @@ on a single Debian 12 node (clustering, ZFS, Ceph and IPMI watchdog disabled):
     exercises kernel/watchdog tasks without skipped tags.
 
 Both scenarios pin `ansible_incus_remote: local` and refuse to adopt existing
-instances; see the root `README.md` ("Tests Molecule") for prerequisites.
+instances; see the root `README.md` (**Molecule Tests**) for prerequisites.
 
 ## Credits
 

@@ -1,16 +1,6 @@
 ---
-# tasks file for ansible-role-proxmox-pve
-# Manage PVE via its API: pools, roles, groups, users, ACLs, authentication
-# realms, storage, datacenter options and metric servers.
-
-# _init_node is normally computed by the umbrella role's pve_cluster_config.yml
-# (which may detect an already-initialized cluster and pick another node). When
-# this role is used standalone, detect cluster membership the same way the
-# umbrella does (any cluster member can apply cluster-wide configuration,
-# /etc/pve is a shared filesystem) and elect a single configuration node: the
-# first host of pve_group that already belongs to the target cluster, or the
-# first host of pve_group when none does (greenfield). Never override a fact
-# already set by the umbrella role.
+# Any cluster member can apply cluster-wide config (/etc/pve is a shared pmxcfs mount).
+# Standalone runs elect a config node; never override _init_node set by the umbrella role.
 - name: Lookup local cluster information
   thystips.proxmox.proxmox_query:
     query: cluster/status
@@ -51,12 +41,8 @@
     - "pve_cluster_enabled | bool"
     - "_pve_local_cluster_name != ''"
 
-# Elect exactly one configuration node among all hosts of the play: the first
-# host of pve_group detected as a member of the target cluster. Facts of every
-# host are visible here through hostvars (linear strategy), so all hosts
-# compute the same _init_node and only that node applies the configuration,
-# like the umbrella role does. If hosts are configured in separate plays, each
-# play sees only its own hosts and falls back to pve_group's first host.
+# Linear strategy shares hostvars so every host elects the same member node.
+# Limitation: hosts split across separate plays only see their own play's hostvars.
 - name: Elect a single configuration node among live cluster members
   ansible.builtin.set_fact:
     _init_node: "{{ _member_nodes | first | default(groups[pve_group][0]) }}"

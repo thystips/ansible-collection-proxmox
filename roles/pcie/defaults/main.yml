@@ -1,6 +1,4 @@
 ---
-# defaults file for ansible-role-proxmox-pcie
-# PCIe passthrough (VFIO / IOMMU / GVT-g)
 pve_pcie_passthrough_enabled: false
 pve_iommu_passthrough_mode: false
 pve_iommu_unsafe_interrupts: false

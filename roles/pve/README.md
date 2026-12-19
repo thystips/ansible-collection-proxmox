@@ -1,21 +1,20 @@
 # ansible-role-proxmox-pve
 
-Manage Proxmox VE through its API: pools, roles, groups, user accounts, ACLs,
-authentication realms (LDAP/AD with bind-password and directory sync), ZFS
-pools and volumes, Proxmox storage configuration, `/etc/pve/datacenter.cfg`
-options and metric servers.
+Manage Proxmox VE through its API: pools, roles, groups, users, ACLs,
+authentication realms (LDAP/AD with bind password and directory sync), ZFS pools
+and volumes, storage, `/etc/pve/datacenter.cfg` options, and metric servers.
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually invoked via the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone. On a
-cluster, the API-mutating tasks run only on one configuration node: a fact
-already set by the umbrella role wins; otherwise every host queries its local
-`cluster/status` and the role elects a single configuration node — the first
-host of `pve_group` that already belongs to the target cluster (any member
-can apply cluster-wide configuration), or the first host of `pve_group` on a
-greenfield cluster. Election requires all hosts of `pve_group` to run in the
-same play; hosts configured in separate plays each see only their own facts
-and fall back to `pve_group`'s first host.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
+
+On a cluster, API-mutating tasks run on a single configuration node: a fact set
+by the umbrella role wins; otherwise each host queries its local `cluster/status`
+and the role elects the first host of `pve_group` already belonging to the target
+cluster (any member can apply cluster-wide configuration), or the first host of
+`pve_group` on a greenfield cluster. Election requires all `pve_group` hosts in
+the same play; hosts configured in separate plays see only their own facts and
+fall back to the first host of `pve_group`.
 
 ## Variables
 

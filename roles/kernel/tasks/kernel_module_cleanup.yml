@@ -106,10 +106,7 @@
     - name: Load watchdog driver
       community.general.modprobe:
         name: "{{ pve_watchdog }}"
-      # Not tagged upstream, but their LXC harness ran on throwaway CI
-      # workers where inserting softdog into the *host* kernel was fine.
-      # Module loading from a container targets the host kernel — must be
-      # skippable (ANSIBLE_SKIP_TAGS=skiponlxc, same as ipmi_watchdog/zfs).
+      # Loading a module from a container targets the host kernel; skiponlxc allows skipping it in LXC.
       tags: skiponlxc
       when: "pve_watchdog is not none and pve_watchdog | lower != 'none'"
 

@@ -1,21 +1,16 @@
 ---
-# defaults file for ansible-role-proxmox-ceph
-# Grouping / node selection
 pve_group: proxmox
 pve_ceph_enabled: false
 pve_ceph_nodes: "{{ pve_group }}"
 pve_ceph_mon_group: "{{ pve_group }}"
 pve_ceph_mgr_group: "{{ pve_ceph_mon_group }}"
 pve_ceph_mds_group: "{{ pve_group }}"
-# Ceph networks
 pve_ceph_network: >-
   {{ (ansible_facts['default_ipv4'].network + '/' + ansible_facts['default_ipv4'].netmask) |
     ansible.utils.ipaddr('net') }}
 # pve_ceph_cluster_network: "separate network for cluster replication"
-# Ceph topology
 pve_ceph_osds: []
 pve_ceph_pools: []
 pve_ceph_fs: []
 pve_ceph_crush_rules: []
-# Misc
 pve_no_log: true

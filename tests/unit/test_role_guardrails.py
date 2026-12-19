@@ -120,7 +120,7 @@ class RoleGuardrailsTest(unittest.TestCase):
                 variables["_pve_active_cluster"] = hostvars["node1"]["_pve_active_cluster"]
             return found, variables
 
-        # Case 1: greenfield -> stays undefined, creation allowed on _init_node.
+        # Greenfield: stays undefined; creation allowed on _init_node.
         found, ctx = simulate({"node1": {}, "node2": {}})
         self.assertIsNone(found)
         for assertion in ("(_pve_found_clusters | default([]) | length) <= 1",):
@@ -129,7 +129,7 @@ class RoleGuardrailsTest(unittest.TestCase):
         self.assertFalse(self.eval_when(tasks["Add remaining nodes to the cluster"], **ctx))
         self.assertTrue(self.eval_when(tasks["Add remaining nodes to the cluster"], **dict(ctx, inventory_hostname="node2")))
 
-        # Case 2: single existing cluster -> detected once, name checked, join allowed.
+        # Single existing cluster: detected once, name checked, join allowed.
         found, ctx = simulate({
             "node1": {"_pve_active_cluster": "pve"},
             "node2": {},
@@ -141,7 +141,7 @@ class RoleGuardrailsTest(unittest.TestCase):
         self.assertTrue(self.eval_when(tasks["Add remaining nodes to the cluster"], **ctx))
         self.assertFalse(self.eval_cond("_pve_found_clusters[0] == pve_cluster_clustername", **dict(ctx, pve_cluster_clustername="other")))
 
-        # Case 3: two distinct clusters -> rejected by the <= 1 assertion.
+        # Two distinct clusters: rejected by the <= 1 assertion.
         found, ctx = simulate({
             "node1": {"_pve_active_cluster": "c1"},
             "node2": {"_pve_active_cluster": "c2"},

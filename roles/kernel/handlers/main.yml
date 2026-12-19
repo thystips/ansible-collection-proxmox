@@ -1,5 +1,4 @@
 ---
-# handlers file for ansible-role-proxmox-kernel
 - name: Restart watchdog-mux
   ansible.builtin.service:
     name: watchdog-mux

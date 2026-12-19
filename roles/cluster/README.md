@@ -1,41 +1,40 @@
 # ansible-role-proxmox-cluster
 
-Manage Proxmox VE clustering: pre-install assertions, inter-host root SSH
-trust, `/etc/hosts` enumeration, cluster initialization (`pvecm create`),
-node joins (`pvecm add`) and HA group management (`ha-manager`).
+Manage Proxmox VE clustering: pre-install assertions, inter-host root SSH trust,
+`/etc/hosts` entries, cluster initialization (`pvecm create`), node joins
+(`pvecm add`), and HA group management (`ha-manager`).
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually invoked via the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
 
 ## Two-phase operation
 
-The role is split in two phases, exposed via `tasks_from`:
+The role exposes two phases via `tasks_from`:
 
-- `pre_install.yml` — cluster-wide assertions (facts present, group size,
-  host membership), root SSH key exchange and client/server SSH
-  configuration between cluster hosts, and `/etc/hosts` management. This
-  phase does **not** require the Proxmox VE packages and is the one the
-  umbrella role runs *before* installing them.
+- `pre_install.yml` — cluster-wide assertions (facts present, group size, host
+  membership), root SSH key exchange and client/server SSH configuration
+  between cluster hosts, and `/etc/hosts` management. This phase does **not**
+  require Proxmox VE packages; the umbrella role runs it *before* installing
+  them.
 - `pve_cluster_config.yml` — creates the cluster on the initialization node,
-  joins the remaining nodes (serially), and creates/updates HA groups. This
-  phase requires the Proxmox VE packages (`pvecm`, `ha-manager`, the
-  `proxmox_query` collection module) to be installed first. The umbrella
-  role guarantees that ordering; when using this role standalone, install
-  the packages yourself before the cluster configuration phase.
+  joins the remaining nodes (serially), and creates/updates HA groups. Requires
+  Proxmox VE packages (`pvecm`, `ha-manager`, and the `proxmox_query` module)
+  installed first. The umbrella role enforces this order; standalone users must
+  install the packages before running this phase.
 
-`tasks/main.yml` runs `pre_install.yml` then `pve_cluster_config.yml` (the
-latter guarded by `pve_cluster_enabled`), which is coherent only if the
-Proxmox VE packages are already present.
+`tasks/main.yml` runs `pre_install.yml` then `pve_cluster_config.yml` (guarded by
+`pve_cluster_enabled`), which is coherent only when Proxmox VE packages are
+already present.
 
-When `pve_cluster_enabled` and `pve_manage_ssh` are both enabled (the latter
-defaults to `true`), the initial root SSH key exchange reads every cluster
-host's public key from `hostvars` in a single pass. All hosts in `pve_group`
-must therefore run in the same play batch: do not use `serial` (smaller than
-the group) or `--limit` to split the group on the initial run. `pre_install.yml`
-asserts this before generating or authorizing any key. Once SSH trust is in
-place, later `serial` plays must adapt or disable `pve_manage_ssh` (setting
-`pve_manage_ssh: false` skips all SSH key/config management, leaving it to you).
+When `pve_cluster_enabled` and `pve_manage_ssh` (default `true`) are both
+enabled, the initial root SSH key exchange reads every cluster host's public key
+from `hostvars` in a single pass. All hosts in `pve_group` must therefore run in
+the same play batch: do not use `serial` (smaller than the group) or `--limit`
+to split the group on the initial run. `pre_install.yml` asserts this before
+generating or authorizing any key. Once SSH trust exists, later `serial` plays
+must adapt or disable `pve_manage_ssh` (`pve_manage_ssh: false` skips all SSH
+key/config management, leaving it to you).
 
 ## Variables
 
@@ -66,7 +65,7 @@ place, later `serial` plays must adapt or disable `pve_manage_ssh` (setting
         pve_cluster_clustername: production
 ```
 
-Or, only the pre-install phase (as the umbrella role does):
+Pre-install phase only (as the umbrella role runs it):
 
 ```yaml
 - name: Cluster pre-install configuration (asserts, SSH, hosts)

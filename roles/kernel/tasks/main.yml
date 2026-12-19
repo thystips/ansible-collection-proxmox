@@ -1,8 +1,4 @@
 ---
-# tasks file for ansible-role-proxmox-kernel
-# No per-OS variables are required by these tasks: kernel package detection is
-# delegated to the collect_kernel_info module, so there is no include_vars
-# prologue here (unlike roles/repository).
 - name: Apply kernel updates
   ansible.builtin.import_tasks: kernel_updates.yml
 - name: Configure the IPMI watchdog

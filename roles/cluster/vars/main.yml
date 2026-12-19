@@ -1,4 +1,3 @@
 ---
-# vars file for ansible-role-proxmox-cluster
 pve_base_dir: "/etc/pve"
 pve_cluster_conf: "{{ pve_base_dir }}/corosync.conf"

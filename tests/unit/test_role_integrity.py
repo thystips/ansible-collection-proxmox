@@ -540,14 +540,12 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         (fake_pve / "priv").mkdir(parents=True)
         (fake_pve / "priv").chmod(0o700)
 
-        # Absent destination in check mode: previews changes without writing or leaking.
         rc, out = self.run_play(selected, variables, ("--check", "-v", "--diff"), extra_env=extra_env)
         self.assertEqual(rc, 0, out)
         self.assertIn("changed=3", out)
         self.assertNotIn(secret, out)
         self.assertFalse(realm_root.exists())
 
-        # Fresh apply creates priv/realm as 0700 and the secret as 0600 under the shim.
         rc, out = self.run_play(selected, variables, ("-v", "--diff"), extra_env=extra_env)
         self.assertEqual(rc, 0, out)
         self.assertIn("changed=3", out)
@@ -567,13 +565,11 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         self.assertFalse(_posix_allows(dir_stat.st_mode, 0, 33, 99999, [99999], 0o7))
         self.assertFalse(_posix_allows(pw_stat.st_mode, 0, 33, 99999, [99999], 0o7))
 
-        # Existing destination: second run is idempotent.
         rc, out = self.run_play(selected, variables, ("-v", "--diff"), extra_env=extra_env)
         self.assertEqual(rc, 0, out)
         self.assertIn("changed=0", out)
         self.assertNotIn(secret, out)
 
-        # Changed secret in check mode leaves the existing 0600 file untouched.
         new_secret = "FAKE_LDAP_BIND_SECRET_ROTATED_S3CR3T"
         rotated = {
             **variables,
@@ -640,7 +636,6 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         local = self.workdir / "pve-local"
         stage.mkdir()
         local.mkdir()
-        # Destinations start absent, as on a fresh PVE node without SSL overrides.
         self.assertEqual(list(local.iterdir()), [])
         handler_marker = self.workdir / "pveproxy-restarted"
         raw_tasks = yaml.safe_load((ROLES / "ssl" / "tasks" / "main.yml").read_text(encoding="utf-8"))
@@ -759,14 +754,12 @@ class RoleIntegrityRuntimeTest(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertNotIn("cluster host key for joining", known_hosts.read_text(encoding="utf-8"))
 
-        # creates= still skips pvecm when cluster config already exists.
         pvecm_log.unlink()
         Path(variables["pve_cluster_conf"]).write_text("existing", encoding="utf-8")
         rc, out = self.run_play([*seed, *tasks], variables, extra_env=env)
         self.assertEqual(rc, 0, out)
         self.assertFalse(pvecm_log.exists())
 
-        # pve_manage_ssh=false skips the cleanup task and leaves known_hosts untouched.
         known_hosts.write_text("existing-entry\n", encoding="utf-8")
         env["FAKE_PVECM_FAIL"] = "1"
         Path(variables["pve_cluster_conf"]).unlink()

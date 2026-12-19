@@ -1,35 +1,34 @@
-# Rôles de la collection
+# Collection Roles
 
-`thystips.proxmox` (`0.0.1-alpha.1`) fournit **9 rôles** : le rôle umbrella
-`proxmox` et 8 sous-rôles déjà extraits du rôle monolithique `lae.proxmox`.
-L'umbrella orchestre les sous-rôles via `ansible.builtin.include_role` ; chaque
-sous-rôle peut aussi être utilisé seul.
+`thystips.proxmox` (`0.0.1-alpha.1`) provides **9 roles**: the `proxmox`
+umbrella role and eight sub-roles extracted from the monolithic `lae.proxmox`
+role. The umbrella orchestrates the sub-roles with
+`ansible.builtin.include_role`; each sub-role can also be used standalone.
 
-## Rôle umbrella
+## Umbrella role
 
-| Rôle | Chemin | Description |
+| Role | Path | Description |
 |---|---|---|
-| `thystips.proxmox.proxmox` | `roles/proxmox/` | Point d'entrée compatible `lae.proxmox`. `tasks/main.yml` inclut les 8 sous-rôles dans l'ordre d'installation/configuration ; `defaults/main.yml` conserve les variables `pve_*`. `handlers/main.yml` est vide par conception (les handlers vivent dans les sous-rôles). |
+| `thystips.proxmox.proxmox` | `roles/proxmox/` | `lae.proxmox`-compatible entry point. `tasks/main.yml` includes the eight sub-roles in installation/configuration order; `defaults/main.yml` keeps the `pve_*` variables. `handlers/main.yml` is empty by design (handlers live in the sub-roles). |
 
-## Sous-rôles extraits
+## Extracted sub-roles
 
-| Rôle | Périmètre | Fichiers principaux | Modules utilisés |
+| Role | Scope | Main files | Modules used |
 |---|---|---|---|
-| `thystips.proxmox.repository` | Clés APT Proxmox, dépôts deb822 PVE et Ceph, retrait de `pve-enterprise` | `tasks/main.yml`, `defaults/main.yml`, `vars/debian-*.yml`, `files/` | — (`ansible.builtin.deb822_repository`, `ansible.builtin.copy`) |
-| `thystips.proxmox.install` | Variables de distribution, facts de paquets, upgrades, pin du kernel, installation de `proxmox-ve` et paquets associés, retrait de l'avertissement de souscription | `tasks/main.yml`, `load.yml`, `load_variables.yml`, `packages.yml`, `identify_needed_packages.yml`, `vars/debian-*.yml` | Inclut `thystips.proxmox.repository` |
-| `thystips.proxmox.cluster` | Pré-installation (assertions, SSH root inter-nœuds, `/etc/hosts`) puis création/jointure du cluster (`pvecm`) et groupes HA (`ha-manager`) | `tasks/main.yml`, `pre_install.yml`, `asserts.yml`, `ssh_cluster_config.yml`, `hosts.yml`, `pve_cluster_config.yml`, `pve_add_node.yml`, `vars/`, `handlers/main.yml` | `thystips.proxmox.proxmox_query`, `ansible.posix.authorized_key` |
-| `thystips.proxmox.kernel` | Mise à jour du kernel et reboot conditionnel, purge des anciens kernels, watchdog IPMI/NMI, module ZFS et notifications ZED, nettoyage des modules | `tasks/main.yml`, `kernel_updates.yml`, `ipmi_watchdog.yml`, `disable_nmi_watchdog.yml`, `zfs.yml`, `kernel_module_cleanup.yml`, `handlers/main.yml` | `thystips.proxmox.collect_kernel_info`, `community.general.modprobe` |
-| `thystips.proxmox.pcie` | Passthrough PCIe : VFIO, IOMMU, interruptions non sûres, périphériques médiatisés GVT-g, OVMF, blacklist de pilotes | `tasks/main.yml`, `defaults/main.yml`, `handlers/main.yml` | — (`ansible.builtin.blockinfile`, handlers `Update GRUB` / `Update initramfs`) |
-| `thystips.proxmox.ceph` | Initialisation Ceph (`pveceph init`), monitors/managers, OSD, règles CRUSH, pools, MDS, CephFS et montages | `tasks/main.yml`, `defaults/main.yml` | `thystips.proxmox.pve_ceph_volume`, `ansible.posix.mount` |
-| `thystips.proxmox.pve` | Configuration PVE via l'API : accès (pools, rôles, groupes, utilisateurs, tokens API, ACL), realms (`domains.cfg` et synchro LDAP/AD), stockages et volumes ZFS, `datacenter.cfg`, serveurs de métriques | `tasks/main.yml`, `access.yml`, `realms_config.yml`, `realms.yml`, `realms_sync.yml`, `storage.yml`, `datacenter.yml`, `metrics.yml` | `proxmox_query`, `proxmox_pool`, `proxmox_role`, `proxmox_group`, `proxmox_user`, `proxmox_user_token`, `proxmox_acl`, `proxmox_storage`, `proxmox_metric_server` (tous en FQCN `thystips.proxmox.*`), `community.general.zfs` |
-| `thystips.proxmox.ssl` | Certificat TLS et clé privée de `pveproxy` (`/etc/ssl` puis `/etc/pve/local/`) | `tasks/main.yml`, `defaults/main.yml`, `handlers/main.yml` | — (handler `Restart pveproxy`) |
+| `thystips.proxmox.repository` | Proxmox APT keys, PVE and Ceph deb822 repositories, `pve-enterprise` removal | `tasks/main.yml`, `defaults/main.yml`, `vars/debian-*.yml`, `files/` | — (`ansible.builtin.deb822_repository`, `ansible.builtin.copy`) |
+| `thystips.proxmox.install` | Distribution variables, package facts, upgrades, kernel pinning, `proxmox-ve` and related package installation, subscription warning removal | `tasks/main.yml`, `load.yml`, `load_variables.yml`, `packages.yml`, `identify_needed_packages.yml`, `vars/debian-*.yml` | Includes `thystips.proxmox.repository` |
+| `thystips.proxmox.cluster` | Pre-installation (assertions, inter-node root SSH, `/etc/hosts`), then cluster creation/join (`pvecm`) and HA groups (`ha-manager`) | `tasks/main.yml`, `pre_install.yml`, `asserts.yml`, `ssh_cluster_config.yml`, `hosts.yml`, `pve_cluster_config.yml`, `pve_add_node.yml`, `vars/`, `handlers/main.yml` | `thystips.proxmox.proxmox_query`, `ansible.posix.authorized_key` |
+| `thystips.proxmox.kernel` | Kernel updates and conditional reboot, old kernel purge, IPMI/NMI watchdog, ZFS module and ZED notifications, module cleanup | `tasks/main.yml`, `kernel_updates.yml`, `ipmi_watchdog.yml`, `disable_nmi_watchdog.yml`, `zfs.yml`, `kernel_module_cleanup.yml`, `handlers/main.yml` | `thystips.proxmox.collect_kernel_info`, `community.general.modprobe` |
+| `thystips.proxmox.pcie` | PCIe passthrough: VFIO, IOMMU, unsafe interrupts, GVT-g mediated devices, OVMF, driver blacklists | `tasks/main.yml`, `defaults/main.yml`, `handlers/main.yml` | — (`ansible.builtin.blockinfile`, handlers `Update GRUB` / `Update initramfs`) |
+| `thystips.proxmox.ceph` | Ceph initialization (`pveceph init`), monitors/managers, OSDs, CRUSH rules, pools, MDS, CephFS and mounts | `tasks/main.yml`, `defaults/main.yml` | `thystips.proxmox.pve_ceph_volume`, `ansible.posix.mount` |
+| `thystips.proxmox.pve` | PVE API configuration: access (pools, roles, groups, users, API tokens, ACLs), realms (`domains.cfg` and LDAP/AD sync), storage and ZFS volumes, `datacenter.cfg`, metric servers | `tasks/main.yml`, `access.yml`, `realms_config.yml`, `realms.yml`, `realms_sync.yml`, `storage.yml`, `datacenter.yml`, `metrics.yml` | `proxmox_query`, `proxmox_pool`, `proxmox_role`, `proxmox_group`, `proxmox_user`, `proxmox_user_token`, `proxmox_acl`, `proxmox_storage`, `proxmox_metric_server` (all FQCN `thystips.proxmox.*`), `community.general.zfs` |
+| `thystips.proxmox.ssl` | `pveproxy` TLS certificate and private key (`/etc/ssl`, then `/etc/pve/local/`) | `tasks/main.yml`, `defaults/main.yml`, `handlers/main.yml` | — (handler `Restart pveproxy`) |
 
-## Modules de la collection
+## Collection modules
 
-Les modules Python sont déjà extraits au niveau collection dans
-`plugins/modules/` (et non plus dans `roles/proxmox/library/`) :
+Python modules live at the collection level in `plugins/modules/`:
 
-| Module | Utilisé par |
+| Module | Used by |
 |---|---|
 | `collect_kernel_info.py` | `kernel` |
 | `proxmox_query.py` | `cluster`, `pve` |
@@ -43,5 +42,5 @@ Les modules Python sont déjà extraits au niveau collection dans
 | `proxmox_metric_server.py` | `pve` (`metrics.yml`) |
 | `pve_ceph_volume.py` | `ceph` |
 
-`plugins/module_utils/pvesh.py` fournit le wrapper `pvesh` partagé par les
-modules `proxmox_*` via `ansible_collections.thystips.proxmox.plugins.module_utils.pvesh`.
+`plugins/module_utils/pvesh.py` provides the shared `pvesh` wrapper used by
+`proxmox_*` modules via `ansible_collections.thystips.proxmox.plugins.module_utils.pvesh`.

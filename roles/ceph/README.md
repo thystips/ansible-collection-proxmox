@@ -1,26 +1,26 @@
 # ansible-role-proxmox-ceph
 
-Manage Proxmox VE Ceph integration: cluster initialization (`pveceph
-init`), monitor/manager creation, OSD provisioning (via the collection's
-`pve_ceph_volume` module), CRUSH rules, pools, MDS servers, Ceph
-filesystems and CephFS mounts.
+Manage Proxmox VE Ceph integration: cluster initialization (`pveceph init`),
+monitor/manager creation, OSD provisioning (via the collection's
+`pve_ceph_volume` module), CRUSH rules, pools, MDS servers, Ceph filesystems,
+and CephFS mounts.
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually invoked via the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
 
 ## Requirements
 
-The control node needs the following collections:
+The control node requires these collections:
 
 - `community.general`
 - `ansible.posix` (for `ansible.posix.mount`)
 - `ansible.utils` (for the `ansible.utils.ipaddr` filter, which requires
   Python `netaddr` on the controller)
 
-The managed nodes need the Proxmox VE and Ceph packages installed (the
-umbrella role guarantees this via the `repository` and `install` sub-roles);
-this role only drives the already-installed `pveceph`/`ceph` tooling.
+Managed nodes need the Proxmox VE and Ceph packages installed (the umbrella role
+installs them via the `repository` and `install` sub-roles); this role only
+drives the installed `pveceph`/`ceph` tooling.
 
 ## Variables
 

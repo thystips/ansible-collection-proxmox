@@ -3,20 +3,20 @@
 Ansible collection to install and configure **Proxmox Virtual Environment (PVE)**
 nodes and clusters on Debian servers.
 
-This collection is the successor of the community role
-[`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) (by Musee Ullah), repackaged
-under the `thystips` namespace. A single standalone role lacks the flexibility
-needed across different Proxmox use cases. To address this, the monolithic role
-has been decomposed into eight specialized, composable sub-roles that can also
-be used standalone, orchestrated by the `proxmox` umbrella role while keeping
-the existing `pve_*` variable compatibility so current playbooks keep working
-with a one-line change. It is currently in alpha (`0.0.1-alpha.1`).
+This collection succeeds the community role
+[`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) by Musee Ullah,
+repackaged under the `thystips` namespace. It decomposes the monolithic role
+into eight specialized, composable sub-roles for different Proxmox use cases,
+adding flexibility while keeping `pve_*` variable compatibility. The `proxmox`
+umbrella role orchestrates the sub-roles, each of which can also run standalone,
+so existing playbooks need only a one-line role change. Current status: alpha
+(`0.0.1-alpha.1`).
 
 ## Roles
 
-The umbrella role [`thystips.proxmox.proxmox`](roles/proxmox/README.md) orchestrates
-the eight sub-roles below via `include_role` (see
-[docs/architecture.md](docs/architecture.md)). Each sub-role can also be used
+The umbrella role [`thystips.proxmox.proxmox`](roles/proxmox/README.md)
+orchestrates the eight sub-roles below via `include_role` (see
+[docs/architecture.md](docs/architecture.md)). Each sub-role also works
 standalone.
 
 | Role | Description |
@@ -31,7 +31,8 @@ standalone.
 | [`thystips.proxmox.pve`](roles/pve/README.md) | PVE API configuration: access (pools, roles, groups, users, tokens, ACLs), realms, storage, `datacenter.cfg`, and metric servers. |
 | [`thystips.proxmox.ssl`](roles/ssl/README.md) | TLS certificate and private key installation for `pveproxy`. |
 
-See [docs/roles.md](docs/roles.md) for the full inventory of role files and collection modules.
+See [docs/roles.md](docs/roles.md) for the full inventory of role files and
+collection modules.
 
 ## Migration from `lae.proxmox`
 
@@ -47,12 +48,12 @@ Change the role reference in your playbooks:
 Install the collection:
 
 ```bash
-ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+ansible-galaxy collection install git+https://github.com/thystips/ansible-collection-proxmox.git,main
 ```
 
-Variable names (`pve_*`) are unchanged at this stage — the umbrella role and its
-sub-roles consume them as-is. See [docs/migration.md](docs/migration.md) for the full
-mapping and the deprecation roadmap.
+Variable names (`pve_*`) are unchanged at this stage: the umbrella role and its
+sub-roles consume them as-is. See [docs/migration.md](docs/migration.md) for the
+full mapping and deprecation roadmap.
 
 ## Requirements
 
@@ -61,129 +62,116 @@ mapping and the deprecation roadmap.
   with Python 3.9+ on targets (required by ansible-core 2.21; see the role
   README for the full support matrix)
 
-## Tests Molecule
+## Molecule Tests
 
-Trois scénarios Molecule « globaux » (`extensions/molecule/default/`,
-`extensions/molecule/vm/` et `extensions/molecule/ceph-cluster/`)
-appliquent le rôle umbrella `thystips.proxmox.proxmox` complet
-(orchestration des huit sous-rôles :
+Three global Molecule scenarios (`extensions/molecule/default/`,
+`extensions/molecule/vm/`, and `extensions/molecule/ceph-cluster/`) apply the
+full `thystips.proxmox.proxmox` umbrella role (all eight sub-roles:
 `repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`).
-Le pilote Molecule est `default` (anciennement `delegated`, renommé dans Molecule 26) : les
-playbooks `create.yml` / `destroy.yml` pilotent le CLI `incus` local.
+The Molecule driver is `default`; `create.yml` / `destroy.yml` drive the local
+`incus` CLI.
 
-**Scénario `default` — itération rapide (conteneur)** :
+**`default` scenario — fast container iteration:**
 
 ```sh
 PVE_MOLECULE_ALLOW_PRIVILEGED=1 molecule test -s default
 ```
 
-Conteneur Debian 12 **Incus privilégié**. C'est le scénario le plus
-rapide, mais un conteneur partage le kernel de l'hôte : les tâches
-module/kernel y sont contournées (`ANSIBLE_SKIP_TAGS=skiponlxc`, purge
-des anciens kernels désactivée, bind ro de `/lib/modules`) — tout est
-documenté dans `extensions/molecule/default/group_vars/all.yml` et en
-tête de `create.yml`. Prérequis hôte : démon Incus local fonctionnel et
-répertoire `/lib/modules/$(uname -r)` présent (monté en lecture seule
-dans le conteneur). Le scénario lance un conteneur **privilégié**
-(`security.privileged=true` + nesting, `/proc`, `/sys` et cgroup en
-lecture-écriture) : ce conteneur a des capacités quasi-root vis-à-vis de
-l'hôte. `create.yml` **refuse de démarrer** sans l'opt-in explicite
-`PVE_MOLECULE_ALLOW_PRIVILEGED=1` : ne l'utilisez que sur une machine
-dédiée ou non partagée.
+Privileged Debian 12 **Incus container**. This is the fastest scenario, but a
+container shares the host kernel: kernel/module tasks are skipped
+(`ANSIBLE_SKIP_TAGS=skiponlxc`), old kernel purge is disabled, and
+`/lib/modules` is bind-mounted read-only (see
+`extensions/molecule/default/group_vars/all.yml` and the header of
+`create.yml`). Host prerequisites: a working local Incus daemon and
+`/lib/modules/$(uname -r)` present on the host.
 
-**Scénario `vm` — validation pleine fidélité (chemin recommandé pour le kernel)** :
+⚠️ **Privileged container warning**: the container runs with
+`security.privileged=true`, nesting, and read-write `/proc`, `/sys`, and cgroup
+mounts, giving it near-root capabilities on the host. `create.yml` **refuses to
+start** without the explicit opt-in `PVE_MOLECULE_ALLOW_PRIVILEGED=1`. Use it
+only on a dedicated, non-shared machine.
+
+**`vm` scenario — full-fidelity validation (recommended path for kernel validation):**
 
 ```sh
 molecule test -s vm
 ```
 
-VM Incus (`incus launch --vm`), avec un **kernel dédié** : pas de
-contournement, le modprobe du watchdog softdog est exercé pour de vrai,
-et la VM offre une isolation complète vis-à-vis de l'hôte. Prérequis :
-`/dev/kvm` accessible sur l'hôte. Ressources par défaut : 4 vCPU, 8 Gio
-RAM, 20 Gio de disque — surchargeables via `PVE_VM_CPU`,
-`PVE_VM_MEMORY` et `PVE_VM_DISK`. Le premier run télécharge l'image VM
-(variante disk-kvm de `images:debian/12/cloud`).
+Incus VM (`incus launch --vm`) with a **dedicated kernel**: no workarounds, the
+softdog watchdog modprobe runs for real, and the VM is fully isolated from the
+host. Prerequisite: `/dev/kvm` accessible on the host. Default resources:
+4 vCPU, 8 GiB RAM, 20 GiB disk, overridable via `PVE_VM_CPU`, `PVE_VM_MEMORY`,
+and `PVE_VM_DISK`. The first run downloads the VM image (`images:debian/12/cloud`
+disk-kvm variant).
 
-**Scénario `ceph-cluster` — cluster PVE 8 + Ceph 3 nœuds (VM)** :
+**`ceph-cluster` scenario — 3-node PVE 8 + Ceph cluster (VMs):**
 
 ```sh
 molecule test -s ceph-cluster
 ```
 
-Trois VM Incus Debian 12 (`pve-ceph1`, `pve-ceph2`, `pve-ceph3`), avec
-leur propre kernel, installées en Proxmox VE 8 et regroupées dans le
-groupe d'inventaire `pve`. Ressources par défaut par VM : **4 vCPU**,
-**8 Gio de RAM**, **20 Gio de disque root** et un **volume bloc OSD
-dédié de 20 Gio** (`pve-ceph1-osd`, `pve-ceph2-osd`, `pve-ceph3-osd`)
-créé dans le pool Incus `default` puis attaché à la VM (référencé par
-son lien stable `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd`,
-car les noms `/dev/sdX` ne sont pas déterministes). Pour les 3 VM, cela représente au total **12 vCPU**,
-**24 Gio de RAM** et **120 Gio de stockage** (60 Gio de disques root +
-60 Gio de volumes OSD). Surchargeable via `PVE_CEPH_CPU`,
-`PVE_CEPH_MEMORY`, `PVE_CEPH_DISK` et `PVE_CEPH_OSD_DISK`.
+Three Debian 12 Incus VMs (`pve-ceph1`, `pve-ceph2`, `pve-ceph3`) with their own
+kernels, installed with Proxmox VE 8 and grouped in the `pve` inventory group.
+Default resources per VM: **4 vCPU**, **8 GiB RAM**, **20 GiB root disk**, and a
+dedicated **20 GiB OSD block volume** (`pve-ceph1-osd`, `pve-ceph2-osd`,
+`pve-ceph3-osd`) created in the Incus `default` pool and attached to the VM.
+The OSD is referenced by its stable `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_osd`
+symlink because `/dev/sdX` names are not deterministic. Total across the three
+VMs: **12 vCPU**, **24 GiB RAM**, and **120 GiB storage** (60 GiB root disks +
+60 GiB OSD volumes). Overridable via `PVE_CEPH_CPU`, `PVE_CEPH_MEMORY`,
+`PVE_CEPH_DISK`, and `PVE_CEPH_OSD_DISK`.
 
-La séquence `molecule test` couvre la création des 3 VM et de leurs 3
-volumes OSD, le clustering `pvecm`/corosync (3 nœuds, quorum), Ceph
-(3 MON en quorum, 1 MGR actif + 2 standbys, 3 OSD `up`/`in`,
-`HEALTH_OK`, pool RBD `e2e-rbd` en `size=3`/`min_size=2`, 32 PG,
-autoscale désactivé), l'`idempotence`, `verify` puis le `destroy`
-final. Prérequis hôte : `/dev/kvm` accessible, démon Incus local
-fonctionnel et au moins **120 Gio d'espace disque libre** sur le
-stockage du pool Incus `default` (plus une marge pour l'image cloud et
-les packages téléchargés).
+The `molecule test` sequence covers creating the three VMs and three OSD
+volumes, `pvecm`/corosync clustering (three nodes, quorum), Ceph (three MONs in
+quorum, one active MGR + two standbys, three OSDs `up`/`in`, `HEALTH_OK`, RBD
+pool `e2e-rbd` with `size=3`/`min_size=2`, 32 PGs, autoscale disabled),
+`idempotence`, `verify`, and final `destroy`. Host prerequisites: `/dev/kvm`
+accessible, a working local Incus daemon, and at least **120 GiB of free disk
+space** on the Incus `default` pool storage (plus headroom for the cloud image
+and downloaded packages).
 
-⚠️ **Hôte de test dédié** : ce scénario déploie un cluster PVE/Ceph
-complet sur 3 VM et crée/supprime des volumes bloc dans le pool
-`default`. Les ressources préexistantes ne sont jamais adoptées ni
-supprimées : vérifiez simplement que les noms `pve-ceph1`, `pve-ceph2`,
-`pve-ceph3` et les volumes `pve-ceph1-osd`, `pve-ceph2-osd`,
-`pve-ceph3-osd` sont libres sur `local:` avant de lancer le test.
+⚠️ **Dedicated test host**: this scenario deploys a full three-VM PVE/Ceph
+cluster and creates/deletes block volumes in the `default` pool. Pre-existing
+resources are never adopted or deleted: verify that `pve-ceph1`, `pve-ceph2`,
+`pve-ceph3`, and volumes `pve-ceph1-osd`, `pve-ceph2-osd`, `pve-ceph3-osd` are
+unused on `local:` before running.
 
-**Garde-fous communs** :
+**Common guardrails:**
 
-- **Remote Incus local uniquement** : toutes les commandes `incus` et le
-  plugin de connexion (`ansible_incus_remote: local`) ciblent
-  explicitement `local:`, même si le remote Incus par défaut de
-  l'utilisateur pointe vers un serveur distant.
-- **Aucune adoption de ressource préexistante** : `create.yml` échoue si
-  `pve-node1`, `pve-vm1`, `pve-ceph1`/`2`/`3` ou l'un des volumes
-  `pve-ceph1-osd`/`2-osd`/`3-osd` existe déjà sur `local:`. Les instances
-  (et volumes OSD pour `ceph-cluster`) créées portent le marqueur
-  `user.molecule-scenario=default`, `vm` ou `ceph-cluster` et
-  `destroy.yml` (exécuté aussi en début de `molecule test`) ne supprime
-  que les instances et volumes portant ce marqueur exact (les volumes
-  absents sont ignorés).
-- **Aucun secret persistant dans Git** : la CA et les certificats TLS
-  jetables (validité 1 jour) sont générés dans
-  `extensions/molecule/<scénario>/files/ssl/`, ignoré par `.gitignore`
-  (`extensions/molecule/**/files/`) et exclu du build Galaxy
-  (`build_ignore`). Le mot de passe `admin@pve` est un identifiant de
-  test jetable propre au nœud éphémère.
+- **Local Incus remote only**: all `incus` commands and the connection plugin
+  (`ansible_incus_remote: local`) explicitly target `local:`, even if the
+  user's default Incus remote points to a remote server.
+- **No adoption of pre-existing resources**: `create.yml` fails if `pve-node1`,
+  `pve-vm1`, `pve-ceph1`/`2`/`3`, or any `pve-ceph1-osd`/`2-osd`/`3-osd` volume
+  already exists on `local:`. Created instances (and OSD volumes for
+  `ceph-cluster`) carry the marker `user.molecule-scenario=default`, `vm`, or
+  `ceph-cluster`. `destroy.yml` (also run at the start of `molecule test`)
+  deletes only instances and volumes with that exact marker; missing volumes are
+  ignored.
+- **No persistent secrets in Git**: disposable one-day CA and TLS certificates
+  are generated in `extensions/molecule/<scenario>/files/ssl/`, ignored by
+  `.gitignore` (`extensions/molecule/**/files/`) and excluded from the Galaxy
+  build (`build_ignore`). The `admin@pve` password is a disposable test
+  credential scoped to the ephemeral node.
 
-⚠️ **C'est lourd** : ces scénarios installent un Proxmox VE complet
-(dist-upgrade + `proxmox-ve` et ses dépendances), comptez plusieurs
-minutes par run (davantage pour les VM, surtout à 3 nœuds) et plusieurs
-Go d'images/packages téléchargés.
+⚠️ **Heavy workloads**: these scenarios install a full Proxmox VE stack
+(`dist-upgrade` + `proxmox-ve` and dependencies). Expect several minutes per run
+(longer for VMs, especially three nodes) and several GB of downloaded images and
+packages.
 
-Les scénarios `default` et `vm` sont volontairement **mono-nœuds** avec
-clustering, ZFS, Ceph et watchdog IPMI désactivés (voir les
-`group_vars/all.yml` de chaque scénario, pour des raisons différentes
-selon le scénario). Le scénario `ceph-cluster` étend cette base à 3 nœuds
-avec clustering `pvecm`, Ceph et watchdog `softdog` activés.
+The `default` and `vm` scenarios are intentionally **single-node**, with
+clustering, ZFS, Ceph, and the IPMI watchdog disabled (see each scenario's
+`group_vars/all.yml`; the reasons differ per scenario). The `ceph-cluster`
+scenario extends this baseline to three nodes with `pvecm` clustering, Ceph, and
+the `softdog` watchdog enabled.
 
-**Historique / alternatives** : le premier jet du scénario utilisait le
-pilote `docker`, abandonné — Docker bind-mounte `/etc/hosts` du conteneur,
-ce qui rend impossible son remplacement atomique (EBUSY dans `prepare.yml`),
-et PVE veut de toute façon un vrai conteneur système. Pour tester le kernel
-réel (ZFS, watchdog IPMI, modules), le scénario Molecule `vm` est le chemin
-recommandé. Les scénarios Molecule ne sont pas exécutés en CI : ils se
-lancent localement sur une machine de test.
+Molecule scenarios do not run in CI; run them locally on a test machine. Use the
+`vm` scenario to test real kernel behavior (ZFS, IPMI watchdog, modules).
 
 ## Release
 
-Voir [docs/release.md](docs/release.md) pour la préparation du changelog, les
-gates CI avant publication et les validations requises (ThysTips / E2E).
+See [docs/release.md](docs/release.md) for changelog preparation, CI gates before
+publication, and required validations (ThysTips / E2E).
 
 ## Credits
 

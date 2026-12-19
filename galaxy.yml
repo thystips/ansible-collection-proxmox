@@ -5,8 +5,7 @@ name: proxmox
 version: 0.0.1-alpha.1
 readme: README.md
 authors:
-  - Musee Ullah (upstream lae.proxmox role)
-  - ThysTips <contact@thystips.cloud>
+  - ThysTips <contact@thystips.net>
 description: >-
   Installs and configures Proxmox Virtual Environment (PVE) clusters and nodes on Debian.
   Successor to the lae.proxmox role, repackaged as an Ansible collection
@@ -26,10 +25,10 @@ dependencies:
   "ansible.posix": ">=2.2.2,<3"
   "community.general": ">=14.0.1,<15"
   "ansible.utils": ">=6.1.1,<7"
-repository: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
-documentation: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/src/branch/feat/collection/docs
-homepage: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox
-issues: https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox/issues
+repository: https://github.com/thystips/ansible-collection-proxmox
+documentation: https://github.com/thystips/ansible-collection-proxmox/tree/main/docs
+homepage: https://github.com/thystips/ansible-collection-proxmox
+issues: https://github.com/thystips/ansible-collection-proxmox/issues
 build_ignore:
   - .git
   - .github

@@ -1,6 +1,4 @@
 ---
-# defaults file for ansible-role-proxmox-repository
-# Proxmox PVE Repository
 pve_repository:
   uris: http://download.proxmox.com/debian/pve
   suites: "{{ ansible_facts['distribution_release'] }}"
@@ -9,7 +7,6 @@ pve_repository:
   key: "proxmox-release-{{ ansible_facts['distribution_release'] }}.gpg"
 # pve_repository_line: ""
 pve_ceph_enabled: false
-# Proxmox Ceph Repository
 pve_ceph_repository:
   uris: http://download.proxmox.com/debian/ceph-{{ pve_ceph_default_version }}
   suites: "{{ ansible_facts['distribution_release'] }}"
