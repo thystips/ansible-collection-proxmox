@@ -715,14 +715,28 @@ class RoleGuardsTest(unittest.TestCase):
     def test_watchdog_stop_static(self):
         raw = yaml.safe_load((ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8"))
         flat = list(_walk_tasks(raw))
-        services = [t for t in flat if "ansible.builtin.service" in t]
-        self.assertEqual(len(services), 1)
-        stop_task = services[0]
-        self.assertEqual(stop_task["name"], "Stop watchdog-mux")
-        self.assertEqual(
-            stop_task["ansible.builtin.service"],
-            {"name": "watchdog-mux", "state": "stopped"},
+        all_services = [t for t in flat if "ansible.builtin.service" in t]
+        self.assertEqual(len(all_services), 2)
+        for service in all_services:
+            self.assertEqual(
+                service["ansible.builtin.service"],
+                {"name": "watchdog-mux", "state": "stopped"},
+            )
+        stop_task = next(t for t in all_services if t["name"] == "Stop watchdog-mux")
+        ipmi_stat = next(t for t in flat if t.get("register") == "_pve_ipmi_watchdog_module")
+        self.assertEqual(ipmi_stat["ansible.builtin.stat"], {"path": "/sys/module/ipmi_watchdog"})
+        ipmi_stop = next(t for t in all_services if t["name"] == "Stop watchdog-mux before unloading ipmi_watchdog")
+        ipmi_unload = next(
+            t for t in flat
+            if t.get("community.general.modprobe", {}).get("name") == "ipmi_watchdog"
+            and t["community.general.modprobe"].get("state") == "absent"
         )
+        for task in (ipmi_stop, ipmi_unload):
+            self.assertEqual(task["when"], "_pve_ipmi_watchdog_module.stat.exists")
+            self.assertNotIn("notify", task)
+        self.assertIn("skiponlxc", ipmi_unload.get("tags", []))
+        self.assertLess(flat.index(ipmi_stat), flat.index(ipmi_stop))
+        self.assertLess(flat.index(ipmi_stop), flat.index(ipmi_unload))
         unloads = [
             t for t in flat
             if t.get("community.general.modprobe", {}).get("name") == "softdog"
@@ -841,6 +855,221 @@ class RoleGuardsTest(unittest.TestCase):
                 self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
                 self.assertNotIn("WATCHDOG_MODULE", ha_file.read_text(encoding="utf-8"))
                 self.assertFalse(wd_restarted.exists())
+
+    def test_watchdog_ipmi_transition_runtime(self):
+        etc = self.workdir / "etc"
+        for sub in ("default", "modprobe.d", "modules-load.d"):
+            (etc / sub).mkdir(parents=True)
+        grub_file = etc / "default" / "grub"
+        (etc / "modules").write_text("# modules\n", encoding="utf-8")
+        ha_file = etc / "default" / "pve-ha-manager"
+        ipmi_conf = etc / "modprobe.d" / "ipmi_watchdog.conf"
+        keep_conf = etc / "modprobe.d" / "keep.conf"
+        ipmi_sysfs = self.workdir / "sys-module-ipmi_watchdog"
+        modprobe_log = self.workdir / "modprobe.log"
+        loaded_file = self.workdir / "loaded-modules"
+        service_state = self.workdir / "service-state.json"
+        service_log = self.workdir / "service.log"
+        facts_file = self.workdir / "service-facts.json"
+        order_log = self.workdir / "order.log"
+        coll = self.make_skeleton([], mock_modprobe=True, mock_service=True)
+        replacements = {
+            "/etc/default/grub": str(grub_file),
+            "/etc/default/pve-ha-manager": str(ha_file),
+            "/etc/modprobe.d": str(etc / "modprobe.d"),
+            "/etc/modules-load.d": str(etc / "modules-load.d"),
+            "/etc/modules": str(etc / "modules"),
+            "/sys/module/ipmi_watchdog": str(ipmi_sysfs),
+        }
+        raw_tasks = yaml.safe_load(
+            (ROLES / "kernel" / "tasks" / "kernel_module_cleanup.yml").read_text(encoding="utf-8")
+        )
+        cleanup = _use_fake_service(_rewrite_tmp(raw_tasks, replacements))
+        raw_ipmi = yaml.safe_load((ROLES / "kernel" / "tasks" / "ipmi_watchdog.yml").read_text(encoding="utf-8"))
+        disable_nmi = yaml.safe_load((ROLES / "kernel" / "tasks" / "disable_nmi_watchdog.yml").read_text(encoding="utf-8"))
+        expanded_ipmi = []
+        for ipmi_task in raw_ipmi:
+            if ipmi_task.get("ansible.builtin.import_tasks") == "disable_nmi_watchdog.yml":
+                expanded_ipmi.extend(disable_nmi)
+            else:
+                expanded_ipmi.append(ipmi_task)
+        ipmi = _use_fake_service(_rewrite_tmp(expanded_ipmi, replacements))
+        defaults = yaml.safe_load((ROLES / "kernel" / "defaults" / "main.yml").read_text(encoding="utf-8"))
+        env = {
+            "FAKE_MODPROBE_LOG": str(modprobe_log),
+            "FAKE_MODPROBE_LOADED": str(loaded_file),
+            "FAKE_SERVICE_STATE": str(service_state),
+            "FAKE_SERVICE_LOG": str(service_log),
+            "FAKE_SERVICE_FACTS": str(facts_file),
+            "FAKE_ORDER_LOG": str(order_log),
+        }
+        wd_restarted = self.workdir / "wd-restarted"
+        grub_updated = self.workdir / "grub-updated"
+        handlers = [
+            {"name": "Restart watchdog-mux", "ansible.builtin.file": {"path": str(wd_restarted), "state": "touch"}},
+            {"name": "Update GRUB", "ansible.builtin.file": {"path": str(grub_updated), "state": "touch"}},
+            {"name": "Update initramfs", "ansible.builtin.file": {"path": str(self.workdir / "initramfs-updated"), "state": "touch"}},
+        ]
+        grub_ipmi = 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nmi_watchdog=0"\n'
+        stopped_ha = {
+            "pve-ha-lrm.service": {"name": "pve-ha-lrm.service", "state": "stopped", "source": "systemd"},
+            "pve-ha-crm.service": {"name": "pve-ha-crm.service", "state": "stopped", "source": "systemd"},
+        }
+        running_ha = {
+            "pve-ha-lrm.service": {"name": "pve-ha-lrm.service", "state": "running", "source": "systemd"},
+            "pve-ha-crm.service": {"name": "pve-ha-crm.service", "state": "running", "source": "systemd"},
+        }
+
+        def clear_logs():
+            for path in (modprobe_log, service_log, order_log, wd_restarted, grub_updated):
+                path.unlink(missing_ok=True)
+
+        def seed_loaded_ipmi(services, modules="ipmi_watchdog\nsoftdog\n"):
+            grub_file.write_text(grub_ipmi, encoding="utf-8")
+            ha_file.write_text("WATCHDOG_MODULE=ipmi_watchdog\n", encoding="utf-8")
+            ipmi_conf.write_text("options ipmi_watchdog\n", encoding="utf-8")
+            keep_conf.write_text("options keep\n", encoding="utf-8")
+            ipmi_sysfs.write_text("", encoding="utf-8")
+            loaded_file.write_text(modules, encoding="utf-8")
+            service_state.write_text(json.dumps({"active": True, "enabled": True}), encoding="utf-8")
+            facts_file.write_text(json.dumps(services), encoding="utf-8")
+            clear_logs()
+
+        def read_lines(path):
+            return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+        # 1. Active HA still refuses pve_watchdog=none before any IPMI stop/unload or write.
+        for services in (running_ha, {"pve-ha-lrm": {"state": "running"}}, {"pve-ha-crm": {"state": "running"}}):
+            with self.subTest(running_ha=list(services)):
+                seed_loaded_ipmi(services)
+                rc, out = self.run_play(
+                    cleanup, {**defaults, "pve_watchdog": "none"}, handlers=handlers,
+                    extra_env=env, collections=coll.parents[2],
+                )
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn("Drain and disable HA", out)
+                self.assertEqual(read_lines(order_log), ["service_facts"])
+                self.assertFalse(service_log.exists())
+                self.assertFalse(modprobe_log.exists())
+                self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=ipmi_watchdog\n")
+                self.assertEqual(grub_file.read_text(encoding="utf-8"), grub_ipmi)
+                self.assertTrue(ipmi_conf.exists())
+                self.assertTrue(ipmi_sysfs.exists())
+                self.assertEqual(loaded_file.read_text(encoding="utf-8"), "ipmi_watchdog\nsoftdog\n")
+                self.assertEqual(
+                    json.loads(service_state.read_text(encoding="utf-8")),
+                    {"active": True, "enabled": True},
+                )
+                self.assertFalse(wd_restarted.exists())
+                self.assertFalse(grub_updated.exists())
+
+        # 2. Loaded IPMI + none + stopped HA: stop watchdog-mux before IPMI unload, then none path without restart.
+        seed_loaded_ipmi(stopped_ha)
+        rc, out = self.run_play(
+            cleanup, {**defaults, "pve_watchdog": "none"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read_lines(order_log), [
+            "service_facts",
+            "service watchdog-mux stop",
+            "modprobe absent ipmi_watchdog",
+            "modprobe absent softdog",
+        ])
+        self.assertEqual(
+            [json.loads(line) for line in read_lines(service_log)],
+            [{"name": "watchdog-mux", "state": "stopped", "enabled": None}],
+        )
+        self.assertEqual(read_lines(modprobe_log), ["absent ipmi_watchdog", "absent softdog"])
+        self.assertEqual(loaded_file.read_text(encoding="utf-8"), "")
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "")
+        self.assertEqual(grub_file.read_text(encoding="utf-8"), "")
+        self.assertFalse(ipmi_conf.exists())
+        self.assertTrue(keep_conf.exists())
+        self.assertTrue(ipmi_sysfs.exists(), "stat must not remove the sysfs fixture")
+        self.assertFalse(wd_restarted.exists(), "none transition must not restart watchdog-mux")
+
+        # 3. Second run once /sys/module/ipmi_watchdog is gone: no extra stop/unload, idempotent.
+        ipmi_sysfs.unlink()
+        clear_logs()
+        rc, out = self.run_play(
+            cleanup, {**defaults, "pve_watchdog": "none"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertEqual(read_lines(order_log), ["service_facts"])
+        self.assertFalse(service_log.exists())
+        self.assertFalse(modprobe_log.exists())
+        self.assertFalse(wd_restarted.exists())
+
+        # 4. Loaded IPMI + softdog: stop, unload IPMI, load softdog, then run Restart watchdog-mux handler.
+        seed_loaded_ipmi(stopped_ha, modules="ipmi_watchdog\n")
+        rc, out = self.run_play(
+            cleanup, {**defaults, "pve_watchdog": "softdog"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read_lines(order_log), [
+            "service watchdog-mux stop",
+            "modprobe absent ipmi_watchdog",
+            "modprobe present softdog",
+        ])
+        self.assertEqual(read_lines(modprobe_log), ["absent ipmi_watchdog", "present softdog"])
+        self.assertEqual(loaded_file.read_text(encoding="utf-8"), "softdog\n")
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog")
+        self.assertNotIn("nmi_watchdog=0", grub_file.read_text(encoding="utf-8"))
+        self.assertFalse(ipmi_conf.exists())
+        self.assertTrue(keep_conf.exists())
+        self.assertTrue(ipmi_sysfs.exists())
+        self.assertTrue(wd_restarted.exists(), "softdog transition must notify Restart watchdog-mux")
+
+        # 5. Second softdog run without /sys/module/ipmi_watchdog: no stop/unload and no restart.
+        ipmi_sysfs.unlink()
+        service_state.write_text(json.dumps({"active": True, "enabled": True}), encoding="utf-8")
+        clear_logs()
+        rc, out = self.run_play(
+            cleanup, {**defaults, "pve_watchdog": "softdog"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertEqual(read_lines(order_log), ["modprobe present softdog"])
+        self.assertFalse(service_log.exists())
+        self.assertFalse(wd_restarted.exists())
+
+        # 6. pve_watchdog=ipmi keeps the existing IPMI path; cleanup leaves it untouched.
+        seed_loaded_ipmi(stopped_ha, modules="")
+        grub_file.write_text('GRUB_CMDLINE_LINUX=""\n', encoding="utf-8")
+        ha_file.write_text("WATCHDOG_MODULE=softdog\n", encoding="utf-8")
+        rc, out = self.run_play(
+            [*ipmi, *cleanup], {**defaults, "pve_watchdog": "ipmi"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read_lines(order_log), ["modprobe present ipmi_watchdog"])
+        self.assertEqual(
+            read_lines(modprobe_log),
+            ["present ipmi_watchdog action=power_cycle timeout=10 panic_wdt_timeout=10"],
+        )
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=ipmi_watchdog")
+        self.assertTrue(ipmi_conf.exists())
+        self.assertIn("nmi_watchdog=0", grub_file.read_text(encoding="utf-8"))
+        self.assertTrue(wd_restarted.exists())
+
+        clear_logs()
+        rc, out = self.run_play(
+            cleanup, {**defaults, "pve_watchdog": "ipmi"}, handlers=handlers,
+            extra_env=env, collections=coll.parents[2],
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=0", out)
+        self.assertEqual(read_lines(order_log), [])
+        self.assertFalse(service_log.exists())
+        self.assertFalse(modprobe_log.exists())
+        self.assertTrue(ipmi_conf.exists())
+        self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=ipmi_watchdog")
+        self.assertFalse(wd_restarted.exists())
 
     def test_watchdog_ha_guard_runtime(self):
         etc = self.workdir / "etc"

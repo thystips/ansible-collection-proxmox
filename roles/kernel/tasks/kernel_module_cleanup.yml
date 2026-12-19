@@ -46,6 +46,26 @@
 
 - name: Configure the non-IPMI watchdog
   block:
+    # Check /sys/module rather than modprobe config to detect an actually
+    # loaded (or built-in) ipmi_watchdog; absent on re-runs once unloaded.
+    - name: Check whether ipmi_watchdog module is loaded
+      ansible.builtin.stat:
+        path: /sys/module/ipmi_watchdog
+      register: _pve_ipmi_watchdog_module
+
+    - name: Stop watchdog-mux before unloading ipmi_watchdog
+      ansible.builtin.service:
+        name: watchdog-mux
+        state: stopped
+      when: _pve_ipmi_watchdog_module.stat.exists
+
+    - name: Unload ipmi_watchdog watchdog module
+      community.general.modprobe:
+        name: ipmi_watchdog
+        state: absent
+      when: _pve_ipmi_watchdog_module.stat.exists
+      tags: skiponlxc
+
     - name: Re-enable nmi_watchdog via GRUB config
       ansible.builtin.lineinfile:
         dest: /etc/default/grub

@@ -58,6 +58,10 @@ written; unknown values fail the play explicitly.
 - `ipmi` disables the NMI watchdog, loads `ipmi_watchdog` with the `pve_watchdog_ipmi_*`
   parameters below and sets `WATCHDOG_MODULE=ipmi_watchdog`.
 
+Switching from `ipmi` to any other `pve_watchdog` value stops `watchdog-mux`
+and unloads a still-loaded `ipmi_watchdog` module before applying the new
+configuration.
+
 ## Example usage
 
 ```yaml
