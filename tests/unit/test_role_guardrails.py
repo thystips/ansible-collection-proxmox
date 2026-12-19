@@ -488,6 +488,19 @@ class RoleGuardrailsTest(unittest.TestCase):
                         expected,
                     )
 
+    def test_kernel_update_flush_handlers_immediately_precedes_reboot(self):
+        tasks = list(_load_tasks(ROLES / "kernel" / "tasks" / "kernel_updates.yml").values())
+        names = [task["name"] for task in tasks]
+        reboot_idx = names.index("Reboot for kernel update")
+        self.assertGreater(reboot_idx, 0)
+        flush = tasks[reboot_idx - 1]
+        self.assertEqual(flush["ansible.builtin.meta"], "flush_handlers")
+        self.assertEqual(flush["when"], [
+            "pve_reboot_on_kernel_update | bool",
+            "_pve_kernel_update.new_kernel_exists",
+        ])
+        self.assertEqual(flush["when"], tasks[reboot_idx]["when"])
+
     def test_install_removes_os_prober_after_pve_install(self):
         tasks = list(_load_tasks(ROLES / "install" / "tasks" / "packages.yml").values())
         names = [task["name"] for task in tasks]
