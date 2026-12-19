@@ -3,9 +3,9 @@
 Configure Proxmox VE and Ceph APT repositories (deb822) and trust Proxmox
 packaging keys.
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually invoked via the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
 
 ## Variables
 
@@ -17,8 +17,7 @@ collection and is usually invoked via the umbrella `proxmox` role
 | `pve_ceph_repository` | dict | see `defaults/main.yml` | Ceph deb822 repository definition (`uris`, `suites`, `components`, `signed_by`, `key`) |
 | `pve_ceph_repository_line` | string | *(undefined)* | Legacy one-line APT source, converted to `pve_ceph_repository` format |
 
-The legacy `*_line` variables take precedence over the dict variables when
-defined.
+Defined legacy `*_line` variables take precedence over the dict variables.
 
 ## Example usage
 

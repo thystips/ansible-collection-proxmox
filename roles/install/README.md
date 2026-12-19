@@ -1,34 +1,32 @@
 # thystips.proxmox.install
 
-Installs Proxmox VE on Debian hosts: loads distribution-specific variables
-and package facts, sets up the Proxmox (and optionally
-Ceph) repositories, runs `dist-upgrade` when the repository configuration
-changes and optional system upgrades, optionally pins the Proxmox default
-kernel, computes the list of packages to install (`proxmox-ve`, iSCSI, KSM,
-ZFS and Ceph packages as enabled, plus any user-specified extras) and
-installs them, removes `os-prober` (pulled back in by PVE packages), then
-re-asserts the repository configuration and removes the
-subscription warning in the web UI.
+Installs Proxmox VE on Debian hosts: loads distribution variables and package
+facts, configures the Proxmox (and optionally Ceph) repositories, runs
+`dist-upgrade` when repository configuration changes plus optional system
+upgrades, optionally pins the Proxmox default kernel, computes and installs
+packages (`proxmox-ve`, iSCSI, KSM, ZFS, and Ceph packages as enabled, plus
+`pve_extra_packages`), removes `os-prober` (pulled back in by PVE packages),
+re-asserts the repository configuration, and removes the web UI subscription
+warning.
 
-This role is part of the [`thystips.proxmox`](https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox)
-collection and is usually driven by the umbrella `proxmox` role
-(`thystips.proxmox.proxmox`), but it can also be used standalone.
+This role is part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-proxmox)
+collection. It usually runs via the `proxmox` umbrella role
+(`thystips.proxmox.proxmox`) but also works standalone.
 
 ## Two-phase usage
 
-Like the `cluster` role, this role is split in two phases so the umbrella
-role can orchestrate other steps between them:
+Like `cluster`, this role exposes two phases so the umbrella role can run other
+steps between them:
 
 | `tasks_from` | What it does |
 |--------------|--------------|
 | `load.yml` | Loads `vars/debian-{{ ansible_facts['distribution_release'] }}.yml` (via `load_variables.yml`) and gathers package facts. |
-| `packages.yml` | Repository setup, upgrades, kernel pinning and installation of the Proxmox VE packages. |
+| `packages.yml` | Repository setup, upgrades, kernel pinning, and Proxmox VE package installation. |
 
-Running the role without `tasks_from` (i.e. `main.yml`) executes the full
-flow: `load.yml` then `packages.yml`, which is the coherent standalone usage.
+Running without `tasks_from` (`tasks/main.yml`) executes `load.yml` then
+`packages.yml`, which is the standalone flow.
 
-Under the umbrella, the phases are included separately so the cluster
-pre-install configuration runs in between:
+Under the umbrella, cluster pre-installation runs between the two phases:
 
 ```yaml
 - name: Load installation variables
@@ -61,7 +59,7 @@ pre-install configuration runs in between:
 | `pve_cluster_addr0` | string | auto (default IPv4/IPv6, else `''`) | Primary cluster address exposed as a host fact by `load.yml` |
 
 Distribution-specific keys (`pve_ceph_default_version`,
-`pve_ceph_debian_component`) are provided in `vars/debian-*.yml`.
+`pve_ceph_debian_component`) come from `vars/debian-*.yml`.
 
 ## Example
 

@@ -1,7 +1,5 @@
 ---
-# defaults file for ansible-role-proxmox
 pve_group: proxmox
-# Proxmox PVE Repository
 pve_repository:
   uris: http://download.proxmox.com/debian/pve
   suites: "{{ ansible_facts['distribution_release'] }}"
@@ -34,7 +32,6 @@ pve_zfs_enabled: no
 # pve_zfs_zed_email: "email address for zfs events"
 pve_zfs_create_volumes: []
 pve_ceph_enabled: false
-# Proxmox Ceph Repository
 pve_ceph_repository:
   uris: http://download.proxmox.com/debian/ceph-{{ pve_ceph_default_version }}
   suites: "{{ ansible_facts['distribution_release'] }}"
@@ -65,7 +62,6 @@ pve_cluster_addr0: "{{ ansible_facts['default_ipv4'].address | default(ansible_f
 pve_datacenter_cfg: {}
 pve_domains_cfg: []
 pve_cluster_ha_groups: []
-# additional roles for your cluster (f.e. for monitoring)
 pve_pools: []
 pve_roles: []
 pve_groups: []

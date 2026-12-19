@@ -621,7 +621,6 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(list(stage.iterdir()), [])
         self.assertEqual(list(local.iterdir()), [])
 
-        # Real pair install + PR25 validation/idempotence from absent destinations via rewritten task list.
         self.assertEqual(list(local.iterdir()), [])
         handler_marker = self.workdir / "pveproxy-restarted"
         handlers = [{
@@ -821,7 +820,7 @@ class RoleGuardsTest(unittest.TestCase):
         def read_lines(path):
             return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-        # 1. Default (pve_watchdog omitted -> role default 'none'): stop static watchdog-mux before softdog unload, no disable or restart.
+        # Default (pve_watchdog omitted -> role default 'none'): stop static watchdog-mux before softdog unload, no disable or restart.
         reset_running_softdog("# keep me\nWATCHDOG_MODULE=softdog\n")
         rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
         self.assertEqual(rc, 0, out)
@@ -836,7 +835,6 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(ha_file.read_text(encoding="utf-8"), "# keep me\n")
         self.assertFalse(wd_restarted.exists(), "stop path must not notify Restart watchdog-mux")
 
-        # 2. Idempotence: second run changes nothing and issues no service/modprobe calls.
         rc, out = self.run_play([task], handlers=handlers, extra_env=env, collections=coll.parents[2])
         self.assertEqual(rc, 0, out)
         self.assertIn("changed=0", out)
@@ -844,7 +842,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(read_lines(modprobe_log), ["absent softdog"])
         self.assertFalse(wd_restarted.exists())
 
-        # 3. Explicit null and 'None' (case-insensitive) remove a leftover WATCHDOG_MODULE line without restart.
+        # Explicit null and 'None' (case-insensitive) remove a leftover WATCHDOG_MODULE line without restart.
         for value in (None, "None"):
             with self.subTest(pve_watchdog=value):
                 reset_running_softdog("WATCHDOG_MODULE=i6300esb\n")
@@ -938,7 +936,7 @@ class RoleGuardsTest(unittest.TestCase):
         def read_lines(path):
             return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-        # 1. Active HA still refuses pve_watchdog=none before any IPMI stop/unload or write.
+        # Active HA still refuses pve_watchdog=none before any IPMI stop/unload or write.
         for services in (running_ha, {"pve-ha-lrm": {"state": "running"}}, {"pve-ha-crm": {"state": "running"}}):
             with self.subTest(running_ha=list(services)):
                 seed_loaded_ipmi(services)
@@ -963,7 +961,7 @@ class RoleGuardsTest(unittest.TestCase):
                 self.assertFalse(wd_restarted.exists())
                 self.assertFalse(grub_updated.exists())
 
-        # 2. Loaded IPMI + none + stopped HA: stop watchdog-mux before IPMI unload, then none path without restart.
+        # Loaded IPMI + none + stopped HA: stop watchdog-mux before IPMI unload, then none path without restart.
         seed_loaded_ipmi(stopped_ha)
         rc, out = self.run_play(
             cleanup, {**defaults, "pve_watchdog": "none"}, handlers=handlers,
@@ -989,7 +987,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertTrue(ipmi_sysfs.exists(), "stat must not remove the sysfs fixture")
         self.assertFalse(wd_restarted.exists(), "none transition must not restart watchdog-mux")
 
-        # 3. Second run once /sys/module/ipmi_watchdog is gone: no extra stop/unload, idempotent.
+        # Second run once /sys/module/ipmi_watchdog is gone: no extra stop/unload (idempotent).
         ipmi_sysfs.unlink()
         clear_logs()
         rc, out = self.run_play(
@@ -1003,7 +1001,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertFalse(modprobe_log.exists())
         self.assertFalse(wd_restarted.exists())
 
-        # 4. Loaded IPMI + softdog: stop, unload IPMI, load softdog, then run Restart watchdog-mux handler.
+        # Loaded IPMI + softdog: stop, unload IPMI, load softdog, then run Restart watchdog-mux handler.
         seed_loaded_ipmi(stopped_ha, modules="ipmi_watchdog\n")
         rc, out = self.run_play(
             cleanup, {**defaults, "pve_watchdog": "softdog"}, handlers=handlers,
@@ -1024,7 +1022,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertTrue(ipmi_sysfs.exists())
         self.assertTrue(wd_restarted.exists(), "softdog transition must notify Restart watchdog-mux")
 
-        # 5. Second softdog run without /sys/module/ipmi_watchdog: no stop/unload and no restart.
+        # Second softdog run without /sys/module/ipmi_watchdog: no stop/unload and no restart.
         ipmi_sysfs.unlink()
         service_state.write_text(json.dumps({"active": True, "enabled": True}), encoding="utf-8")
         clear_logs()
@@ -1038,7 +1036,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertFalse(service_log.exists())
         self.assertFalse(wd_restarted.exists())
 
-        # 6. pve_watchdog=ipmi keeps the existing IPMI path; cleanup leaves it untouched.
+        # pve_watchdog=ipmi keeps the existing IPMI path; cleanup leaves it untouched.
         seed_loaded_ipmi(stopped_ha, modules="")
         grub_file.write_text('GRUB_CMDLINE_LINUX=""\n', encoding="utf-8")
         ha_file.write_text("WATCHDOG_MODULE=softdog\n", encoding="utf-8")
@@ -1142,7 +1140,7 @@ class RoleGuardsTest(unittest.TestCase):
             "pve-ha-crm.service": {"name": "pve-ha-crm.service", "state": "stopped", "source": "systemd"},
         }
 
-        # 1. Active HA (systemd .service and bare sysv keys) refuses none/unset/null before any write or stop.
+        # Active HA (systemd .service and bare sysv keys) refuses none/unset/null before any write or stop.
         for services in (running_ha, {"pve-ha-lrm": {"state": "running"}}, {"pve-ha-crm": {"state": "running"}}):
             for value in ("__missing__", None, "none"):
                 with self.subTest(services=services, pve_watchdog=value):
@@ -1172,7 +1170,7 @@ class RoleGuardsTest(unittest.TestCase):
                     self.assertFalse(grub_updated.exists())
                     self.assertFalse(initramfs_updated.exists())
 
-        # 2. Check mode also refuses active HA before any change.
+        # Check mode also refuses active HA before any change.
         seed_active_watchdog(running_ha)
         rc, out = self.run_play(
             cleanup_tasks, defaults, ("--check",),
@@ -1186,7 +1184,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(ha_file.read_text(encoding="utf-8"), "WATCHDOG_MODULE=softdog\n")
         self.assertFalse(wd_restarted.exists())
 
-        # 3. Stopped or absent HA keeps the existing stop path.
+        # Stopped or absent HA keeps the existing stop path.
         for services in (stopped_ha, {}):
             with self.subTest(services=services):
                 seed_active_watchdog(services)
@@ -1202,7 +1200,7 @@ class RoleGuardsTest(unittest.TestCase):
                 self.assertEqual(ha_file.read_text(encoding="utf-8"), "")
                 self.assertFalse(wd_restarted.exists())
 
-        # 4. Non-none drivers are unchanged even while HA is running.
+        # Non-none drivers are unchanged even while HA is running.
         seed_active_watchdog(running_ha)
         rc, out = self.run_play(
             cleanup_tasks, {**defaults, "pve_watchdog": "softdog"},
@@ -1352,7 +1350,7 @@ class RoleGuardsTest(unittest.TestCase):
         retention = [{"option": "keep-last", "value": 3}, {"option": "keep-daily", "value": 7}]
         pubkey = "ssh-rsa AAAAFakeKeyForUnitTestsOnly"
 
-        # 1. Existing storage without retention/master key: check mode previews both new fields.
+        # Existing storage without retention/master key: check mode previews both new fields.
         env["FAKE_PVESH_GET"] = json.dumps(existing)
         rc, out = self.run_play(
             [task],
@@ -1368,7 +1366,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertIn("changed=1", out)
         self.assertFalse(pvesh_log.exists(), "check mode must not call pvesh set")
 
-        # 2. Real run (mocked transport) forwards both options as PVE API arguments.
+        # Real run (mocked transport) forwards both options as PVE API arguments.
         rc, out = self.run_play(
             [task],
             {"pve_no_log": False, "pve_storages": [{**base_storage, "encryption_key": "autogen",
@@ -1384,7 +1382,7 @@ class RoleGuardsTest(unittest.TestCase):
         self.assertEqual(set_calls[0]["params"]["prune-backups"], "keep-last=3,keep-daily=7")
         self.assertEqual(set_calls[0]["params"]["master-pubkey"], pubkey)
 
-        # 3. Omitting both keys in pve_storages leaves existing PVE values untouched (default(omit)).
+        # Omitting both keys in pve_storages leaves existing PVE values untouched (default(omit)).
         pvesh_log.unlink()
         env["FAKE_PVESH_GET"] = json.dumps([{
             **existing[0], "prune-backups": "keep-last=3,keep-daily=7", "master-pubkey": pubkey,

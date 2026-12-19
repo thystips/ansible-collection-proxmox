@@ -1,18 +1,8 @@
 ---
-# Pre-install phase of the cluster role: assertions, inter-host SSH trust and
-# /etc/hosts management. This runs before the Proxmox VE packages are
-# installed (the umbrella role orchestrates that ordering); pve_cluster_config
-# (tasks_from: pve_cluster_config.yml or the default main.yml) requires the
-# packages and must run afterwards.
-
-# ssh_cluster_config.yml needs pve_ssh_ciphers, which is distribution specific
-# (see vars/debian-*.yml), hence this include_vars — kept from the umbrella
-# role's load_variables.yml.
+# ssh_cluster_config.yml requires distribution-specific pve_ssh_ciphers.
 - name: Gather distribution specific variables
   ansible.builtin.include_vars: "debian-{{ ansible_facts['distribution_release'] }}.yml"
 
-# Facts duplicated from the umbrella role's load_variables.yml: only what this
-# role's tasks need.
 - name: Ensure pve_cluster_addr0 is in the host facts
   ansible.builtin.set_fact:
     pve_cluster_addr0: "{{ pve_cluster_addr0 }}"

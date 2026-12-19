@@ -1,5 +1,3 @@
 ---
-# No handlers here by design: all notifying tasks live in the sub-roles
-# (cluster, kernel, pcie, ssl), which ship their own handlers. Keeping
-# duplicates here would silently shadow them depending on role load order.
+# Intentionally empty: duplicate sub-role handlers here would shadow them depending on role load order.
 []

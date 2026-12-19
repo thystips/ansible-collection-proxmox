@@ -26,12 +26,10 @@
   thystips.proxmox.proxmox_storage:
     name: "{{ item.name }}"
     state: "{{ item.state | default('present') }}"
-    # Globally applicable PVE API arguments
     content: "{{ item.content | default([]) }}"
     disable: "{{ item.disable | default(False) }}"
     nodes: "{{ item.nodes | default(omit) }}"
     type: "{{ item.type }}"
-    # Remaining PVE API arguments (depending on type) past this point
     datastore: "{{ item.datastore | default(omit) }}"
     encryption_key: "{{ item.encryption_key | default(omit) }}"
     fingerprint: "{{ item.fingerprint | default(omit) }}"

@@ -1,15 +1,15 @@
-# Préparation et publication d'une release
+# Release Preparation and Publication
 
-Ce document décrit la préparation locale d'une release de `thystips.proxmox`
-(exemple : `0.0.1-alpha.1`). Il ne constitue pas une autorisation de fusion,
-de tag ou de publication.
+This document describes how to prepare a `thystips.proxmox` release locally
+(e.g. `0.0.1-alpha.1`). It does not authorize merging, tagging, or publishing.
 
 ## 1. Changelog (`antsibull-changelog`)
 
-1. Vérifier que `galaxy.yml` porte déjà la version cible (`version: 0.0.1-alpha.1`).
-   Ne pas bumper `galaxy.yml` dans la PR de préparation si la version est déjà bonne.
-2. Ajouter un unique fragment `changelogs/fragments/<version>.yml` contenant
-   `release_summary` **sous forme de chaîne** reStructuredText (pas une liste) :
+1. Check that `galaxy.yml` already has the target version
+   (`version: 0.0.1-alpha.1`). Do not bump `galaxy.yml` in the preparation PR
+   if the version is already correct.
+2. Add a single fragment `changelogs/fragments/<version>.yml` with
+   `release_summary` as a reStructuredText **string** (`|`), not a list:
 
    ```yaml
    ---
@@ -17,102 +17,119 @@ de tag ou de publication.
      First alpha release of ``thystips.proxmox`` 0.0.1. ...
    ```
 
-   Documentation officielle :
+   Official documentation:
    <https://docs.ansible.com/projects/antsibull-changelog/changelogs/#changelog-fragment-categories>.
-3. Valider les fragments puis compiler :
+3. Lint the fragments, then compile the changelog:
 
    ```sh
    antsibull-changelog lint
    antsibull-changelog release --version 0.0.1-alpha.1
    ```
 
-4. Avec `keep_fragments: false`, les fragments sont supprimés et
-   `changelogs/changelog.yaml` est mis à jour. Vérifier que les sections
-   `breaking_changes` et `security_fixes` sont présentes dans les notes.
-5. `changelogs/.plugin-cache.yaml` est un cache local : il est ignoré par Git
-   (`.gitignore`) et exclu du tarball Galaxy (`build_ignore`). Ne jamais le committer.
-6. `changelogs/` est exclu d'`ansible-lint` (`.ansible-lint.yml`) car
-   `antsibull-changelog` impose son propre format YAML.
+4. With `keep_fragments: false`, fragments are deleted and
+   `changelogs/changelog.yaml` is updated. Verify that the `breaking_changes`
+   and `security_fixes` sections appear in the release notes.
+5. `changelogs/.plugin-cache.yaml` is a local cache ignored by Git
+   (`.gitignore`) and excluded from the Galaxy tarball (`build_ignore`). Never
+   commit it.
+6. `changelogs/` is excluded from `ansible-lint` (`.ansible-lint.yml`) because
+   `antsibull-changelog` enforces its own YAML format.
 
-Particularités constatées avec `antsibull-changelog` 0.38.0 :
+`antsibull-changelog` 0.38.0 behavior:
 
-- `changelog_filename` et `changelog_filename_depth` dans `changelogs/config.yaml`
-  sont des clés historiques ignorées par la 0.38.0 : le fichier généré est
-  `changelogs/CHANGELOG-v0.0.rst` (modèle par défaut `CHANGELOG-v%s.rst`).
-- L'entrée `0.0.1-alpha.1` existait déjà dans `changelogs/changelog.yaml`
-  (scaffold initial, clé renommée avant la première publication). Sans
-  `--update-existing`, la commande émet
-  `WARNING release 0.0.1-alpha.1 already exists` (code retour 0) et ignore les
-  nouveaux fragments. Avec `--update-existing` (utilisé pour intégrer les
-  correctifs E2E sans `--date`), deux particularités apparaissent :
-  - la commande émet `WARNING Found no release_summary section in the changelog
-    for this release` si aucun nouveau fragment ne porte `release_summary`, même
-    si le `release_summary` déjà compilé dans `changelog.yaml` est conservé ;
-  - l'option `--date` prend la date du jour par défaut et écrit
-    `release_date: 'YYYY-MM-DD'` dans `changelog.yaml` : supprimer cette ligne
-    après compilation pour ne pas figer une date artificielle. Pour régénérer
-    uniquement le RST sans toucher au YAML ni ajouter de date, utiliser
+- `changelog_filename` and `changelog_filename_depth` in
+  `changelogs/config.yaml` are legacy keys ignored by 0.38.0. The generated
+  file is `changelogs/CHANGELOG-v0.0.rst` (default template `CHANGELOG-v%s.rst`).
+- If `0.0.1-alpha.1` already exists in `changelogs/changelog.yaml`, running
+  without `--update-existing` prints
+  `WARNING release 0.0.1-alpha.1 already exists` (exit code 0) and ignores new
+  fragments.
+- With `--update-existing`:
+  - The command prints `WARNING Found no release_summary section in the
+    changelog for this release` if no new fragment sets `release_summary`, even
+    when the existing compiled `release_summary` is kept.
+  - `--date` defaults to the current date and writes
+    `release_date: 'YYYY-MM-DD'` to `changelog.yaml`. Remove that line after
+    compiling to avoid recording an artificial date. To regenerate only the RST
+    without touching YAML or adding a date, run
     `antsibull-changelog generate 0.0.1-alpha.1`.
-  Sans `release_date`, `antsibull-changelog lint-changelog-yaml` signale
-  `release_date is expected to be <class 'str'>, but got None` (déjà vrai sur
-  le scaffold initial). La date sera fixée lors de la release effective avec
-  `--update-existing --date YYYY-MM-DD`, sans masquer l'avertissement.
+  - Without `release_date`, `antsibull-changelog lint-changelog-yaml` reports
+    `release_date is expected to be <class 'str'>, but got None`. Set the real
+    date at release time with `--update-existing --date YYYY-MM-DD`; do not
+    suppress the warning.
 
-## 2. Gates CI et contrôle de version (`galaxy.yml`)
+## 2. Current CI gates and version check (Forgejo)
 
-Le workflow `.forgejo/workflows/galaxy.yml` se déclenche sur `push` de tag `v*`
-et ne publie qu'après réussite des gates dans le même workflow :
+CI currently runs on Forgejo (`git.thystips.cloud`, v16.0.6, using
+`forgejo/runner/v12` `v12.13.2`). GitHub Actions is not migrated yet.
 
-- `ci` appelle `./.forgejo/workflows/ci.yml` via `on.workflow_call` (build sans
-  `[WARNING]:`, syntax-check des 9 rôles, tests unitaires, `ansible-test sanity`).
-- `lint` appelle `./.forgejo/workflows/lint.yml` via `on.workflow_call`
-  (`ansible-lint` profil production).
-- `publish` déclare `needs: [ci, lint]` et `environment: release`, sans `if:`
-  de contournement.
-- Aucun `secrets:` n'est passé aux jobs `ci` et `lint` : les workflows réutilisés
-  ne reçoivent aucun secret du dépôt. `permissions: contents: read` reste défini
-  au niveau de chaque workflow.
-- Les étapes `actions/checkout` ne forcent pas `ref:` : sur un push de tag,
-  elles vérifient le SHA/référence de l'événement (le tag poussé).
-- Avant le build/publish, une étape Python compare strictement
-  `os.environ["GITHUB_REF_NAME"]` à `"v" + galaxy.yml["version"]` et échoue si
-  différent. Aucune expression `${{ }}` n'interpole la référence dans `run:`.
+`.forgejo/workflows/galaxy.yml` triggers on `push` of tag `v*` and publishes
+only after the gates in the same workflow succeed:
 
-Références Forgejo officielles (v16.0, version de l'instance cible
-`git.thystips.cloud` : `16.0.6+gitea-1.22.0`, soit `forgejo/runner/v12`
-`v12.13.2`) :
+- `ci` calls `./.forgejo/workflows/ci.yml` via `on.workflow_call`: collection
+  build without `[WARNING]:`, standalone syntax-check of all 9 roles, unit
+  tests, and `ansible-test sanity`.
+- `lint` calls `./.forgejo/workflows/lint.yml` via `on.workflow_call`
+  (`ansible-lint` production profile).
+- `publish` declares `needs: [ci, lint]` and `environment: release`, with no
+  bypass `if:`.
+- No `secrets:` are passed to `ci` or `lint`, so reusable workflows receive no
+  repository secrets. Each workflow sets `permissions: contents: read`.
+- `actions/checkout` steps omit `ref:`, so tag pushes check out the event
+  tag/SHA.
+- Before build/publish, a Python step strictly compares
+  `os.environ["GITHUB_REF_NAME"]` to `"v" + galaxy.yml["version"]` and fails on
+  mismatch. No `${{ }}` expression interpolates the ref into `run:`.
 
-- `on.workflow_call` : <https://forgejo.org/docs/v16.0/user/actions/reference/#onworkflow_call>
-- `jobs.<job_id>.uses` (chemin local `./.forgejo/workflows/...`) :
+Forgejo v16.0 references:
+
+- `on.workflow_call`:
+  <https://forgejo.org/docs/v16.0/user/actions/reference/#onworkflow_call>
+- `jobs.<job_id>.uses` (local `./.forgejo/workflows/...` path):
   <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_iduses>
-- `jobs.<job_id>.needs` : <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_idneeds>
-- `jobs.<job_id>.secrets` (aucun héritage sans `secrets:`) :
+- `jobs.<job_id>.needs`:
+  <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_idneeds>
+- `jobs.<job_id>.secrets` (no inheritance without `secrets:`):
   <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_idsecrets>
-- Exemple officiel de bout en bout (`needs` sur job `uses` local, secrets non
-  transmis sans `secrets:`) :
+- End-to-end example (local `uses` job with `needs`, no secrets passed without
+  `secrets:`):
   <https://code.forgejo.org/forgejo/end-to-end/src/branch/main/actions/example-workflow-call-expansion>
-- Vérifié dans les sources `v16.0.6` : `services/actions/reusable_workflows.go`
-  lit les workflows réutilisés locaux depuis le commit exact de l'événement
-  (`gitRepo.GetCommit(commitSHA)`), et `services/actions/secret.go`
-  (`getSecretsOfInnerWorkflowCall`) ne transmet les secrets que via
-  `secrets: inherit` ou un mapping `secrets:` explicite.
 
-## 3. Prérequis externes et validation
+Verified in the `v16.0.6` source: `services/actions/reusable_workflows.go`
+reads local reusable workflows from the exact event commit
+(`gitRepo.GetCommit(commitSHA)`), and `services/actions/secret.go`
+(`getSecretsOfInnerWorkflowCall`) passes secrets only via `secrets: inherit` or
+an explicit `secrets:` mapping.
 
-- **Environnement protégé (carte `e75f7381-6787-4932-9817-7fb20b59ae04`)** :
-  `GALAXY_API_KEY` doit être limité à l'environnement `release` dans Forgejo
-  (Settings > Actions > Secrets) par un administrateur du dépôt. La clé est
-  écrite dans `~/.ansible/galaxy_token` (`0700`/`0600`), jamais en argv.
-  Limite connue : les références de workflow Forgejo v16.0 et v17 documentent
-  `workflow_call`, `uses`, `needs` et `secrets`, mais pas
-  `jobs.<job_id>.environment` (absent aussi du modèle `Job` de
-  `forgejo/runner/v12 v12.13.2`) ; la clé `environment: release` matérialise le
-  contrat attendu dans le YAML, sans garantir à elle seule l'application d'une
-  protection côté instance (à compléter par la configuration Forgejo de la carte
-  e75f7381, ex. tags `v*` protégés et restriction du secret).
-- **Validation de fusion** : la carte release interdit tout merge sans
-  validation explicite et séparée de ThysTips.
-- **Tests E2E** : les scénarios lourds (Molecule/Incus) restent sous la
-  responsabilité de ThysTips et ne sont pas exécutés par la préparation locale.
-- **Aucune publication automatique depuis la préparation** : la préparation
-  locale ne crée ni commit, ni push, ni tag, ni publication Galaxy.
+## 3. Secret/tag protection, migration, and validation
+
+- **Current secret and tag protection (Forgejo)**: a repository administrator
+  must scope `GALAXY_API_KEY` to the `release` environment in Forgejo
+  (Settings > Actions > Secrets; card `e75f7381-6787-4932-9817-7fb20b59ae04`)
+  and protect `v*` tags. The workflow writes the key to
+  `~/.ansible/galaxy_token` (`0700`/`0600`), never on argv.
+- **Forgejo environment limitation**: Forgejo v16.0/v17 documents
+  `workflow_call`, `uses`, `needs`, and `secrets`, but not
+  `jobs.<job_id>.environment` (also absent from the `forgejo/runner/v12`
+  `v12.13.2` `Job` model). `environment: release` records the expected contract
+  in YAML but does not by itself enforce instance-side protection; protected
+  `v*` tags and secret restrictions must be configured in Forgejo (card
+  `e75f7381-6787-4932-9817-7fb20b59ae04`).
+- **Future GitHub migration**: the target repository is
+  <https://github.com/thystips/ansible-collection-proxmox> (`main` branch).
+  Migration has not happened yet; `.github/workflows/` is not in place. The
+  expected GitHub gates are:
+  - Port `ci.yml`, `lint.yml`, and `galaxy.yml` to `.github/workflows/`, keeping
+    `ci` and `lint` as reusable `workflow_call` jobs and `publish` gated by
+    `needs: [ci, lint]` on `v*` tags.
+  - Store `GALAXY_API_KEY` in a protected GitHub `release` environment and
+    restrict `v*` tag creation to maintainers.
+  - Keep `permissions: contents: read`, pinned actions, no secrets passed to
+    reusable CI/lint jobs, checkout of the event tag without forced `ref:`, and
+    the strict tag/`galaxy.yml` version check.
+- **Merge validation**: the release card forbids any merge without separate,
+  explicit ThysTips approval.
+- **E2E tests**: heavy Molecule/Incus scenarios remain under ThysTips'
+  responsibility and are not run during local preparation.
+- **No automatic publication**: local preparation creates no commit, push, tag,
+  or Galaxy publication.

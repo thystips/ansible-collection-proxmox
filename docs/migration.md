@@ -1,22 +1,22 @@
-# Migration depuis `lae.proxmox`
+# Migration from `lae.proxmox`
 
 ## Installation
 
-Depuis le repo Forgejo pendant le développement :
+Development install from the future GitHub repository (`main` branch):
 
 ```bash
-ansible-galaxy collection install git+https://git.thystips.cloud/ThysTips_org/ansible-collection-proxmox.git,feat/collection
+ansible-galaxy collection install git+https://github.com/thystips/ansible-collection-proxmox.git,main
 ```
 
-Après publication Galaxy :
+Future Galaxy install (after publication):
 
 ```bash
 ansible-galaxy collection install thystips.proxmox
 ```
 
-## Changement de rôle
+## Role reference
 
-Avant :
+Before:
 
 ```yaml
 - hosts: pve
@@ -24,7 +24,7 @@ Avant :
     - role: lae.proxmox
 ```
 
-Après :
+After:
 
 ```yaml
 - hosts: pve
@@ -34,32 +34,30 @@ Après :
 
 ## Variables
 
-Les variables `pve_*` sont conservées par le rôle umbrella et ses 8 sous-rôles
-(`repository`, `install`, `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`),
-déjà extraits en `0.0.1-alpha.x`.
+The umbrella role and its eight sub-roles (`repository`, `install`, `cluster`,
+`kernel`, `pcie`, `ceph`, `pve`, `ssl`), extracted in `0.0.1-alpha.x`, keep the
+`pve_*` variables.
 
-Seules exceptions et adaptations à connaître :
+Exceptions and required adaptations:
 
-- `pve_check_for_kernel_update` a été retirée des defaults et de la
-  documentation : elle était sans effet depuis le remplacement du script
-  upstream `check_kernel_update.sh` par le module `collect_kernel_info` (le
-  reboot reste piloté par `pve_reboot_on_kernel_update`). La définir dans un
-  playbook existant est sans danger, la variable est simplement ignorée.
-- Les handlers ont été renommés en casse capitalisée (`Update GRUB`,
-  `Update initramfs`, `Restart pveproxy`, `Restart watchdog-mux`, `Restart zfs-zed`,
-  `Reload SSH server configuration`). Tout `notify` externe utilisant les anciens
-  noms en minuscules doit être mis à jour.
-- Les appels aux modules custom utilisent désormais le FQCN
-  `thystips.proxmox.<module>` ; les modules sont dans `plugins/modules/`.
+- `pve_check_for_kernel_update` was removed from defaults and documentation:
+  it had no effect after the upstream `check_kernel_update.sh` script was
+  replaced by the `collect_kernel_info` module. Reboots remain controlled by
+  `pve_reboot_on_kernel_update`. Defining `pve_check_for_kernel_update` in an
+  existing playbook is harmless; it is ignored.
+- Handlers now use capitalized names (`Update GRUB`, `Update initramfs`,
+  `Restart pveproxy`, `Restart watchdog-mux`, `Restart zfs-zed`,
+  `Reload SSH server configuration`). Update any external `notify` that uses
+  the old lowercase names.
+- Custom module calls use the FQCN `thystips.proxmox.<module>`; modules live in
+  `plugins/modules/`.
 
-Les renommages éventuels de variables seront introduits avec une période de
-double support et des notes de deprecation.
+Future variable renames will include a dual-support period and deprecation notes.
 
-## Roadmap de deprecation
+## Deprecation roadmap
 
-1. `0.0.1-alpha.x` : packaging collection, extraction des 8 sous-rôles orchestrés
-   par `thystips.proxmox.proxmox`, tests unitaires, sanity et scénarios Molecule.
-2. `0.0.1-beta.x` : stabilisation des interfaces et de la documentation des sous-rôles.
-3. `0.0.1` : interface compatible stable.
-4. `0.x` suivants : dépréciations annoncées et documentées.
-5. `1.0.0` : retrait possible du rôle umbrella ou des variables legacy.
+1. `0.0.1-alpha.x`: collection packaging, eight sub-roles orchestrated by `thystips.proxmox.proxmox`, unit, sanity, and Molecule tests.
+2. `0.0.1-beta.x`: stabilize sub-role interfaces and documentation.
+3. `0.0.1`: stable compatible interface.
+4. Later `0.x` releases: announced and documented deprecations.
+5. `1.0.0`: possible removal of the umbrella role or legacy variables.

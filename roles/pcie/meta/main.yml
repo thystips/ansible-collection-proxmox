@@ -1,8 +1,6 @@
 ---
 galaxy_info:
-  # Rôle embarqué dans la collection thystips.proxmox : ces métadonnées ne sont
-  # pas utilisées pour la publication Galaxy de la collection elle-même, mais
-  # restent maintenues cohérentes avec le manifeste racine (galaxy.yml).
+  # Embedded role metadata; keep in sync with galaxy.yml.
   namespace: thystips
   role_name: pcie
   author: ThysTips

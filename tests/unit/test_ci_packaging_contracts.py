@@ -252,7 +252,7 @@ class CiPackagingContractsTest(unittest.TestCase):
         proxmox_flat = " ".join(proxmox_readme.split())
         root_flat = " ".join(root_readme.split())
         self.assertIn("recommended path for kernel validation", proxmox_flat)
-        self.assertIn("chemin recommandé", root_flat)
+        self.assertIn("recommended path", root_flat)
         for phrase in ("flexibility", "composable", "standalone", "use cases"):
             self.assertIn(phrase, root_flat)
         self.assertIn("flexibility", proxmox_flat)

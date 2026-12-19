@@ -1,5 +1,4 @@
 ---
-# handlers file for ansible-role-proxmox-cluster
 - name: Reload SSH server configuration
   ansible.builtin.systemd:
     name: ssh.service

@@ -13,8 +13,7 @@
     - not _domains_cfg.stat.exists
 
 - name: Configure domains.cfg
-  # The parser for domains.cfg requires a blank line after each domain,
-  # and there's a TAB character before printing each key / value pair for a domain
+  # The domains.cfg parser requires a blank line between domains and a leading TAB on attribute lines.
   ansible.builtin.copy:
     dest: "/etc/pve/domains.cfg"
     owner: "root"

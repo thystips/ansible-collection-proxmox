@@ -1,4 +1,3 @@
-# This is an Ansible version of what "pveceph install" actually does
 ---
 - name: Select initial Ceph monitor from pve_ceph_nodes
   ansible.builtin.set_fact:
@@ -125,7 +124,7 @@
               with_items:
                 - ceph osd getcrushmap -o crush_map_compressed
                 - crushtool -d crush_map_compressed -o crush_map_decompressed
-              changed_when: false # This is just getting information for us to possibly edit, don't mislead user with 'changed'
+              changed_when: false
 
             - name: Modify local crushmap for rules that should be updated
               ansible.builtin.replace:
@@ -180,7 +179,7 @@
             - crush_map_compressed
             - crush_map_decompressed
             - new_crush_map_compressed
-          changed_when: false # This will always trigger as the files are created to do the initial checks, lets not confuse the user with 'changed'
+          changed_when: false # Temp check files always exist; suppress changed on cleanup.
 
     - name: List Ceph Pools
       ansible.builtin.command: ceph osd pool ls

@@ -1,9 +1,4 @@
 ---
-# Load phase of the install role: distribution-specific variables (via
-# load_variables.yml, kept from the umbrella role) and package facts. The
-# umbrella role runs this phase early so that variables registered here are
-# available to every later sub-role.
-
 - name: Load distribution-specific variables
   ansible.builtin.import_tasks: load_variables.yml
 - name: Gather package facts

@@ -1,15 +1,11 @@
 ---
-# defaults file for thystips.proxmox.install
 pve_run_system_upgrades: false
 pve_run_proxmox_upgrades: true
 pve_remove_subscription_warning: true
 pve_extra_packages: []
 # pve_default_kernel_version:
-# Referenced by identify_needed_packages.yml; owned by the zfs/kernel and
-# repository/ceph sub-roles, duplicated here so the install role works
-# standalone.
+# Owned by kernel/repository/ceph roles; duplicated so install works standalone.
 pve_zfs_enabled: no
 pve_ceph_enabled: false
-# Referenced by load_variables.yml; owned by the cluster sub-role, duplicated
-# here so the install role works standalone. Empty when no default route exists.
+# Owned by cluster role; duplicated so install works standalone.
 pve_cluster_addr0: "{{ ansible_facts['default_ipv4'].address | default(ansible_facts['default_ipv6'].address | default('')) }}"
