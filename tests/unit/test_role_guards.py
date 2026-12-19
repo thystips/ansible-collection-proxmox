@@ -270,9 +270,10 @@ class RoleGuardsTest(unittest.TestCase):
             )
         return coll
 
-    def run_play(self, tasks, variables=None, extra_args=(), extra_env=None, handlers=None, collections=None):
+    def run_play(self, tasks, variables=None, extra_args=(), extra_env=None, handlers=None, collections=None,
+                 hosts="localhost", inventory=None):
         play = [{
-            "hosts": "localhost",
+            "hosts": hosts,
             "connection": "local",
             "gather_facts": False,
             "vars": {
@@ -301,7 +302,7 @@ class RoleGuardsTest(unittest.TestCase):
             paths = [str(collections), *(str(p) for p in ansible_constants.COLLECTIONS_PATHS)]
             env["ANSIBLE_COLLECTIONS_PATH"] = os.pathsep.join(dict.fromkeys(paths))
         proc = subprocess.run(
-            [str(ANSIBLE_PLAYBOOK), "-i", "localhost,", *extra_args, str(playbook)],
+            [str(ANSIBLE_PLAYBOOK), "-i", inventory or "localhost,", *extra_args, str(playbook)],
             cwd=self.workdir,
             env=env,
             capture_output=True,
@@ -392,6 +393,107 @@ class RoleGuardsTest(unittest.TestCase):
                 }
                 rc, out = self.run_play([include, check], variables, collections=coll.parents[2])
                 self.assertEqual(rc, 0, out)
+
+    def test_cluster_and_proxmox_addr0_defaults_and_guard_runtime(self):
+        etc_hosts = self.workdir / "etc_hosts"
+        etc_hosts.write_text("127.0.0.1 localhost\n", encoding="utf-8")
+        coll = self.make_skeleton(["cluster", "proxmox"], replacements={"/etc/hosts": str(etc_hosts)})
+        check_addr0 = {
+            "name": "Verify computed cluster address",
+            "ansible.builtin.assert": {
+                "that": [
+                    "pve_cluster_addr0 is defined and pve_cluster_addr0 is string",
+                    "pve_cluster_addr0 == _expected_addr0",
+                ],
+            },
+        }
+        # Probe proxmox defaults without running the umbrella package/system tasks.
+        (coll / "roles" / "proxmox" / "tasks" / "addr0_probe.yml").write_text(
+            yaml.safe_dump([check_addr0]), encoding="utf-8"
+        )
+        base_facts = {
+            "distribution_release": "bookworm",
+            "fqdn": "{{ inventory_hostname }}.example.test",
+            "hostname": "{{ inventory_hostname }}",
+        }
+        seed = {
+            "name": "Seed minimal Debian facts",
+            "ansible.builtin.set_fact": {"ansible_facts": "{{ _base_facts | combine(_facts) }}"},
+        }
+        disabled = {"pve_cluster_enabled": False, "pve_manage_hosts_enabled": False}
+        for role, tasks_from, role_vars in (
+            ("cluster", "pre_install.yml", disabled),
+            ("proxmox", "addr0_probe.yml", {}),
+        ):
+            include = self.include_role_task(role, tasks_from=tasks_from)
+            # Role defaults stay scoped to include_role; cluster also exports addr0 via set_fact.
+            play_tasks = [seed, include, check_addr0] if role == "cluster" else [seed, include]
+            for facts, override, expected_addr0 in (
+                ({"default_ipv4": {"address": "192.0.2.10"}, "default_ipv6": {}}, {}, "192.0.2.10"),
+                ({"default_ipv4": {}, "default_ipv6": {"address": "2001:db8::10"}}, {}, "2001:db8::10"),
+                ({}, {}, ""),
+                ({"default_ipv4": {"address": "192.0.2.10"}}, {"pve_cluster_addr0": "10.0.0.5"}, "10.0.0.5"),
+            ):
+                with self.subTest(role=role, facts=facts, override=override):
+                    variables = {
+                        "_base_facts": base_facts,
+                        "_facts": facts,
+                        "_expected_addr0": expected_addr0,
+                        **role_vars,
+                        **override,
+                    }
+                    rc, out = self.run_play(play_tasks, variables, collections=coll.parents[2])
+                    self.assertEqual(rc, 0, out)
+        # Disabled cluster + hosts management must not touch /etc/hosts, even without a route.
+        self.assertEqual(etc_hosts.read_text(encoding="utf-8"), "127.0.0.1 localhost\n")
+
+        inventory = self.workdir / "inventory"
+        inventory.write_text("[proxmox]\nnode1\nnode2\n", encoding="utf-8")
+        include_pre = self.include_role_task("cluster", tasks_from="pre_install.yml")
+        env = {"ANSIBLE_FORKS": "1"}
+        for flags in (
+            {"pve_cluster_enabled": True, "pve_manage_hosts_enabled": False},
+            {"pve_cluster_enabled": False, "pve_manage_hosts_enabled": True},
+            {"pve_cluster_enabled": True, "pve_manage_hosts_enabled": True},
+            {"pve_cluster_enabled": False, "pve_manage_hosts_enabled": True, "pve_cluster_addr0": "  "},
+            {"pve_cluster_enabled": True, "pve_manage_hosts_enabled": False, "pve_cluster_addr0": 123},
+        ):
+            with self.subTest(missing_or_empty_addr0=flags):
+                rc, out = self.run_play(
+                    [seed, include_pre],
+                    {"_base_facts": base_facts, "_facts": {}, **flags},
+                    extra_env=env,
+                    collections=coll.parents[2],
+                    hosts="proxmox",
+                    inventory=str(inventory),
+                )
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn("Ensure pve_cluster_addr0 is available when cluster networking is required", out)
+                self.assertIn("No default IPv4 or IPv6 route exists to derive pve_cluster_addr0", out)
+                self.assertIn("Define pve_cluster_addr0 explicitly", out)
+                self.assertEqual(etc_hosts.read_text(encoding="utf-8"), "127.0.0.1 localhost\n")
+
+        # Explicit addr0 passes the guard and configures cluster peers without a default route.
+        rc, out = self.run_play(
+            [seed, include_pre, check_addr0],
+            {
+                "_base_facts": base_facts,
+                "_facts": {},
+                "_expected_addr0": "10.0.0.5",
+                "pve_cluster_enabled": True,
+                "pve_manage_hosts_enabled": True,
+                "pve_manage_ssh": False,
+                "pve_cluster_addr0": "10.0.0.5",
+            },
+            extra_env=env,
+            collections=coll.parents[2],
+            hosts="proxmox",
+            inventory=str(inventory),
+        )
+        self.assertEqual(rc, 0, out)
+        rendered_hosts = etc_hosts.read_text(encoding="utf-8")
+        self.assertIn("10.0.0.5 node1.example.test node1", rendered_hosts)
+        self.assertIn("10.0.0.5 node2.example.test node2", rendered_hosts)
 
     def test_pcie_standalone_role_runtime(self):
         etc = self.workdir / "etc"

@@ -17,6 +17,17 @@
   ansible.builtin.set_fact:
     pve_cluster_addr0: "{{ pve_cluster_addr0 }}"
 
+- name: Ensure pve_cluster_addr0 is available when cluster networking is required
+  ansible.builtin.assert:
+    that:
+      - "pve_cluster_addr0 is string"
+      - "pve_cluster_addr0 | trim | length > 0"
+    fail_msg: >-
+      No default IPv4 or IPv6 route exists to derive pve_cluster_addr0.
+      Define pve_cluster_addr0 explicitly, or disable both pve_cluster_enabled
+      and pve_manage_hosts_enabled.
+  when: "pve_cluster_enabled | bool or pve_manage_hosts_enabled | bool"
+
 - name: Calculate list of SSH addresses
   ansible.builtin.set_fact:
     pve_cluster_ssh_addrs: >-

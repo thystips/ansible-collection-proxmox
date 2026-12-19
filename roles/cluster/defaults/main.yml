@@ -8,9 +8,7 @@ pve_cluster_ha_groups: []
 # /etc/hosts management
 pve_manage_hosts_enabled: yes
 # Cluster network
-pve_cluster_addr0: >-
-  {{ ansible_facts['default_ipv4'].address if ansible_facts['default_ipv4'].address is defined
-    else ansible_facts['default_ipv6'].address if ansible_facts['default_ipv6'].address is defined }}
+pve_cluster_addr0: "{{ ansible_facts['default_ipv4'].address | default(ansible_facts['default_ipv6'].address | default('')) }}"
 # pve_cluster_addr1: "{{ ansible_facts['eth1'].ipv4.address }}"
 # pve_cluster_addr0_priority: 0
 # pve_cluster_addr1_priority: 1
