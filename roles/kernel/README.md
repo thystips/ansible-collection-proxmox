@@ -78,4 +78,5 @@ configuration.
 
 ## License
 
-MIT
+GPL-3.0-or-later — see [LICENSE](../../LICENSE).
+Upstream code remains available under the MIT license in [LICENSE-MIT](../../LICENSE-MIT); imported Apache-2.0 code is documented in [LICENSE_IMPORTS](../../LICENSE_IMPORTS).

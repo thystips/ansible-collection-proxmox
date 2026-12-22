@@ -5,7 +5,7 @@ galaxy_info:
   role_name: kernel
   author: ThysTips
   description: Manage Proxmox VE kernel updates, kernel modules, watchdog and ZFS kernel configuration
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

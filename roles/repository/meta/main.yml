@@ -5,7 +5,7 @@ galaxy_info:
   role_name: repository
   author: ThysTips
   description: Configure Proxmox VE and Ceph APT repositories (deb822) and trust Proxmox packaging keys
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

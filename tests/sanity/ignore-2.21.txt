@@ -1,16 +1,5 @@
 plugins/module_utils/pvesh.py pylint:ansible-bad-function # pvesh.run_command is the subprocess wrapper mocked by modules; migrating to AnsibleModule.run_command requires passing module state and reworking LC_ALL/stderr handling
 plugins/modules/collect_kernel_info.py pylint:ansible-bad-function # dpkg/uname calls rely on exact return codes and bytes stderr matching; migrating to AnsibleModule.run_command changes text decoding and error handling
-plugins/modules/collect_kernel_info.py validate-modules:missing-gplv3-license # collection is MIT licensed; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_acl.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_acl.py validate-modules:no-log-needed # tokens holds user!tokenid ACL subjects, not secrets; no_log would censor identifiers
-plugins/modules/proxmox_group.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_metric_server.py validate-modules:missing-gplv3-license # MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_pool.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_query.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_role.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_storage.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_user.py validate-modules:missing-gplv3-license # upstream MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
-plugins/modules/proxmox_user_token.py validate-modules:missing-gplv3-license # MIT-licensed module; adding a GPLv3 header requires an explicit licensing decision
 plugins/modules/proxmox_user_token.py validate-modules:no-log-needed # tokenid is a public identifier returned in full_tokenid, not the token secret (value)
 plugins/modules/pve_ceph_volume.py validate-modules:invalid-documentation # upstream author entry uses an email instead of a GitHub handle; requires author attribution check
-plugins/modules/pve_ceph_volume.py validate-modules:missing-gplv3-license # upstream Apache-2.0 module (see LICENSE_IMPORTS); adding a GPLv3 header requires an explicit licensing decision

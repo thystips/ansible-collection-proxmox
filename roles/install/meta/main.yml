@@ -5,7 +5,7 @@ galaxy_info:
   role_name: install
   author: ThysTips
   description: Install Proxmox VE - variable loading, package facts, repository setup, dist/system upgrades, kernel pinning and PVE package installation
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

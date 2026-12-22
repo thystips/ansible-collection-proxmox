@@ -11,8 +11,7 @@ description: >-
   Successor to the lae.proxmox role, repackaged as an Ansible collection
   (thystips.proxmox.proxmox) with progressive extraction into focused sub-roles.
 license:
-  - MIT
-  - Apache-2.0
+  - GPL-3.0-or-later
 tags:
   - infrastructure
   - proxmox

@@ -30,3 +30,8 @@ both `pve_ssl_private_key` and `pve_ssl_certificate` are defined and non-empty
     - pve_ssl_private_key | default('', true) | length > 0
     - pve_ssl_certificate | default('', true) | length > 0
 ```
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](../../LICENSE).
+Upstream code remains available under the MIT license in [LICENSE-MIT](../../LICENSE-MIT); imported Apache-2.0 code is documented in [LICENSE_IMPORTS](../../LICENSE_IMPORTS).
