@@ -25,7 +25,7 @@ WORKFLOW_ROOTS = {
 WORKFLOW_COUNTS = {"github": 3}
 CHECKOUT_COUNTS = {"github": 4}
 WORKFLOWS = WORKFLOW_ROOTS["github"]
-CHECKOUT_SHA = "11d5960a326750d5838078e36cf38b85af677262"  # v4.4.0
+CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"  # v7.0.1
 ACT_IMAGE = (
     "ghcr.io/catthehacker/ubuntu:act-24.04@"
     "sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741"
@@ -368,7 +368,7 @@ class CiPackagingContractsTest(unittest.TestCase):
                     self.assertEqual(len(uses_lines), checkout_steps, workflow_path.name)
                     for line in uses_lines:
                         self.assertEqual(
-                            line, "uses: actions/checkout@%s # v4.4.0" % CHECKOUT_SHA
+                            line, "uses: actions/checkout@%s # v7.0.1" % CHECKOUT_SHA
                         )
                     for job in workflow["jobs"].values():
                         if "uses" in job:
