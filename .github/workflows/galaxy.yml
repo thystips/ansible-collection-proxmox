@@ -17,6 +17,10 @@ name: galaxy
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # No `secrets:` key: reusable workflows receive no repository secrets.
   ci:

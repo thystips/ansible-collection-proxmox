@@ -19,6 +19,10 @@ name: ci
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build-and-syntax-check:
     runs-on: ubuntu-latest
