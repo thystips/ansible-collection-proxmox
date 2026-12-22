@@ -1,8 +1,0 @@
----
-bugfixes:
-  - >-
-    galaxy metadata - use ThysTips ``contact@thystips.net`` and the future
-    GitHub repository URL, and remove the upstream FUNDING file.
-  - >-
-    collection documentation and code comments - use concise technical US
-    English, with repository links updated for GitHub ``main``.

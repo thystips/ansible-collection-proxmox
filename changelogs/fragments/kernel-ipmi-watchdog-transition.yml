@@ -1,7 +1,0 @@
----
-bugfixes:
-  - >-
-    kernel role - stop ``watchdog-mux`` and unload a loaded ``ipmi_watchdog``
-    module when switching ``pve_watchdog`` away from ``ipmi``, before removing
-    its modprobe configuration and loading the new watchdog driver (or
-    disabling the watchdog with ``none``).

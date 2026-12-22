@@ -1,8 +1,0 @@
----
-bugfixes:
-  - >-
-    Licensing - distribute the collection as a combined work under
-    GPL-3.0-or-later in ``LICENSE`` and galaxy/role metadata, add the short
-    GPLv3+ header to collection modules, and keep the upstream MIT notice in
-    ``LICENSE-MIT`` plus the Apache-2.0 provenance for ``pve_ceph_volume`` in
-    ``LICENSE_IMPORTS``/``LICENSE-APACHE``.
