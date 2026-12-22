@@ -23,6 +23,8 @@ WORKFLOW_ROOTS = {
     "forgejo": REPO_ROOT / ".forgejo" / "workflows",
     "github": REPO_ROOT / ".github" / "workflows",
 }
+WORKFLOW_COUNTS = {"forgejo": 2, "github": 3}
+CHECKOUT_COUNTS = {"forgejo": 3, "github": 4}
 WORKFLOWS = WORKFLOW_ROOTS["forgejo"]
 CHECKOUT_SHA = "11d5960a326750d5838078e36cf38b85af677262"  # v4.4.0
 ACT_IMAGE = (
@@ -318,7 +320,7 @@ class CiPackagingContractsTest(unittest.TestCase):
         for forge, root in WORKFLOW_ROOTS.items():
             with self.subTest(forge=forge):
                 workflow_paths = sorted(root.glob("*.yml"))
-                self.assertEqual(len(workflow_paths), 3)
+                self.assertEqual(len(workflow_paths), WORKFLOW_COUNTS[forge])
                 checkout_count = 0
                 for workflow_path in workflow_paths:
                     workflow = _load_yaml(workflow_path)
@@ -341,7 +343,10 @@ class CiPackagingContractsTest(unittest.TestCase):
                                 self.assertNotIn(
                                     "ref", step.get("with", {}), workflow_path.name
                                 )
-                self.assertEqual(checkout_count, 4)
+                self.assertEqual(checkout_count, CHECKOUT_COUNTS[forge])
+
+    def test_forgejo_has_no_galaxy_workflow(self):
+        self.assertFalse((WORKFLOW_ROOTS["forgejo"] / "galaxy.yml").exists())
 
     def test_workflows_pin_action_sha_and_container_digest(self):
         self.assertFalse((REPO_ROOT / ".github" / "dependabot.yml").exists())
@@ -454,21 +459,16 @@ class CiPackagingContractsTest(unittest.TestCase):
                     for step in job.get("steps", []):
                         self.assertNotIn("${{", step.get("run", ""), workflow_path.name)
 
-        publish_steps = []
-        for root in WORKFLOW_ROOTS.values():
-            publish = next(
-                step
-                for step in _steps("galaxy.yml", "publish", root)
-                if step["name"] == "Publish the collection to Galaxy"
-            )
-            self.assertEqual(
-                publish.get("env"), {"GALAXY_API_KEY": "${{ secrets.GALAXY_API_KEY }}"}
-            )
-            self.assertNotIn("--token", publish["run"])
-            publish_steps.append(publish)
-        self.assertEqual(
-            publish_steps[0], publish_steps[1], "Forgejo and GitHub publish differ"
+        root = WORKFLOW_ROOTS["github"]
+        publish = next(
+            step
+            for step in _steps("galaxy.yml", "publish", root)
+            if step["name"] == "Publish the collection to Galaxy"
         )
+        self.assertEqual(
+            publish.get("env"), {"GALAXY_API_KEY": "${{ secrets.GALAXY_API_KEY }}"}
+        )
+        self.assertNotIn("--token", publish["run"])
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -645,46 +645,38 @@ class CiPackagingContractsTest(unittest.TestCase):
                 self.assertIn(rel, names)
 
     def test_galaxy_publish_gated_by_reused_ci_and_lint_without_secrets(self):
-        for forge, root in WORKFLOW_ROOTS.items():
-            with self.subTest(forge=forge):
-                galaxy_wf = _load_yaml(root / "galaxy.yml")
-                self.assertEqual(galaxy_wf["on"], {"push": {"tags": ["v*"]}})
-                self.assertEqual(galaxy_wf["permissions"], {"contents": "read"})
+        root = WORKFLOW_ROOTS["github"]
+        galaxy_wf = _load_yaml(root / "galaxy.yml")
+        self.assertEqual(galaxy_wf["on"], {"push": {"tags": ["v*"]}})
+        self.assertEqual(galaxy_wf["permissions"], {"contents": "read"})
 
-                jobs = galaxy_wf["jobs"]
-                self.assertEqual(set(jobs), {"ci", "lint", "publish"})
-                for name in ("ci", "lint"):
-                    target = "./%s/workflows/%s.yml" % (
-                        root.parent.name,
-                        name,
-                    )
-                    self.assertEqual(jobs[name], {"uses": target})
-                    reused = _load_yaml(root / Path(target).name)
-                    self.assertIn("workflow_call", reused["on"])
-                    self.assertEqual(reused["permissions"], {"contents": "read"})
-                    reused_text = (root / Path(target).name).read_text(encoding="utf-8")
-                    self.assertNotIn("GALAXY_API_KEY", reused_text)
+        jobs = galaxy_wf["jobs"]
+        self.assertEqual(set(jobs), {"ci", "lint", "publish"})
+        for name in ("ci", "lint"):
+            target = "./%s/workflows/%s.yml" % (
+                root.parent.name,
+                name,
+            )
+            self.assertEqual(jobs[name], {"uses": target})
+            reused = _load_yaml(root / Path(target).name)
+            self.assertIn("workflow_call", reused["on"])
+            self.assertEqual(reused["permissions"], {"contents": "read"})
+            reused_text = (root / Path(target).name).read_text(encoding="utf-8")
+            self.assertNotIn("GALAXY_API_KEY", reused_text)
 
-                publish = jobs["publish"]
-                self.assertEqual(publish["needs"], ["ci", "lint"])
-                self.assertEqual(publish["environment"], "release")
-                self.assertNotIn("if", publish)
+        publish = jobs["publish"]
+        self.assertEqual(publish["needs"], ["ci", "lint"])
+        self.assertEqual(publish["environment"], "release")
+        self.assertNotIn("if", publish)
 
     def test_galaxy_publish_verifies_tag_matches_galaxy_version(self):
-        steps = _steps("galaxy.yml", "publish")
+        steps = _steps("galaxy.yml", "publish", WORKFLOW_ROOTS["github"])
         step_names = [step["name"] for step in steps]
         check_index = step_names.index("Verify tag matches galaxy.yml version")
         self.assertLess(check_index, step_names.index("Build the collection"))
         self.assertLess(check_index, step_names.index("Publish the collection to Galaxy"))
 
         run = steps[check_index]["run"]
-        github_steps = _steps("galaxy.yml", "publish", WORKFLOW_ROOTS["github"])
-        github_check = next(
-            step
-            for step in github_steps
-            if step["name"] == "Verify tag matches galaxy.yml version"
-        )
-        self.assertEqual(run, github_check["run"])
         self.assertNotIn("${{", run)
         self.assertIn("GITHUB_REF_NAME", run)
 

@@ -58,51 +58,19 @@ This document describes how to prepare a `thystips.proxmox` release locally
     date at release time with `--update-existing --date YYYY-MM-DD`; do not
     suppress the warning.
 
-## 2. Current CI gates and version check (Forgejo)
+## 2. Current CI gates (Forgejo)
 
 CI currently runs on Forgejo (`git.thystips.cloud`, v16.0.6, using
-`forgejo/runner/v12` `v12.13.2`). The `.github/workflows/` equivalents now exist
-but are not active or verified before the GitHub migration. Forgejo has no
-`GALAXY_API_KEY`, so Galaxy publishing is not configured there; the publish
-target is the protected GitHub `release` environment.
+`forgejo/runner/v12` `v12.13.2`). `.forgejo/workflows/ci.yml` runs collection
+build, standalone syntax-check of all 9 roles, unit tests, and `ansible-test
+sanity`; `.forgejo/workflows/lint.yml` runs `ansible-lint` (production
+profile). Forgejo has no `GALAXY_API_KEY` and no Galaxy publishing workflow or
+token; pushing a `v*` tag does not publish.
 
-`.forgejo/workflows/galaxy.yml` triggers on `push` of tag `v*` and publishes
-only after the gates in the same workflow succeed:
-
-- `ci` calls `./.forgejo/workflows/ci.yml` via `on.workflow_call`: collection
-  build without `[WARNING]:`, standalone syntax-check of all 9 roles, unit
-  tests, and `ansible-test sanity`.
-- `lint` calls `./.forgejo/workflows/lint.yml` via `on.workflow_call`
-  (`ansible-lint` production profile).
-- `publish` declares `needs: [ci, lint]` and `environment: release`, with no
-  bypass `if:`.
-- No `secrets:` are passed to `ci` or `lint`, so reusable workflows receive no
-  repository secrets. Each workflow sets `permissions: contents: read`.
-- `actions/checkout` steps omit `ref:`, so tag pushes check out the event
-  tag/SHA.
-- Before build/publish, a Python step strictly compares
-  `os.environ["GITHUB_REF_NAME"]` to `"v" + galaxy.yml["version"]` and fails on
-  mismatch. No `${{ }}` expression interpolates the ref into `run:`.
-
-Forgejo v16.0 references:
-
-- `on.workflow_call`:
-  <https://forgejo.org/docs/v16.0/user/actions/reference/#onworkflow_call>
-- `jobs.<job_id>.uses` (local `./.forgejo/workflows/...` path):
-  <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_iduses>
-- `jobs.<job_id>.needs`:
-  <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_idneeds>
-- `jobs.<job_id>.secrets` (no inheritance without `secrets:`):
-  <https://forgejo.org/docs/v16.0/user/actions/reference/#jobsjob_idsecrets>
-- End-to-end example (local `uses` job with `needs`, no secrets passed without
-  `secrets:`):
-  <https://code.forgejo.org/forgejo/end-to-end/src/branch/main/actions/example-workflow-call-expansion>
-
-Verified in the `v16.0.6` source: `services/actions/reusable_workflows.go`
-reads local reusable workflows from the exact event commit
-(`gitRepo.GetCommit(commitSHA)`), and `services/actions/secret.go`
-(`getSecretsOfInnerWorkflowCall`) passes secrets only via `secrets: inherit` or
-an explicit `secrets:` mapping.
+The `.github/workflows/` equivalents now exist but are not active or verified
+before the GitHub migration. The GitHub publish gates remain prepared but
+inactive until migration; the publish target is the protected GitHub `release`
+environment.
 
 ## 3. Secret/tag protection, migration, and validation
 
