@@ -1,0 +1,78 @@
+---
+# Publish the collection to Ansible Galaxy on GitHub when a version tag v* is
+# pushed, after the reused ci.yml and lint.yml workflows succeed on the same tag.
+# Runs on GitHub-hosted ubuntu-latest runners; the job executes in an
+# act-compatible image (node + python3).
+#
+# SECRET: "GALAXY_API_KEY" must be scoped to the protected "release"
+# environment (GitHub: Settings > Environments > release). Passed via env into
+# ~/.ansible/galaxy_token (0600), never on argv.
+name: galaxy
+
+"on":
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # No `secrets:` key: reusable workflows receive no repository secrets.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  lint:
+    uses: ./.github/workflows/lint.yml
+
+  publish:
+    needs:
+      - ci
+      - lint
+    environment: release
+    runs-on: ubuntu-latest
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install ansible-core
+        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0"
+
+      # GITHUB_REF_NAME comes from the runner environment, never interpolated into code.
+      - name: Verify tag matches galaxy.yml version
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+
+          import yaml
+
+          with open("galaxy.yml", encoding="utf-8") as handle:
+              version = yaml.safe_load(handle)["version"]
+          expected = f"v{version}"
+          actual = os.environ.get("GITHUB_REF_NAME", "")
+          if actual != expected:
+              sys.exit(f"Refusing to publish: GITHUB_REF_NAME={actual!r} != {expected!r}")
+          print(f"Tag {actual} matches galaxy.yml version {version}")
+          PY
+
+      - name: Build the collection
+        run: ansible-galaxy collection build --force
+
+      - name: Publish the collection to Galaxy
+        env:
+          GALAXY_API_KEY: ${{ secrets.GALAXY_API_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          install -d -m 700 "${HOME}/.ansible"
+          printf 'token: %s\n' "${GALAXY_API_KEY}" > "${HOME}/.ansible/galaxy_token"
+          chmod 600 "${HOME}/.ansible/galaxy_token"
+          ansible-galaxy collection publish thystips-proxmox-*.tar.gz

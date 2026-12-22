@@ -19,7 +19,11 @@ except ImportError:
     yaml = None
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = REPO_ROOT / ".forgejo" / "workflows"
+WORKFLOW_ROOTS = {
+    "forgejo": REPO_ROOT / ".forgejo" / "workflows",
+    "github": REPO_ROOT / ".github" / "workflows",
+}
+WORKFLOWS = WORKFLOW_ROOTS["forgejo"]
 CHECKOUT_SHA = "11d5960a326750d5838078e36cf38b85af677262"  # v4.4.0
 ACT_IMAGE = (
     "ghcr.io/catthehacker/ubuntu:act-24.04@"
@@ -49,8 +53,8 @@ def _load_yaml(path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _steps(workflow_name, job_name):
-    workflow = _load_yaml(WORKFLOWS / workflow_name)
+def _steps(workflow_name, job_name, root=WORKFLOWS):
+    workflow = _load_yaml(root / workflow_name)
     return workflow["jobs"][job_name]["steps"]
 
 
@@ -115,22 +119,29 @@ class CiPackagingContractsTest(unittest.TestCase):
                     self.assertEqual(result.returncode, expected_rc, result.stdout)
 
     def test_workflows_pin_ansible_versions_and_keep_sanity_aligned(self):
-        for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
-            workflow = _load_yaml(workflow_path)
-            for job in workflow["jobs"].values():
-                for step in job.get("steps", []):
-                    run = step.get("run", "")
-                    if "pip install" not in run:
-                        continue
-                    tokens = shlex.split(run)
-                    if "ansible-core" in run:
-                        self.assertIn("ansible-core~=2.21.0", tokens, workflow_path.name)
-                    if "ansible-lint" in run:
-                        self.assertIn("ansible-lint~=26.6.0", tokens, workflow_path.name)
-                    if "jmespath" in run:
-                        self.assertIn("jmespath==1.1.0", tokens, workflow_path.name)
-                    if "pyyaml" in run.lower():
-                        self.assertIn("pyyaml==6.0.5", tokens, workflow_path.name)
+        for root in WORKFLOW_ROOTS.values():
+            for workflow_path in sorted(root.glob("*.yml")):
+                workflow = _load_yaml(workflow_path)
+                for job in workflow["jobs"].values():
+                    for step in job.get("steps", []):
+                        run = step.get("run", "")
+                        if "pip install" not in run:
+                            continue
+                        tokens = shlex.split(run)
+                        if "ansible-core" in run:
+                            self.assertIn(
+                                "ansible-core~=2.21.0", tokens, workflow_path.name
+                            )
+                        if "ansible-lint" in run:
+                            self.assertIn(
+                                "ansible-lint~=26.6.0", tokens, workflow_path.name
+                            )
+                        if "jmespath" in run:
+                            self.assertIn("jmespath==1.1.0", tokens, workflow_path.name)
+                        if "pyyaml" in run.lower():
+                            self.assertIn(
+                                "pyyaml==6.0.5", tokens, workflow_path.name
+                            )
 
         ci_text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("tests/sanity/ignore-X.Y.txt", ci_text)
@@ -277,7 +288,8 @@ class CiPackagingContractsTest(unittest.TestCase):
         active_paths.extend((REPO_ROOT / "docs").glob("*.md"))
         active_paths.extend((REPO_ROOT / "roles").glob("*/README.md"))
         active_paths.extend((REPO_ROOT / "extensions" / "molecule").glob("**/*.yml"))
-        active_paths.extend(WORKFLOWS.glob("*.yml"))
+        for root in WORKFLOW_ROOTS.values():
+            active_paths.extend(root.glob("*.yml"))
         for path in active_paths:
             with self.subTest(path=path.relative_to(REPO_ROOT)):
                 self.assertNotIn("vagrant", path.read_text(encoding="utf-8").lower())
@@ -289,56 +301,90 @@ class CiPackagingContractsTest(unittest.TestCase):
         self.assertNotIn("tests/vagrant/collections/", gitignore)
 
     def test_workflows_restrict_permissions_and_checkout_credentials(self):
-        workflow_paths = sorted(WORKFLOWS.glob("*.yml"))
-        self.assertEqual(len(workflow_paths), 3)
-        checkout_count = 0
-        for workflow_path in workflow_paths:
-            workflow = _load_yaml(workflow_path)
-            self.assertEqual(
-                workflow.get("permissions"), {"contents": "read"}, workflow_path.name
-            )
-            for job in workflow["jobs"].values():
-                self.assertNotIn("permissions", job, workflow_path.name)
-                for step in job.get("steps", []):
-                    if step.get("uses", "").startswith("actions/checkout@"):
-                        checkout_count += 1
-                        self.assertIs(
-                            step.get("with", {}).get("persist-credentials"),
-                            False,
-                            workflow_path.name,
-                        )
-                        # Omitting `ref` checks out the event's tag/SHA on push.
-                        self.assertNotIn("ref", step.get("with", {}), workflow_path.name)
-        self.assertEqual(checkout_count, 4)
+        for forge, root in WORKFLOW_ROOTS.items():
+            with self.subTest(forge=forge):
+                workflow_paths = sorted(root.glob("*.yml"))
+                self.assertEqual(len(workflow_paths), 3)
+                checkout_count = 0
+                for workflow_path in workflow_paths:
+                    workflow = _load_yaml(workflow_path)
+                    self.assertEqual(
+                        workflow.get("permissions"),
+                        {"contents": "read"},
+                        workflow_path.name,
+                    )
+                    for job in workflow["jobs"].values():
+                        self.assertNotIn("permissions", job, workflow_path.name)
+                        for step in job.get("steps", []):
+                            if step.get("uses", "").startswith("actions/checkout@"):
+                                checkout_count += 1
+                                self.assertIs(
+                                    step.get("with", {}).get("persist-credentials"),
+                                    False,
+                                    workflow_path.name,
+                                )
+                                # Omitting `ref` checks out the event's tag/SHA on push.
+                                self.assertNotIn(
+                                    "ref", step.get("with", {}), workflow_path.name
+                                )
+                self.assertEqual(checkout_count, 4)
 
     def test_workflows_pin_action_sha_and_container_digest(self):
         self.assertFalse((REPO_ROOT / ".github" / "dependabot.yml").exists())
-        for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
+        for forge, root in WORKFLOW_ROOTS.items():
+            with self.subTest(forge=forge):
+                for workflow_path in sorted(root.glob("*.yml")):
+                    workflow = _load_yaml(workflow_path)
+                    raw = workflow_path.read_text(encoding="utf-8")
+                    uses_lines = [
+                        line.strip()
+                        for line in raw.splitlines()
+                        if line.strip().startswith("uses: actions/checkout@")
+                    ]
+                    checkout_steps = sum(
+                        1
+                        for job in workflow["jobs"].values()
+                        for step in job.get("steps", [])
+                        if step.get("uses", "").startswith("actions/checkout@")
+                    )
+                    self.assertEqual(len(uses_lines), checkout_steps, workflow_path.name)
+                    for line in uses_lines:
+                        self.assertEqual(
+                            line, "uses: actions/checkout@%s # v4.4.0" % CHECKOUT_SHA
+                        )
+                    for job in workflow["jobs"].values():
+                        if "uses" in job:
+                            self.assertNotIn("container", job, workflow_path.name)
+                            self.assertNotIn("steps", job, workflow_path.name)
+                            continue
+                        self.assertEqual(
+                            job.get("container"), ACT_IMAGE, workflow_path.name
+                        )
+                        for step in job["steps"]:
+                            if "uses" in step:
+                                self.assertRegex(
+                                    step["uses"], r"^actions/checkout@[0-9a-f]{40}$"
+                                )
+
+    def test_github_workflows_set_explicit_bash_shell_for_bashisms(self):
+        for workflow_path in sorted(WORKFLOW_ROOTS["github"].glob("*.yml")):
             workflow = _load_yaml(workflow_path)
-            raw = workflow_path.read_text(encoding="utf-8")
-            uses_lines = [
-                line.strip()
-                for line in raw.splitlines()
-                if line.strip().startswith("uses: actions/checkout@")
-            ]
-            checkout_steps = sum(
-                1
-                for job in workflow["jobs"].values()
-                for step in job.get("steps", [])
-                if step.get("uses", "").startswith("actions/checkout@")
+            defaults = workflow.get("defaults", {})
+            self.assertEqual(
+                defaults.get("run", {}).get("shell"), "bash", workflow_path.name
             )
-            self.assertEqual(len(uses_lines), checkout_steps, workflow_path.name)
-            for line in uses_lines:
-                self.assertEqual(line, "uses: actions/checkout@%s # v4.4.0" % CHECKOUT_SHA)
-            for job in workflow["jobs"].values():
-                if "uses" in job:
-                    self.assertNotIn("container", job, workflow_path.name)
-                    self.assertNotIn("steps", job, workflow_path.name)
-                    continue
-                self.assertEqual(job.get("container"), ACT_IMAGE, workflow_path.name)
-                for step in job["steps"]:
-                    if "uses" in step:
-                        self.assertRegex(step["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+            shell = defaults["run"]["shell"]
+            result = subprocess.run(
+                [
+                    shell,
+                    "-c",
+                    "set -euo pipefail; printf '%s' $'ok\\n' | grep -q '^ok$'",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, workflow_path.name)
 
     def test_dependency_metadata_matches_tested_floors(self):
         runtime = _load_yaml(REPO_ROOT / "meta" / "runtime.yml")
@@ -388,20 +434,27 @@ class CiPackagingContractsTest(unittest.TestCase):
             self.assertNotIn("community.general", tokens, scenario)
 
     def test_galaxy_publish_uses_token_file_without_argv_or_interpolation(self):
-        for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
-            for job in _load_yaml(workflow_path)["jobs"].values():
-                for step in job.get("steps", []):
-                    self.assertNotIn("${{", step.get("run", ""), workflow_path.name)
+        for root in WORKFLOW_ROOTS.values():
+            for workflow_path in sorted(root.glob("*.yml")):
+                for job in _load_yaml(workflow_path)["jobs"].values():
+                    for step in job.get("steps", []):
+                        self.assertNotIn("${{", step.get("run", ""), workflow_path.name)
 
-        publish = next(
-            step
-            for step in _steps("galaxy.yml", "publish")
-            if step["name"] == "Publish the collection to Galaxy"
-        )
+        publish_steps = []
+        for root in WORKFLOW_ROOTS.values():
+            publish = next(
+                step
+                for step in _steps("galaxy.yml", "publish", root)
+                if step["name"] == "Publish the collection to Galaxy"
+            )
+            self.assertEqual(
+                publish.get("env"), {"GALAXY_API_KEY": "${{ secrets.GALAXY_API_KEY }}"}
+            )
+            self.assertNotIn("--token", publish["run"])
+            publish_steps.append(publish)
         self.assertEqual(
-            publish.get("env"), {"GALAXY_API_KEY": "${{ secrets.GALAXY_API_KEY }}"}
+            publish_steps[0], publish_steps[1], "Forgejo and GitHub publish differ"
         )
-        self.assertNotIn("--token", publish["run"])
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -577,27 +630,30 @@ class CiPackagingContractsTest(unittest.TestCase):
                 self.assertIn(rel, names)
 
     def test_galaxy_publish_gated_by_reused_ci_and_lint_without_secrets(self):
-        galaxy_wf = _load_yaml(WORKFLOWS / "galaxy.yml")
-        self.assertEqual(galaxy_wf["on"], {"push": {"tags": ["v*"]}})
-        self.assertEqual(galaxy_wf["permissions"], {"contents": "read"})
+        for forge, root in WORKFLOW_ROOTS.items():
+            with self.subTest(forge=forge):
+                galaxy_wf = _load_yaml(root / "galaxy.yml")
+                self.assertEqual(galaxy_wf["on"], {"push": {"tags": ["v*"]}})
+                self.assertEqual(galaxy_wf["permissions"], {"contents": "read"})
 
-        jobs = galaxy_wf["jobs"]
-        self.assertEqual(set(jobs), {"ci", "lint", "publish"})
-        for name, target in (
-            ("ci", "./.forgejo/workflows/ci.yml"),
-            ("lint", "./.forgejo/workflows/lint.yml"),
-        ):
-            self.assertEqual(jobs[name], {"uses": target})
-            reused = _load_yaml(WORKFLOWS / Path(target).name)
-            self.assertIn("workflow_call", reused["on"])
-            self.assertEqual(reused["permissions"], {"contents": "read"})
-            reused_text = (WORKFLOWS / Path(target).name).read_text(encoding="utf-8")
-            self.assertNotIn("GALAXY_API_KEY", reused_text)
+                jobs = galaxy_wf["jobs"]
+                self.assertEqual(set(jobs), {"ci", "lint", "publish"})
+                for name in ("ci", "lint"):
+                    target = "./%s/workflows/%s.yml" % (
+                        root.parent.name,
+                        name,
+                    )
+                    self.assertEqual(jobs[name], {"uses": target})
+                    reused = _load_yaml(root / Path(target).name)
+                    self.assertIn("workflow_call", reused["on"])
+                    self.assertEqual(reused["permissions"], {"contents": "read"})
+                    reused_text = (root / Path(target).name).read_text(encoding="utf-8")
+                    self.assertNotIn("GALAXY_API_KEY", reused_text)
 
-        publish = jobs["publish"]
-        self.assertEqual(publish["needs"], ["ci", "lint"])
-        self.assertEqual(publish["environment"], "release")
-        self.assertNotIn("if", publish)
+                publish = jobs["publish"]
+                self.assertEqual(publish["needs"], ["ci", "lint"])
+                self.assertEqual(publish["environment"], "release")
+                self.assertNotIn("if", publish)
 
     def test_galaxy_publish_verifies_tag_matches_galaxy_version(self):
         steps = _steps("galaxy.yml", "publish")
@@ -607,6 +663,13 @@ class CiPackagingContractsTest(unittest.TestCase):
         self.assertLess(check_index, step_names.index("Publish the collection to Galaxy"))
 
         run = steps[check_index]["run"]
+        github_steps = _steps("galaxy.yml", "publish", WORKFLOW_ROOTS["github"])
+        github_check = next(
+            step
+            for step in github_steps
+            if step["name"] == "Verify tag matches galaxy.yml version"
+        )
+        self.assertEqual(run, github_check["run"])
         self.assertNotIn("${{", run)
         self.assertIn("GITHUB_REF_NAME", run)
 

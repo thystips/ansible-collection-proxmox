@@ -1,0 +1,50 @@
+---
+# Lint the collection with ansible-lint on pull requests and pushes to main on
+# GitHub Actions. Runs on GitHub-hosted ubuntu-latest runners; the job executes
+# in an act-compatible image (node + python3).
+name: lint
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - main
+  # Reused by galaxy.yml to gate tag publishes on lint.
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ansible-lint:
+    runs-on: ubuntu-latest
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install ansible-lint and ansible-core
+        run: pip install --break-system-packages --ignore-installed "ansible-lint~=26.6.0" "ansible-core~=2.21.0"
+
+      - name: Install dependent collections
+        run: >-
+          ansible-galaxy collection install
+          "ansible.posix:>=2.2.2,<3"
+          "community.general:>=14.0.1,<15"
+          "ansible.utils:>=6.1.1,<7"
+
+      - name: Link collection under test
+        run: |
+          mkdir -p "${HOME}/colls/ansible_collections/thystips"
+          ln -sfn "${GITHUB_WORKSPACE}" "${HOME}/colls/ansible_collections/thystips/proxmox"
+
+      - name: Run ansible-lint
+        run: |
+          ANSIBLE_COLLECTIONS_PATH="${HOME}/colls:${HOME}/.ansible/collections" \
+            ansible-lint
