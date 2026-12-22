@@ -5,7 +5,7 @@ galaxy_info:
   role_name: pcie
   author: ThysTips
   description: Configure PCIe passthrough (VFIO, IOMMU, GVT-g mediated devices) on Proxmox VE hosts
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

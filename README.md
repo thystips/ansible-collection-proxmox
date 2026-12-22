@@ -181,6 +181,8 @@ for the original role this collection builds on.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Imported Apache-2.0 code (`pve_ceph_volume`) is documented in
-[LICENSE_IMPORTS](LICENSE_IMPORTS), with the full Apache 2.0 license text in
-[LICENSE-APACHE](LICENSE-APACHE).
+The collection as a combined work is distributed under GPL-3.0-or-later — see
+[LICENSE](LICENSE). Upstream code originally published under MIT remains
+available under MIT in [LICENSE-MIT](LICENSE-MIT); imported Apache-2.0 code
+(`pve_ceph_volume`) is documented in [LICENSE_IMPORTS](LICENSE_IMPORTS), with
+the full Apache 2.0 license text in [LICENSE-APACHE](LICENSE-APACHE).

@@ -5,7 +5,7 @@ galaxy_info:
   role_name: proxmox
   author: Musee Ullah (upstream lae.proxmox), ThysTips
   description: Installs and configures Proxmox Virtual Environment 7.x/8.x/9.x on Debian servers.
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

@@ -5,7 +5,7 @@ galaxy_info:
   role_name: cluster
   author: ThysTips
   description: Manage Proxmox VE cluster formation - pre-install SSH trust and hosts file setup, cluster initialization, node joins and HA groups
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 

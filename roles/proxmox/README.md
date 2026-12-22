@@ -1051,3 +1051,8 @@ role. Thanks to Musee Ullah ([@lae](https://github.com/lae)) and the
 [ceph_volume]: https://github.com/ceph/ceph-ansible/blob/master/library/ceph_volume.py
 [ha-group]: https://pve.proxmox.com/wiki/High_Availability#ha_manager_groups
 [pveum-realm-sync]: https://pve.proxmox.com/pve-docs/pveum.1.html#cli_pveum_realm_sync
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](../../LICENSE).
+Upstream code remains available under the MIT license in [LICENSE-MIT](../../LICENSE-MIT); imported Apache-2.0 code is documented in [LICENSE_IMPORTS](../../LICENSE_IMPORTS).

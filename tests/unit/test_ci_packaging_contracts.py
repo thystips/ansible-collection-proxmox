@@ -156,12 +156,17 @@ class CiPackagingContractsTest(unittest.TestCase):
 
     def test_galaxy_declares_licenses_and_ships_license_files(self):
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
-        self.assertEqual(set(galaxy["license"]), {"MIT", "Apache-2.0"})
+        self.assertEqual(set(galaxy["license"]), {"GPL-3.0-or-later"})
         self.assertNotIn("license_file", galaxy)
         imports = (REPO_ROOT / "LICENSE_IMPORTS").read_text(encoding="utf-8")
         self.assertIn("plugins/modules/pve_ceph_volume.py", imports)
         self.assertIn("Apache License, Version 2.0", imports)
-        for name in ("LICENSE", "LICENSE-APACHE", "LICENSE_IMPORTS"):
+        for role in ROLES:
+            meta = _load_yaml(REPO_ROOT / "roles" / role / "meta" / "main.yml")
+            self.assertEqual(
+                meta["galaxy_info"]["license"], "GPL-3.0-or-later", role
+            )
+        for name in ("LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "LICENSE_IMPORTS"):
             self.assertTrue((REPO_ROOT / name).is_file(), name)
             for pattern in galaxy.get("build_ignore", []):
                 self.assertFalse(
@@ -170,6 +175,15 @@ class CiPackagingContractsTest(unittest.TestCase):
                     "%s is excluded by build_ignore pattern %s" % (name, pattern),
                 )
         self.assertIn("LICENSE-APACHE", imports)
+        gpl = (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", gpl)
+        self.assertIn("Version 3, 29 June 2007", gpl)
+        self.assertIn("TERMS AND CONDITIONS", gpl)
+        mit = (REPO_ROOT / "LICENSE-MIT").read_text(encoding="utf-8")
+        self.assertIn("Copyright (c) 2016 Musee Ullah", mit)
+        self.assertIn("Copyright (c) 2026 ThysTips", mit)
+        self.assertIn("Permission is hereby granted, free of charge", mit)
+        self.assertIn("THE SOFTWARE IS PROVIDED \"AS IS\"", mit)
         apache = (REPO_ROOT / "LICENSE-APACHE").read_text(encoding="utf-8")
         self.assertTrue(
             apache.startswith(
@@ -623,6 +637,7 @@ class CiPackagingContractsTest(unittest.TestCase):
                 self.assertNotIn(directory, names)
             for rel in apt_keys + [
                 "LICENSE",
+                "LICENSE-MIT",
                 "LICENSE-APACHE",
                 "LICENSE_IMPORTS",
                 "README.md",

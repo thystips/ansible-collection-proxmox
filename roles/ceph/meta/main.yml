@@ -5,7 +5,7 @@ galaxy_info:
   role_name: ceph
   author: ThysTips
   description: Manage Proxmox VE Ceph integration - monitors, managers, OSDs, CRUSH rules, pools, filesystems and CephFS mounts
-  license: MIT
+  license: GPL-3.0-or-later
 
   min_ansible_version: "2.21"
 
