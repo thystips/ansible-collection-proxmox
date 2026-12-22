@@ -20,12 +20,11 @@ except ImportError:
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOTS = {
-    "forgejo": REPO_ROOT / ".forgejo" / "workflows",
     "github": REPO_ROOT / ".github" / "workflows",
 }
-WORKFLOW_COUNTS = {"forgejo": 2, "github": 3}
-CHECKOUT_COUNTS = {"forgejo": 3, "github": 4}
-WORKFLOWS = WORKFLOW_ROOTS["forgejo"]
+WORKFLOW_COUNTS = {"github": 3}
+CHECKOUT_COUNTS = {"github": 4}
+WORKFLOWS = WORKFLOW_ROOTS["github"]
 CHECKOUT_SHA = "11d5960a326750d5838078e36cf38b85af677262"  # v4.4.0
 ACT_IMAGE = (
     "ghcr.io/catthehacker/ubuntu:act-24.04@"
@@ -345,8 +344,8 @@ class CiPackagingContractsTest(unittest.TestCase):
                                 )
                 self.assertEqual(checkout_count, CHECKOUT_COUNTS[forge])
 
-    def test_forgejo_has_no_galaxy_workflow(self):
-        self.assertFalse((WORKFLOW_ROOTS["forgejo"] / "galaxy.yml").exists())
+    def test_forgejo_workflows_directory_removed(self):
+        self.assertFalse((REPO_ROOT / ".forgejo" / "workflows").exists())
 
     def test_workflows_pin_action_sha_and_container_digest(self):
         self.assertFalse((REPO_ROOT / ".github" / "dependabot.yml").exists())
