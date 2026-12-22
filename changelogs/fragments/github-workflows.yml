@@ -1,7 +1,0 @@
----
-bugfixes:
-  - >-
-    CI - add GitHub Actions workflows ``ci.yml``, ``lint.yml`` and
-    ``galaxy.yml`` under ``.github/workflows/``, mirroring the Forgejo gates on
-    pull requests, pushes to ``main`` and ``v*`` tag publishes while keeping
-    the Forgejo workflows in place.
