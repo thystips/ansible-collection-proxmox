@@ -106,18 +106,6 @@ an explicit `secrets:` mapping.
 
 ## 3. Secret/tag protection, migration, and validation
 
-- **Current secret and tag protection (Forgejo)**: a repository administrator
-  must scope `GALAXY_API_KEY` to the `release` environment in Forgejo
-  (Settings > Actions > Secrets; card `e75f7381-6787-4932-9817-7fb20b59ae04`)
-  and protect `v*` tags. The workflow writes the key to
-  `~/.ansible/galaxy_token` (`0700`/`0600`), never on argv.
-- **Forgejo environment limitation**: Forgejo v16.0/v17 documents
-  `workflow_call`, `uses`, `needs`, and `secrets`, but not
-  `jobs.<job_id>.environment` (also absent from the `forgejo/runner/v12`
-  `v12.13.2` `Job` model). `environment: release` records the expected contract
-  in YAML but does not by itself enforce instance-side protection; protected
-  `v*` tags and secret restrictions must be configured in Forgejo (card
-  `e75f7381-6787-4932-9817-7fb20b59ae04`).
 - **Future GitHub migration**: the target repository is
   <https://github.com/thystips/ansible-collection-proxmox> (`main` branch).
   Migration has not happened yet; `.github/workflows/` contains the ported
