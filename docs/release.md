@@ -58,34 +58,34 @@ This document describes how to prepare a `thystips.proxmox` release locally
     date at release time with `--update-existing --date YYYY-MM-DD`; do not
     suppress the warning.
 
-## 2. Current CI gates (Forgejo)
+## 2. CI gates (GitHub Actions)
 
-CI currently runs on Forgejo (`git.thystips.cloud`, v16.0.6, using
-`forgejo/runner/v12` `v12.13.2`). `.forgejo/workflows/ci.yml` runs collection
-build, standalone syntax-check of all 9 roles, unit tests, and `ansible-test
-sanity`; `.forgejo/workflows/lint.yml` runs `ansible-lint` (production
-profile). Forgejo has no `GALAXY_API_KEY` and no Galaxy publishing workflow or
-token; pushing a `v*` tag does not publish.
+GitHub Actions is the active CI for
+<https://github.com/thystips/ansible-collection-proxmox> (`main` branch).
+`.github/workflows/ci.yml` runs the collection build (failing on Ansible
+collection warnings), standalone syntax-check of all 9 roles, unit tests, and
+`ansible-test sanity` on `plugins/modules/` and `plugins/module_utils/`.
+`.github/workflows/lint.yml` runs `ansible-lint` (production profile). Both run
+on pull requests and pushes to `main`, and both are reusable through
+`workflow_call`.
 
-The `.github/workflows/` equivalents now exist but are not active or verified
-before the GitHub migration. The GitHub publish gates remain prepared but
-inactive until migration; the publish target is the protected GitHub `release`
-environment.
+`.forgejo/workflows/` is removed: Forgejo (`git.thystips.cloud`) is a pull
+mirror without CI or publication.
 
-## 3. Secret/tag protection, migration, and validation
+`.github/workflows/galaxy.yml` triggers on `v*` tags, reuses `ci.yml` and
+`lint.yml` as `workflow_call` jobs, and gates `publish` with
+`needs: [ci, lint]` in the protected GitHub `release` environment.
 
-- **Future GitHub migration**: the target repository is
-  <https://github.com/thystips/ansible-collection-proxmox> (`main` branch).
-  Migration has not happened yet; `.github/workflows/` contains the ported
-  workflows but they are not active or verified. Their gates are:
-  - `.github/workflows/galaxy.yml` keeps `ci` and `lint` as reusable
-    `workflow_call` jobs and gates `publish` by `needs: [ci, lint]` on `v*`
-    tags.
-  - Store `GALAXY_API_KEY` in a protected GitHub `release` environment and
-    restrict `v*` tag creation to maintainers.
-  - Keep `permissions: contents: read`, pinned actions, no secrets passed to
-    reusable CI/lint jobs, checkout of the event tag without forced `ref:`, and
-    the strict tag/`galaxy.yml` version check.
+## 3. Secret/tag protection and validation
+
+- **Before pushing any `v*` tag**: store `GALAXY_API_KEY` in the protected
+  GitHub `release` environment (Settings > Environments > release) and
+  restrict `v*` tag creation to maintainers. The `publish` job writes the key
+  to `~/.ansible/galaxy_token` (0600) through `env`; no secrets are passed to
+  the reusable CI/lint jobs.
+- **Publish gates**: `permissions: contents: read`, pinned actions and
+  container digest, checkout of the event tag without forced `ref:`, and the
+  strict tag/`galaxy.yml` version check before build and publish.
 - **Merge validation**: the release card forbids any merge without separate,
   explicit ThysTips approval.
 - **E2E tests**: heavy Molecule/Incus scenarios remain under ThysTips'
