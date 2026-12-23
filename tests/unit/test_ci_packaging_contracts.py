@@ -392,6 +392,7 @@ class CiPackagingContractsTest(unittest.TestCase):
                     '"community.general:>=14.0.1,<15" '
                     '"ansible.utils:>=6.1.1,<7"'
                 ),
+                "intersphinx-links": "jinja2:https://jinja.palletsprojects.com/",
             },
         )
         tokens = shlex.split(build["with"]["extra-collections"])
