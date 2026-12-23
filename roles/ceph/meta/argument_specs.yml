@@ -15,11 +15,15 @@ argument_specs:
       pve_ceph_enabled:
         type: bool
         default: false
-        description: Whether to manage Ceph on the target nodes.
+        description:
+          - Whether Ceph integration is enabled for the umbrella and repository roles, which use it for inclusion and staging.
+          - The C(ceph) role tasks do not read this flag; running the role directly is not gated by it.
       pve_ceph_nodes:
         type: str
         default: "{{ pve_group }}"
-        description: Inventory group on which Ceph is configured.
+        description:
+          - Inventory group used to select the initial Ceph monitor, which must also belong to C(pve_ceph_mon_group).
+          - The umbrella role filters the hosts where it includes the role with this group; the role itself does not filter hosts by it.
       pve_ceph_mon_group:
         type: str
         default: "{{ pve_group }}"
@@ -63,7 +67,8 @@ argument_specs:
         default: []
         description:
           - Ceph filesystems to create through C(pveceph fs create).
-          - Each entry has C(name), C(storage), C(pgs), and optional C(rule) and C(mountpoint).
+          - Each entry has C(name) and C(pgs), plus optional C(storage), C(rule), and C(mountpoint).
+          - C(storage) defaults to false internally and is omitted from the C(pveceph fs create) command when false.
           - Defining C(mountpoint) creates a client key and mounts the filesystem; all monitors must be in the current play batch with facts gathered.
       pve_ceph_crush_rules:
         type: list

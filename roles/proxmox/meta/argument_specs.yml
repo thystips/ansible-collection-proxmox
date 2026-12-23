@@ -101,7 +101,7 @@ argument_specs:
         description:
           - PVE HA Manager watchdog driver.
           - Accepted values are C(none), C(softdog), C(ipmi), C(i6300esb), and C(iTCO_wdt).
-            Any other value is rejected before writing files.
+            Unsupported values fail during the kernel role's watchdog cleanup.
           - C(none) stops C(watchdog-mux) and unloads C(softdog); it is refused while PVE HA services are running.
       pve_watchdog_ipmi_action:
         type: str
