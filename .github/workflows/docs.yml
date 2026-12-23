@@ -1,0 +1,55 @@
+---
+# Build the collection's Ansible documentation on every PR and main/tag push,
+# and publish branch/main and tag/* docs to GitHub Pages outside pull requests.
+name: docs
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: ansible-community/github-docs-build/.github/workflows/_shared-docs-build-push.yml@be617f7d7e2241f97be0d92c2cee4759e19bdfbd
+    with:
+      collection-name: thystips.proxmox
+      collection-path: thystips/proxmox
+      squash-hierarchy: true
+      init-lenient: false
+      init-fail-on-error: true
+      artifact-upload: ${{ github.event_name != 'pull_request' }}
+      extra-collections: >-
+        "ansible.posix:>=2.2.2,<3"
+        "community.general:>=14.0.1,<15"
+        "ansible.utils:>=6.1.1,<7"
+
+  publish:
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.repository == 'thystips/ansible-collection-proxmox'
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ansible-community/github-docs-build/.github/workflows/_shared-docs-build-publish-gh-pages.yml@be617f7d7e2241f97be0d92c2cee4759e19bdfbd
+    with:
+      artifact-name: ${{ needs.build.outputs.artifact-name }}
+      publish-gh-pages-branch: true
+    secrets:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
