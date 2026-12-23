@@ -22,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOTS = {
     "github": REPO_ROOT / ".github" / "workflows",
 }
-WORKFLOW_COUNTS = {"github": 3}
+WORKFLOW_COUNTS = {"github": 4}
 CHECKOUT_COUNTS = {"github": 4}
 WORKFLOWS = WORKFLOW_ROOTS["github"]
 CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"  # v7.0.1
@@ -328,8 +328,19 @@ class CiPackagingContractsTest(unittest.TestCase):
                         {"contents": "read"},
                         workflow_path.name,
                     )
-                    for job in workflow["jobs"].values():
-                        self.assertNotIn("permissions", job, workflow_path.name)
+                    for job_name, job in workflow["jobs"].items():
+                        if workflow_path.name == "docs.yml" and job_name == "publish":
+                            self.assertEqual(
+                                job.get("permissions"),
+                                {
+                                    "contents": "write",
+                                    "pages": "write",
+                                    "id-token": "write",
+                                },
+                                workflow_path.name,
+                            )
+                        else:
+                            self.assertNotIn("permissions", job, workflow_path.name)
                         for step in job.get("steps", []):
                             if step.get("uses", "").startswith("actions/checkout@"):
                                 checkout_count += 1
@@ -343,6 +354,79 @@ class CiPackagingContractsTest(unittest.TestCase):
                                     "ref", step.get("with", {}), workflow_path.name
                                 )
                 self.assertEqual(checkout_count, CHECKOUT_COUNTS[forge])
+
+    def test_docs_workflow_builds_and_publishes_without_pr_target(self):
+        root = WORKFLOW_ROOTS["github"]
+        docs = _load_yaml(root / "docs.yml")
+        self.assertEqual(
+            docs["on"],
+            {
+                "pull_request": None,
+                "push": {"branches": ["main"], "tags": ["v*"]},
+                "workflow_dispatch": None,
+            },
+        )
+        self.assertEqual(docs["permissions"], {"contents": "read"})
+        self.assertNotIn("pull_request_target", (root / "docs.yml").read_text(encoding="utf-8"))
+
+        sha = "be617f7d7e2241f97be0d92c2cee4759e19bdfbd"
+        jobs = docs["jobs"]
+        self.assertEqual(set(jobs), {"build", "publish"})
+        build = jobs["build"]
+        self.assertEqual(
+            build["uses"],
+            "ansible-community/github-docs-build/.github/workflows/_shared-docs-build-push.yml@%s"
+            % sha,
+        )
+        self.assertEqual(
+            build["with"],
+            {
+                "collection-name": "thystips.proxmox",
+                "collection-path": "thystips/proxmox",
+                "squash-hierarchy": True,
+                "init-lenient": False,
+                "init-fail-on-error": True,
+                "artifact-upload": "${{ github.event_name != 'pull_request' }}",
+                "extra-collections": (
+                    "ansible.posix:>=2.2.2,<3 "
+                    "community.general:>=14.0.1,<15 "
+                    "ansible.utils:>=6.1.1,<7"
+                ),
+                "intersphinx-links": "jinja2:https://jinja.palletsprojects.com/",
+            },
+        )
+        tokens = build["with"]["extra-collections"].split()
+        for name, spec in GALAXY_DEPENDENCIES.items():
+            self.assertIn("%s:%s" % (name, spec), tokens)
+
+        publish = jobs["publish"]
+        self.assertEqual(publish["needs"], "build")
+        self.assertEqual(
+            publish["uses"],
+            "ansible-community/github-docs-build/.github/workflows/_shared-docs-build-publish-gh-pages.yml@%s"
+            % sha,
+        )
+        self.assertEqual(
+            publish["if"],
+            "github.event_name != 'pull_request' && "
+            "github.repository == 'thystips/ansible-collection-proxmox' && "
+            "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))",
+        )
+        self.assertEqual(
+            publish["with"],
+            {
+                "artifact-name": "${{ needs.build.outputs.artifact-name }}",
+                "publish-gh-pages-branch": True,
+            },
+        )
+        self.assertEqual(
+            publish["secrets"],
+            {"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"},
+        )
+        self.assertEqual(
+            publish["permissions"],
+            {"contents": "write", "pages": "write", "id-token": "write"},
+        )
 
     def test_forgejo_workflows_directory_removed(self):
         self.assertFalse((REPO_ROOT / ".forgejo" / "workflows").exists())

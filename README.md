@@ -12,6 +12,8 @@ umbrella role orchestrates the sub-roles, each of which can also run standalone,
 so existing playbooks need only a one-line role change. Current status: alpha
 (`0.0.1-alpha.1`).
 
+Documentation: <https://thystips.github.io/ansible-collection-proxmox/branch/main/>
+
 ## Roles
 
 The umbrella role [`thystips.proxmox.proxmox`](roles/proxmox/README.md)
