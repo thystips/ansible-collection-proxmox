@@ -1,0 +1,83 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS
+    description:
+      - Initialize Ceph with C(pveceph init), create monitors and managers, provision OSDs from unprovisioned devices,
+        and manage CRUSH rules, pools, MDS servers, Ceph filesystems, and CephFS mounts.
+      - The initial monitor is selected from hosts present in both C(pve_ceph_mon_group) and C(pve_ceph_nodes);
+        cluster initialization and pools run on that monitor.
+    options:
+      pve_group:
+        type: str
+        default: proxmox
+        description: Inventory group containing the Proxmox VE hosts.
+      pve_ceph_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether Ceph integration is enabled for the umbrella, repository, and install roles, which use it for inclusion, repository configuration, and package staging.
+          - The C(ceph) role tasks do not read this flag; running the role directly is not gated by it.
+      pve_ceph_nodes:
+        type: str
+        default: "{{ pve_group }}"
+        description:
+          - Inventory group used to select the initial Ceph monitor, which must also belong to C(pve_ceph_mon_group).
+          - The umbrella role filters the hosts where it includes the role with this group; the role itself does not filter hosts by it.
+      pve_ceph_mon_group:
+        type: str
+        default: "{{ pve_group }}"
+        description: Inventory group holding the Ceph monitors.
+      pve_ceph_mgr_group:
+        type: str
+        default: "{{ pve_ceph_mon_group }}"
+        description: Inventory group holding the Ceph managers.
+      pve_ceph_mds_group:
+        type: str
+        default: "{{ pve_group }}"
+        description: Inventory group holding the Ceph MDS servers.
+      pve_ceph_network:
+        type: str
+        default: >-
+          {{ (ansible_facts['default_ipv4'].network + '/' + ansible_facts['default_ipv4'].netmask) |
+            ansible.utils.ipaddr('net') }}
+        description: Public Ceph network in CIDR notation, passed to C(pveceph init --network) and used to select monitor addresses for CephFS mounts.
+      pve_ceph_cluster_network:
+        type: str
+        description: Separate network for Ceph cluster replication, passed to C(pveceph init --cluster-network).
+      pve_ceph_osds:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - OSD definitions to create on unprovisioned devices.
+          - Each entry has C(device), optional C(crush.device.class), C(encrypted), C(block.db), and C(block.wal).
+      pve_ceph_pools:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Pools to create through C(pveceph pool create).
+          - Each entry has C(name) and optional C(storage), C(application), C(rule), C(autoscale_mode), C(pgs), C(size),
+            C(min_size), C(protection_strategy), C(k), and C(m).
+          - Erasure-coding requires C(k) and C(m) to be positive integers.
+      pve_ceph_fs:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Ceph filesystems to create through C(pveceph fs create).
+          - Each entry has C(name) and C(pgs), plus optional C(storage), C(rule), and C(mountpoint).
+          - C(storage) defaults to false internally and produces C(--add-storage 0) when omitted.
+          - Defining C(mountpoint) creates a client key and mounts the filesystem; all monitors must be in the current play batch with facts gathered.
+      pve_ceph_crush_rules:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - CRUSH rules to create or tune.
+          - Each entry has C(name) and optional C(type), C(class), C(min_size), and C(max_size).
+      pve_no_log:
+        type: bool
+        default: true
+        description: Hide sensitive task output, including CephFS keys, from logs.

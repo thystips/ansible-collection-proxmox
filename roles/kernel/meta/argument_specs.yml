@@ -1,0 +1,91 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration
+    description:
+      - Manage Proxmox VE kernel updates, kernel modules, the HA watchdog, and ZFS kernel configuration.
+      - Also cleans up kernel command line and modprobe configuration used for PCIe passthrough; creating that configuration belongs to the pcie role.
+    options:
+      pve_reboot_on_kernel_update:
+        type: bool
+        default: false
+        description: Reboot the node when a newer PVE kernel is installed.
+      pve_reboot_on_kernel_update_delay:
+        type: int
+        default: 60
+        description: Pre-reboot and post-reboot delay in seconds for the kernel-update reboot.
+      pve_remove_old_kernels:
+        type: bool
+        default: true
+        description: Remove old Debian/PVE kernel packages.
+      pve_watchdog:
+        type: str
+        default: none
+        description:
+          - PVE HA Manager watchdog driver.
+          - Accepted values are C(none), C(softdog), C(ipmi), C(i6300esb), and C(iTCO_wdt).
+          - C(none) stops C(watchdog-mux) and unloads C(softdog); it is refused while PVE HA services are running.
+      pve_watchdog_ipmi_action:
+        type: str
+        default: power_cycle
+        description: C(action) parameter of the C(ipmi_watchdog) kernel module.
+      pve_watchdog_ipmi_timeout:
+        type: int
+        default: 10
+        description: C(timeout) parameter of the C(ipmi_watchdog) kernel module.
+      pve_zfs_enabled:
+        type: bool
+        default: no
+        description: Load the ZFS module and write its modprobe configuration.
+      pve_zfs_options:
+        type: str
+        description: Parameters to pass to the ZFS kernel module.
+      pve_zfs_zed_email:
+        type: str
+        description: Email address for ZFS event daemon notifications.
+      pve_pcie_passthrough_enabled:
+        type: raw
+        default: false
+        description: Preserve VFIO/IOMMU kernel module configuration during cleanup; C(false) removes it, and creating it belongs to the pcie role; null/unset keeps passthrough disabled for backward compatibility.
+      pve_iommu_passthrough_mode:
+        type: bool
+        default: false
+        description: Reflects configured C(iommu=pt) passthrough mode; keeps the managed IOMMU GRUB block during cleanup when set. The managed block is also retained on Intel CPUs.
+      pve_iommu_unsafe_interrupts:
+        type: bool
+        default: false
+        description: Reflects configured unsafe IOMMU interrupts; keeps C(iommu_unsafe_interrupts.conf) during cleanup when set.
+      pve_mediated_devices_enabled:
+        type: bool
+        default: false
+        description: Reflects configured GVT-g mediated devices; keeps GVT-g GRUB options and C(/etc/modules) entries during cleanup when set.
+      pve_pcie_ovmf_enabled:
+        type: bool
+        default: false
+        description: Reflects configured OVMF VGA disabling; keeps C(vfio.conf) during cleanup when set.
+      pve_pci_device_ids:
+        type: list
+        elements: dict
+        default: []
+        description: Configured PCI device IDs for C(vfio-pci); keeps GRUB and C(vfio.conf) entries during cleanup when non-empty; each item requires an C(id) key.
+      pve_vfio_blacklist_drivers:
+        type: list
+        elements: dict
+        default: []
+        description: Configured host drivers blacklisted for VFIO; keeps C(vfio.conf) and C(blacklist.conf) entries during cleanup when non-empty; each item requires a C(name) key.
+      pve_pcie_ignore_msrs:
+        type: bool
+        default: false
+        description: Reflects configured C(kvm ignore_msrs); contributes to keeping C(kvm.conf) during cleanup.
+      pve_pcie_report_msrs:
+        type: bool
+        default: true
+        description: Reflects C(kvm report_ignored_msrs) configuration; keeps C(kvm.conf) during cleanup when disabled or C(pve_pcie_ignore_msrs) is set.
+      pve_cluster_enabled:
+        type: bool
+        default: no
+        description: Throttle kernel-update reboots across the cluster.
+      pve_hooks:
+        type: dict
+        default: {}
+        description: Optional hooks; C(zfs_post_install) runs after ZFS configuration.

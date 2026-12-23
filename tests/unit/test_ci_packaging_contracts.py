@@ -724,6 +724,8 @@ class CiPackagingContractsTest(unittest.TestCase):
                 "LICENSE-APACHE",
                 "LICENSE_IMPORTS",
                 "README.md",
+            ] + [
+                "roles/%s/meta/argument_specs.yml" % role for role in ROLES
             ]:
                 self.assertIn(rel, names)
 

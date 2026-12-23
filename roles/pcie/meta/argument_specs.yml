@@ -1,0 +1,47 @@
+---
+argument_specs:
+  main:
+    short_description: Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts
+    description:
+      - Configure VFIO and IOMMU kernel command-line arguments, modprobe options, driver blacklists,
+        KVM MSR handling, unsafe interrupt remapping, required modules, and GVT-g mediated devices.
+      - The role exits without changing files unless C(pve_pcie_passthrough_enabled) is C(true).
+    options:
+      pve_pcie_passthrough_enabled:
+        type: raw
+        default: false
+        description: Enable PCIe passthrough configuration; null/unset disables the role for backward compatibility.
+      pve_iommu_passthrough_mode:
+        type: bool
+        default: false
+        description: Add C(iommu=pt) (passthrough mode) to the kernel command line.
+      pve_iommu_unsafe_interrupts:
+        type: bool
+        default: false
+        description: Allow unsafe interrupt remapping (C(allow_unsafe_interrupts=1)).
+      pve_mediated_devices_enabled:
+        type: bool
+        default: false
+        description: Enable GVT-g mediated devices (iGVT-g kernel options and C(kvmgt)/C(mdev) modules).
+      pve_pcie_ovmf_enabled:
+        type: bool
+        default: false
+        description: Disable VGA arbitration for OVMF/UEFI guests (C(disable_vga=1)).
+      pve_pci_device_ids:
+        type: list
+        elements: dict
+        default: []
+        description: PCI device IDs to bind to C(vfio-pci); each item requires an C(id) key.
+      pve_vfio_blacklist_drivers:
+        type: list
+        elements: dict
+        default: []
+        description: Host drivers to blacklist in favor of C(vfio-pci); each item requires a C(name) key.
+      pve_pcie_ignore_msrs:
+        type: bool
+        default: false
+        description: Set C(ignore_msrs=1) for C(kvm).
+      pve_pcie_report_msrs:
+        type: bool
+        default: true
+        description: Report ignored MSRs (C(report_ignored_msrs=0) when disabled).

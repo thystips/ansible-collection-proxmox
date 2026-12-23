@@ -1,0 +1,19 @@
+---
+argument_specs:
+  main:
+    short_description: Install the PVE TLS certificate and private key for pveproxy
+    description:
+      - Stage the TLS private key and certificate chain in C(/etc/ssl), verify that the key matches the certificate,
+        and install both files in C(/etc/pve/local) for C(pveproxy).
+      - The role exits without changing files unless both the private key and certificate are defined and non-empty.
+    options:
+      pve_ssl_private_key:
+        type: str
+        description: Contents of the TLS private key.
+      pve_ssl_certificate:
+        type: str
+        description: Contents of the TLS certificate chain.
+      pve_no_log:
+        type: bool
+        default: true
+        description: Hide task output so key material does not leak into logs.
