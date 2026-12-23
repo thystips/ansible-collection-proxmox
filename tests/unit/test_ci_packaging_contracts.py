@@ -388,14 +388,14 @@ class CiPackagingContractsTest(unittest.TestCase):
                 "init-fail-on-error": True,
                 "artifact-upload": "${{ github.event_name != 'pull_request' }}",
                 "extra-collections": (
-                    '"ansible.posix:>=2.2.2,<3" '
-                    '"community.general:>=14.0.1,<15" '
-                    '"ansible.utils:>=6.1.1,<7"'
+                    "ansible.posix:>=2.2.2,<3 "
+                    "community.general:>=14.0.1,<15 "
+                    "ansible.utils:>=6.1.1,<7"
                 ),
                 "intersphinx-links": "jinja2:https://jinja.palletsprojects.com/",
             },
         )
-        tokens = shlex.split(build["with"]["extra-collections"])
+        tokens = build["with"]["extra-collections"].split()
         for name, spec in GALAXY_DEPENDENCIES.items():
             self.assertIn("%s:%s" % (name, spec), tokens)
 
@@ -408,7 +408,9 @@ class CiPackagingContractsTest(unittest.TestCase):
         )
         self.assertEqual(
             publish["if"],
-            "github.event_name != 'pull_request' && github.repository == 'thystips/ansible-collection-proxmox'",
+            "github.event_name != 'pull_request' && "
+            "github.repository == 'thystips/ansible-collection-proxmox' && "
+            "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))",
         )
         self.assertEqual(
             publish["with"],
