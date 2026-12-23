@@ -1,0 +1,55 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups
+    description:
+      - Run pre-install assertions, configure root SSH key exchange and SSH client/server options between cluster hosts,
+        and manage C(/etc/hosts) entries for cluster peers.
+      - Create or join a Proxmox VE cluster through C(pvecm), with optional corosync link addresses and priorities,
+        and create or update HA groups through C(ha-manager).
+      - The pre-install and cluster-configuration phases can also be run separately with C(tasks_from).
+    options:
+      pve_group:
+        type: str
+        default: proxmox
+        description: Inventory group containing the Proxmox VE hosts.
+      pve_cluster_enabled:
+        type: bool
+        default: no
+        description: Whether the hosts form a Proxmox VE cluster.
+      pve_cluster_clustername:
+        type: str
+        default: "{{ pve_group }}"
+        description: Name of the cluster to create. An existing cluster's name cannot be changed.
+      pve_cluster_ha_groups:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - HA groups to create or update through C(ha-manager) on the initialization node.
+          - Each entry has C(name), optional C(comment), C(nodes), C(nofailback), and C(restricted).
+      pve_manage_hosts_enabled:
+        type: bool
+        default: yes
+        description: Manage C(/etc/hosts) entries for cluster hosts.
+      pve_cluster_addr0:
+        type: str
+        default: "{{ ansible_facts['default_ipv4'].address | default(ansible_facts['default_ipv6'].address | default('')) }}"
+        description: Primary corosync link address, defaulting to the default IPv4 or IPv6 address.
+      pve_cluster_addr1:
+        type: str
+        description: Secondary corosync link address or hostname.
+      pve_cluster_addr0_priority:
+        type: int
+        description: Priority of corosync link 0.
+      pve_cluster_addr1_priority:
+        type: int
+        description: Priority of corosync link 1.
+      pve_ssh_port:
+        type: int
+        default: 22
+        description: SSH port used between cluster hosts.
+      pve_manage_ssh:
+        type: bool
+        default: true
+        description: Configure root SSH key exchange and SSH client/server settings between cluster hosts.

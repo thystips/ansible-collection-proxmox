@@ -1,0 +1,42 @@
+---
+argument_specs:
+  main:
+    short_description: Install Proxmox VE packages and configure installation options
+    description:
+      - Load distribution variables and package facts, configure the Proxmox VE repositories,
+        install Proxmox VE and related packages, and optionally pin the default kernel.
+      - Run system upgrades and repository-triggered C(dist-upgrade) operations, remove C(os-prober),
+        and remove the web UI subscription warning.
+    options:
+      pve_run_system_upgrades:
+        type: bool
+        default: false
+        description: Run a full C(apt-get dist-upgrade) before installing Proxmox VE packages.
+      pve_run_proxmox_upgrades:
+        type: bool
+        default: true
+        description: Install Proxmox VE packages with state C(latest) instead of C(present).
+      pve_remove_subscription_warning:
+        type: bool
+        default: true
+        description: Remove the subscription check wrapper function from the Proxmox VE web UI.
+      pve_extra_packages:
+        type: list
+        elements: str
+        default: []
+        description: Additional packages to install with Proxmox VE.
+      pve_default_kernel_version:
+        type: str
+        description: Version used to pin C(proxmox-default-kernel) through APT preferences; unset removes the pin.
+      pve_zfs_enabled:
+        type: bool
+        default: no
+        description: Install ZFS packages (C(zfsutils-linux), C(zfs-initramfs), and C(zfs-zed)).
+      pve_ceph_enabled:
+        type: bool
+        default: false
+        description: Install Ceph packages and enable the Ceph repository through the repository role.
+      pve_cluster_addr0:
+        type: str
+        default: "{{ ansible_facts['default_ipv4'].address | default(ansible_facts['default_ipv6'].address | default('')) }}"
+        description: Primary cluster address exposed as a host fact and used by cluster configuration.

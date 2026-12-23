@@ -1,0 +1,118 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers
+    description:
+      - Configure Proxmox VE through its API and C(/etc/pve) configuration files.
+      - Manage pools, roles, groups, users, API tokens, ACLs, authentication realms, ZFS volumes,
+        storage definitions, C(datacenter.cfg), and metric servers.
+      - On a cluster, mutating tasks run on a single elected configuration node.
+    options:
+      pve_group:
+        type: str
+        default: proxmox
+        description: Inventory group containing the Proxmox VE hosts.
+      pve_cluster_enabled:
+        type: bool
+        default: no
+        description: Whether the hosts form a Proxmox VE cluster.
+      pve_cluster_clustername:
+        type: str
+        default: "{{ pve_group }}"
+        description: Expected cluster name used to detect membership and elect the configuration node.
+      pve_datacenter_cfg:
+        type: dict
+        default: {}
+        description:
+          - "Key/value options written as C(key: value) lines to C(/etc/pve/datacenter.cfg)."
+          - Any option accepted by Proxmox VE's C(datacenter.cfg) format can be used.
+      pve_domains_cfg:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Authentication realms written to C(/etc/pve/domains.cfg).
+          - Each entry has C(name), C(type), and an C(attributes) mapping written as realm attributes.
+          - PAM, PVE, LDAP, and Active Directory realms are supported; LDAP/AD attributes such as C(bind_password)
+            are supported, with C(bind_password) stored separately in C(/etc/pve/priv/realm/<name>.pw) with mode 0600.
+          - For LDAP/AD realms, set C(sync) to true to run C(pveum realm sync) after writing the configuration;
+            C(sync_extra_opts) optionally adds arguments to that command.
+      pve_pools:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Pools to create, update, or remove.
+          - Each entry has C(name), optional C(state), and optional C(comment).
+      pve_roles:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Roles to create, update, or remove.
+          - Each entry has C(name), C(privileges) as a list of privilege names, and optional C(state).
+      pve_groups:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Groups to create, update, or remove.
+          - Each entry has C(name), optional C(state), and optional C(comment).
+      pve_users:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - User accounts to create, update, or remove.
+          - Each entry has C(name), optional C(state), C(enable), C(groups), C(comment), C(email), C(firstname),
+            C(lastname), C(password), and C(expire). C(password) applies only when creating a user.
+      pve_user_tokens:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - API tokens to create, update, or remove.
+          - Each entry has C(userid), C(tokenid), optional C(state), C(comment), C(expire), and C(privsep).
+          - Secrets are returned by Proxmox VE only when a token is created; they are exposed in the
+            C(pve_user_token_secrets) fact keyed by full token ID on the creating host. Existing tokens cannot
+            have their secret retrieved or rotated by this role.
+      pve_acls:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - ACL entries to create or remove.
+          - Each entry has C(path), C(roles), optional C(state), C(groups), C(users), and C(tokens).
+      pve_storages:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Storage definitions to configure, plus root datasets for C(zfspool) entries.
+          - Each entry has C(name) and C(type), with optional C(state), C(content), C(disable), C(nodes), C(datastore),
+            C(encryption_key), C(fingerprint), C(master_pubkey), C(password), C(path), C(username), C(pool),
+            C(data_pool), C(monhost), C(maxfiles), C(prune_backups), C(krbd), C(server), C(export), C(options),
+            C(vgname), C(thinpool), C(sparse), C(blocksize), C(namespace), C(domain), C(subdir), C(share), C(shared),
+            C(create_subdirs), C(is_mountpoint), and C(snapshot_as_volume_chain).
+          - C(zfspool) entries also create the configured root dataset in an existing ZFS pool; the zpool on disk
+            must already exist. C(password) and C(encryption_key) are sent only when a storage is created.
+      pve_zfs_create_volumes:
+        type: list
+        elements: raw
+        default: []
+        description:
+          - Additional ZFS volumes to create.
+          - Each item is either a dataset name or a mapping with C(name), optional C(state), and optional C(nodes).
+      pve_metric_servers:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Graphite or InfluxDB metric servers to configure.
+          - Each entry has C(id) and C(server), with optional C(state), C(type), C(port), C(protocol), C(disable),
+            C(organization), C(bucket), C(token), C(force_token), C(path), C(api_path_prefix), C(timeout),
+            C(max_body_size), C(mtu), and C(verify_certificate).
+      pve_no_log:
+        type: bool
+        default: true
+        description: Hide task output that may contain credentials, including storage, realm, user, token, and metric server values.
