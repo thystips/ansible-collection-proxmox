@@ -1,0 +1,803 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="2.30.0" name="antsibull-docs" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings &mdash; Ansible collections  documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=41de9001" />
+      <link rel="stylesheet" type="text/css" href="_static/css/ansible.css?v=b54c304f" />
+      <link rel="stylesheet" type="text/css" href="_static/antsibull-minimal.css" />
+      <link rel="stylesheet" type="text/css" href="_static/css/rtd-ethical-ads.css?v=289b023e" />
+
+  
+    <link rel="shortcut icon" href="_static/images/Ansible-Mark-RGB_Black.png"/>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=7f41d439"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers" href="pve_role.html" />
+    <link rel="prev" title="thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts" href="pcie_role.html" /><!-- extra head elements for Ansible beyond RTD Sphinx Theme -->
+
+
+
+
+</head>
+
+<body class="wy-body-for-nav"><!-- extra body elements for Ansible beyond RTD Sphinx Theme -->
+
+<div class="DocSite-globalNav ansibleNav">
+  <ul>
+    <li><a href="https://www.ansible.com/blog" target="_blank">Blog</a></li>
+    <li><a href="https://forum.ansible.com/" target="_blank">Ansible community forum</a></li>
+    <li><a href="https://docs.ansible.com/" target="_blank">Documentation</a></li>
+  </ul>
+</div>
+
+<a class="DocSite-nav" href="/" style="padding-bottom: 30px;">
+
+  <img class="DocSiteNav-logo"
+    src="_static/images/Ansible-Mark-RGB_White.png"
+    alt="Ansible Logo">
+  <div class="DocSiteNav-title">Ansible Collections Documentation</div>
+</a>
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Ansible collections
+          </a><!--- Based on https://github.com/rtfd/sphinx_rtd_theme/pull/438/files -->
+
+<div class="version">
+  
+    
+  
+</div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <label class="sr-only" for="q">Search docs:</label>
+    <input type="text" class="st-default-search-input" id="q" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+  
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="collect_kernel_info_module.html">thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_acl_module.html">thystips.proxmox.proxmox_acl module – Manages the Access Control List in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_group_module.html">thystips.proxmox.proxmox_group module – Manages groups in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_metric_server_module.html">thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_pool_module.html">thystips.proxmox.proxmox_pool module – Manages pools in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_query_module.html">thystips.proxmox.proxmox_query module – Uses pvesh to query Proxmox API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role_module.html">thystips.proxmox.proxmox_role module – Manages roles in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_storage_module.html">thystips.proxmox.proxmox_storage module – Manages the storage in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_module.html">thystips.proxmox.proxmox_user module – Manages user accounts in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_token_module.html">thystips.proxmox.proxmox_user_token module – Manages user API tokens in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_ceph_volume_module.html">thystips.proxmox.pve_ceph_volume module – Query ceph OSDs with ceph-volume</a></li>
+</ul>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="ceph_role.html">thystips.proxmox.ceph role – Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cluster_role.html">thystips.proxmox.cluster role – Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install_role.html">thystips.proxmox.install role – Install Proxmox VE packages and configure installation options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel_role.html">thystips.proxmox.kernel role – Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pcie_role.html">thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#entry-point-main-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#synopsis">Synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#parameters">Parameters</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#collection-links">Collection links</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="pve_role.html">thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repository_role.html">thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ssl_role.html">thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy</a></li>
+</ul>
+<!-- extra nav elements for Ansible beyond RTD Sphinx Theme -->
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Ansible collections</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+
+  
+           <div itemprop="articleBody">
+             
+  <span class="target" id="ansible-collections-thystips-proxmox-proxmox-role"></span><section id="thystips-proxmox-proxmox-role-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings">
+<h1>thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings<a class="headerlink" href="#thystips-proxmox-proxmox-role-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings" title="Link to this heading"></a></h1>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This role is part of the <a class="reference external" href="https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/">thystips.proxmox collection</a> (version 0.0.1-alpha.1).</p>
+<p>It is not included in <code class="docutils literal notranslate"><span class="pre">ansible-core</span></code>.
+To check whether it is installed, run <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">list</span></code>.</p>
+<p>To install it use: <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">install</span> <span class="pre">thystips.proxmox</span></code>.</p>
+<p>To use it in a playbook, specify: <code class="code docutils literal notranslate"><span class="pre">thystips.proxmox.proxmox</span></code>.</p>
+</div>
+<nav class="contents local" id="contents">
+<ul class="simple">
+<li><p><a class="reference internal" href="#entry-point-main-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings" id="id1">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a></p>
+<ul>
+<li><p><a class="reference internal" href="#synopsis" id="id2">Synopsis</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id3">Parameters</a></p></li>
+</ul>
+</li>
+</ul>
+</nav>
+<span class="target" id="ansible-collections-thystips-proxmox-proxmox-role-entrypoint-main"></span><section id="entry-point-main-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings">
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a><a class="headerlink" href="#entry-point-main-install-and-configure-proxmox-ve-and-its-cluster-ceph-pcie-passthrough-and-access-settings" title="Link to this heading"></a></h2>
+<section id="synopsis">
+<h3><a class="toc-backref" href="#id2" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Install Proxmox VE on Debian and orchestrate the collection sub-roles for repositories, installation, clustering, kernel, PCIe passthrough, Ceph, PVE access and storage, and TLS certificates.</p></li>
+<li><p>Manage single-node installations and clusters with the documented <code class="docutils literal notranslate"><span class="pre">pve_*</span></code> variables.</p></li>
+</ul>
+</section>
+<section id="parameters">
+<h3><a class="toc-backref" href="#id3" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<table class="longtable ansible-option-table docutils align-default" style="width: 100%">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Comments</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--interfaces_template"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-interfaces-template"><strong>interfaces_template</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--interfaces_template" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Jinja2 template path used to configure <code class="docutils literal notranslate"><span class="pre">/etc/network/interfaces</span></code>. Leave undefined to skip network management.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_acls"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-acls"><strong>pve_acls</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_acls" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>ACL entries to create or remove, with <code class="docutils literal notranslate"><span class="pre">path</span></code>, <code class="docutils literal notranslate"><span class="pre">roles</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">groups</span></code>, <code class="docutils literal notranslate"><span class="pre">users</span></code>, and <code class="docutils literal notranslate"><span class="pre">tokens</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_cluster_network"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-cluster-network"><strong>pve_ceph_cluster_network</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_cluster_network" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Separate network for Ceph cluster replication, passed to <code class="docutils literal notranslate"><span class="pre">pveceph</span> <span class="pre">init</span> <span class="pre">--cluster-network</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_crush_rules"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-crush-rules"><strong>pve_ceph_crush_rules</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_crush_rules" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>CRUSH rules to create or tune, with <code class="docutils literal notranslate"><span class="pre">name</span></code> and optional <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">min_size</span></code>, and <code class="docutils literal notranslate"><span class="pre">max_size</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-enabled"><strong>pve_ceph_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Install and configure Ceph packages and Ceph configuration.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_fs"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-fs"><strong>pve_ceph_fs</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_fs" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>CephFS filesystems to create, with <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">storage</span></code>, <code class="docutils literal notranslate"><span class="pre">pgs</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">rule</span></code> and <code class="docutils literal notranslate"><span class="pre">mountpoint</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_mds_group"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-mds-group"><strong>pve_ceph_mds_group</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_mds_group" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Inventory group holding the Ceph metadata servers.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">pve_group</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_mgr_group"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-mgr-group"><strong>pve_ceph_mgr_group</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_mgr_group" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Inventory group holding the Ceph managers.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">pve_ceph_mon_group</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_mon_group"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-mon-group"><strong>pve_ceph_mon_group</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_mon_group" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Inventory group holding the Ceph monitors.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">pve_group</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_network"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-network"><strong>pve_ceph_network</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_network" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Public Ceph network (CIDR), passed to <code class="docutils literal notranslate"><span class="pre">pveceph</span> <span class="pre">init</span> <span class="pre">--network</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">(ansible_facts['default_ipv4'].network</span> <span class="pre">+</span> <span class="pre">'/'</span> <span class="pre">+</span> <span class="pre">ansible_facts['default_ipv4'].netmask)</span> <span class="pre">|\n</span>&#160; <span class="pre">ansible.utils.ipaddr('net')</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_nodes"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-nodes"><strong>pve_ceph_nodes</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_nodes" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Inventory group on which Ceph is configured.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">pve_group</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_osds"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-osds"><strong>pve_ceph_osds</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_osds" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>OSD definitions with <code class="docutils literal notranslate"><span class="pre">device</span></code> and optional <code class="docutils literal notranslate"><span class="pre">crush.device.class</span></code>, <code class="docutils literal notranslate"><span class="pre">encrypted</span></code>, <code class="docutils literal notranslate"><span class="pre">block.db</span></code>, and <code class="docutils literal notranslate"><span class="pre">block.wal</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_pools"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-pools"><strong>pve_ceph_pools</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_pools" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Ceph pools to create, with replication or erasure-coding options.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_repository"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-repository"><strong>pve_ceph_repository</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_repository" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Ceph deb822 repository definition with <code class="docutils literal notranslate"><span class="pre">uris</span></code>, <code class="docutils literal notranslate"><span class="pre">suites</span></code>, <code class="docutils literal notranslate"><span class="pre">components</span></code>, <code class="docutils literal notranslate"><span class="pre">signed_by</span></code>, and <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">components</span></code> may be a string or a list of components.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{&quot;components&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">pve_ceph_debian_component</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;key&quot;:</span> <span class="pre">&quot;proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;signed_by&quot;:</span> <span class="pre">&quot;/etc/apt/trusted.gpg.d/proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;suites&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;uris&quot;:</span> <span class="pre">&quot;http://download.proxmox.com/debian/ceph-{{</span> <span class="pre">pve_ceph_default_version</span> <span class="pre">}}&quot;}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_repository_line"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ceph-repository-line"><strong>pve_ceph_repository_line</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_repository_line" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Legacy one-line APT source, converted to <code class="docutils literal notranslate"><span class="pre">pve_ceph_repository</span></code> format. Takes precedence over <code class="docutils literal notranslate"><span class="pre">pve_ceph_repository</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_addr0"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-addr0"><strong>pve_cluster_addr0</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_addr0" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Primary corosync link address.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">ansible_facts['default_ipv4'].address</span> <span class="pre">|</span> <span class="pre">default(ansible_facts['default_ipv6'].address</span> <span class="pre">|</span> <span class="pre">default(''))</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_addr0_priority"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-addr0-priority"><strong>pve_cluster_addr0_priority</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_addr0_priority" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Priority of corosync link 0.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_addr1"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-addr1"><strong>pve_cluster_addr1</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_addr1" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Secondary corosync link address or hostname.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_addr1_priority"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-addr1-priority"><strong>pve_cluster_addr1_priority</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_addr1_priority" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Priority of corosync link 1.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_clustername"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-clustername"><strong>pve_cluster_clustername</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_clustername" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Name of the cluster to create. An existing cluster’s name cannot be changed.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;{{</span> <span class="pre">pve_group</span> <span class="pre">}}&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-enabled"><strong>pve_cluster_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Configure the hosts as a Proxmox VE cluster.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_cluster_ha_groups"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-cluster-ha-groups"><strong>pve_cluster_ha_groups</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_cluster_ha_groups" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>HA groups to create or update on the cluster.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_datacenter_cfg"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-datacenter-cfg"><strong>pve_datacenter_cfg</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_datacenter_cfg" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Key/value options written as <code class="docutils literal notranslate"><span class="pre">key:</span> <span class="pre">value</span></code> lines to <code class="docutils literal notranslate"><span class="pre">/etc/pve/datacenter.cfg</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_default_kernel_version"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-default-kernel-version"><strong>pve_default_kernel_version</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_default_kernel_version" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Version to pin <code class="docutils literal notranslate"><span class="pre">proxmox-default-kernel</span></code> to via APT preferences.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_domains_cfg"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-domains-cfg"><strong>pve_domains_cfg</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_domains_cfg" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Authentication realms written to <code class="docutils literal notranslate"><span class="pre">/etc/pve/domains.cfg</span></code>.</p>
+<p>Each entry has <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, and an <code class="docutils literal notranslate"><span class="pre">attributes</span></code> mapping. PAM, PVE, LDAP, and Active Directory realms are supported.</p>
+<p>LDAP/AD realms support <code class="docutils literal notranslate"><span class="pre">sync</span></code> to run <code class="docutils literal notranslate"><span class="pre">pveum</span> <span class="pre">realm</span> <span class="pre">sync</span></code> after writing the configuration and <code class="docutils literal notranslate"><span class="pre">sync_extra_opts</span></code> for extra arguments.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_extra_packages"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-extra-packages"><strong>pve_extra_packages</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_extra_packages" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Extra packages to install alongside Proxmox VE.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_group"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-group"><strong>pve_group</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_group" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Inventory group containing the Proxmox VE hosts.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;proxmox&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_groups"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-groups"><strong>pve_groups</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_groups" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Groups to create, update, or remove, with <code class="docutils literal notranslate"><span class="pre">name</span></code> and optional <code class="docutils literal notranslate"><span class="pre">state</span></code> and <code class="docutils literal notranslate"><span class="pre">comment</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_hooks"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-hooks"><strong>pve_hooks</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_hooks" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Optional hooks; <code class="docutils literal notranslate"><span class="pre">zfs_post_install</span></code> runs after ZFS configuration.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_iommu_passthrough_mode"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-iommu-passthrough-mode"><strong>pve_iommu_passthrough_mode</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_iommu_passthrough_mode" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Add <code class="docutils literal notranslate"><span class="pre">iommu=pt</span></code> (passthrough mode) to the kernel command line.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_iommu_unsafe_interrupts"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-iommu-unsafe-interrupts"><strong>pve_iommu_unsafe_interrupts</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_iommu_unsafe_interrupts" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Allow unsafe interrupt remapping (<code class="docutils literal notranslate"><span class="pre">allow_unsafe_interrupts=1</span></code>).</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_manage_hosts_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-manage-hosts-enabled"><strong>pve_manage_hosts_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_manage_hosts_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Manage <code class="docutils literal notranslate"><span class="pre">/etc/hosts</span></code> entries for cluster hosts.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_manage_ssh"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-manage-ssh"><strong>pve_manage_ssh</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_manage_ssh" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Manage root SSH key exchange and SSH server configuration between cluster hosts.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_mediated_devices_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-mediated-devices-enabled"><strong>pve_mediated_devices_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_mediated_devices_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Enable GVT-g mediated devices.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_metric_servers"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-metric-servers"><strong>pve_metric_servers</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_metric_servers" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Graphite or InfluxDB metric servers to configure.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_no_log"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-no-log"><strong>pve_no_log</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_no_log" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Hide sensitive task output, including credentials and key material, from logs.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pci_device_ids"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pci-device-ids"><strong>pve_pci_device_ids</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pci_device_ids" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>PCI device IDs to bind to <code class="docutils literal notranslate"><span class="pre">vfio-pci</span></code>; each item requires an <code class="docutils literal notranslate"><span class="pre">id</span></code> key.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pcie_ignore_msrs"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pcie-ignore-msrs"><strong>pve_pcie_ignore_msrs</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pcie_ignore_msrs" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Set <code class="docutils literal notranslate"><span class="pre">ignore_msrs=1</span></code> for <code class="docutils literal notranslate"><span class="pre">kvm</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pcie_ovmf_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pcie-ovmf-enabled"><strong>pve_pcie_ovmf_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pcie_ovmf_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Disable VGA arbitration for OVMF/UEFI guests (<code class="docutils literal notranslate"><span class="pre">disable_vga=1</span></code>).</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pcie_passthrough_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pcie-passthrough-enabled"><strong>pve_pcie_passthrough_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pcie_passthrough_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">any</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Enable PCIe passthrough configuration. Required for all other PCIe passthrough options. Null or unset disables passthrough for backward compatibility.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">false</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pcie_report_msrs"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pcie-report-msrs"><strong>pve_pcie_report_msrs</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pcie_report_msrs" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Report ignored MSRs for <code class="docutils literal notranslate"><span class="pre">kvm</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_pools"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-pools"><strong>pve_pools</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_pools" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Pools to create, update, or remove, with <code class="docutils literal notranslate"><span class="pre">name</span></code> and optional <code class="docutils literal notranslate"><span class="pre">state</span></code> and <code class="docutils literal notranslate"><span class="pre">comment</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_reboot_on_kernel_update"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-reboot-on-kernel-update"><strong>pve_reboot_on_kernel_update</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_reboot_on_kernel_update" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Reboot the node when a newer PVE kernel is installed.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_reboot_on_kernel_update_delay"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-reboot-on-kernel-update-delay"><strong>pve_reboot_on_kernel_update_delay</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_reboot_on_kernel_update_delay" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Pre-reboot and post-reboot delay in seconds for the kernel-update reboot.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">60</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_remove_old_kernels"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-remove-old-kernels"><strong>pve_remove_old_kernels</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_remove_old_kernels" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Remove old Debian and PVE kernel packages.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_remove_subscription_warning"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-remove-subscription-warning"><strong>pve_remove_subscription_warning</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_remove_subscription_warning" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Remove the subscription warning in the Proxmox VE web UI.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_repository"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-repository"><strong>pve_repository</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_repository" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>PVE deb822 repository definition with <code class="docutils literal notranslate"><span class="pre">uris</span></code>, <code class="docutils literal notranslate"><span class="pre">suites</span></code>, <code class="docutils literal notranslate"><span class="pre">components</span></code>, <code class="docutils literal notranslate"><span class="pre">signed_by</span></code>, and <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">components</span></code> may be a string or a list of components.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{&quot;components&quot;:</span> <span class="pre">&quot;pve-no-subscription&quot;,</span> <span class="pre">&quot;key&quot;:</span> <span class="pre">&quot;proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;signed_by&quot;:</span> <span class="pre">&quot;/etc/apt/trusted.gpg.d/proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;suites&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;uris&quot;:</span> <span class="pre">&quot;http://download.proxmox.com/debian/pve&quot;}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_repository_line"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-repository-line"><strong>pve_repository_line</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_repository_line" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Legacy one-line APT source, converted to <code class="docutils literal notranslate"><span class="pre">pve_repository</span></code> format. Takes precedence over <code class="docutils literal notranslate"><span class="pre">pve_repository</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_roles"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-roles"><strong>pve_roles</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_roles" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Roles to create, update, or remove, with <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">privileges</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">state</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_run_proxmox_upgrades"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-run-proxmox-upgrades"><strong>pve_run_proxmox_upgrades</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_run_proxmox_upgrades" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Install Proxmox VE packages with <code class="docutils literal notranslate"><span class="pre">state=latest</span></code> instead of <code class="docutils literal notranslate"><span class="pre">present</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_run_system_upgrades"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-run-system-upgrades"><strong>pve_run_system_upgrades</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_run_system_upgrades" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Run a full system upgrade before installing Proxmox VE.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ssh_port"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ssh-port"><strong>pve_ssh_port</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ssh_port" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>SSH port used for communication between cluster hosts.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">22</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ssl_certificate"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ssl-certificate"><strong>pve_ssl_certificate</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ssl_certificate" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Contents of the TLS certificate chain for <code class="docutils literal notranslate"><span class="pre">pveproxy</span></code>. Both the key and certificate must be non-empty.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ssl_private_key"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-ssl-private-key"><strong>pve_ssl_private_key</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ssl_private_key" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Contents of the TLS private key for <code class="docutils literal notranslate"><span class="pre">pveproxy</span></code>. Both the key and certificate must be non-empty.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_storages"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-storages"><strong>pve_storages</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_storages" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Storage definitions to configure, with <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, and type-specific options.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_user_tokens"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-user-tokens"><strong>pve_user_tokens</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_user_tokens" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>API tokens to create, update, or remove, with <code class="docutils literal notranslate"><span class="pre">userid</span></code>, <code class="docutils literal notranslate"><span class="pre">tokenid</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">expire</span></code>, and <code class="docutils literal notranslate"><span class="pre">privsep</span></code>.</p>
+<p>Existing tokens only update <code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">expire</span></code>, and <code class="docutils literal notranslate"><span class="pre">privsep</span></code>; their secrets cannot be retrieved or rotated.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_users"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-users"><strong>pve_users</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_users" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>User accounts to create, update, or remove, with <code class="docutils literal notranslate"><span class="pre">name</span></code> and optional <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">enable</span></code>, <code class="docutils literal notranslate"><span class="pre">groups</span></code>, <code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">email</span></code>, <code class="docutils literal notranslate"><span class="pre">firstname</span></code>, <code class="docutils literal notranslate"><span class="pre">lastname</span></code>, <code class="docutils literal notranslate"><span class="pre">password</span></code>, and <code class="docutils literal notranslate"><span class="pre">expire</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_vfio_blacklist_drivers"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-vfio-blacklist-drivers"><strong>pve_vfio_blacklist_drivers</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_vfio_blacklist_drivers" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Host drivers to blacklist in favor of <code class="docutils literal notranslate"><span class="pre">vfio-pci</span></code>; each item requires a <code class="docutils literal notranslate"><span class="pre">name</span></code> key.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_watchdog"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-watchdog"><strong>pve_watchdog</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_watchdog" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>PVE HA Manager watchdog driver.</p>
+<p>Accepted values are <code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">softdog</span></code>, <code class="docutils literal notranslate"><span class="pre">ipmi</span></code>, <code class="docutils literal notranslate"><span class="pre">i6300esb</span></code>, and <code class="docutils literal notranslate"><span class="pre">iTCO_wdt</span></code>. Unsupported values fail during the kernel role’s watchdog cleanup.</p>
+<p><code class="docutils literal notranslate"><span class="pre">none</span></code> stops <code class="docutils literal notranslate"><span class="pre">watchdog-mux</span></code> and unloads <code class="docutils literal notranslate"><span class="pre">softdog</span></code>; it is refused while PVE HA services are running.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_watchdog_ipmi_action"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-watchdog-ipmi-action"><strong>pve_watchdog_ipmi_action</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_watchdog_ipmi_action" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p><code class="docutils literal notranslate"><span class="pre">action</span></code> parameter of the <code class="docutils literal notranslate"><span class="pre">ipmi_watchdog</span></code> kernel module.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;power_cycle&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_watchdog_ipmi_timeout"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-watchdog-ipmi-timeout"><strong>pve_watchdog_ipmi_timeout</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_watchdog_ipmi_timeout" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code> parameter of the <code class="docutils literal notranslate"><span class="pre">ipmi_watchdog</span></code> kernel module.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">10</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_zfs_create_volumes"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-zfs-create-volumes"><strong>pve_zfs_create_volumes</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_zfs_create_volumes" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=any</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Additional ZFS volumes to create.</p>
+<p>Each item is either a dataset name or a mapping with <code class="docutils literal notranslate"><span class="pre">name</span></code>, optional <code class="docutils literal notranslate"><span class="pre">state</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">nodes</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_zfs_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-zfs-enabled"><strong>pve_zfs_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_zfs_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Install and configure ZFS packages and the ZFS kernel module.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_zfs_options"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-zfs-options"><strong>pve_zfs_options</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_zfs_options" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Parameters to pass to the ZFS kernel module on boot and modprobe.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_zfs_zed_email"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-role-parameter-main-pve-zfs-zed-email"><strong>pve_zfs_zed_email</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_zfs_zed_email" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Email address for ZFS event daemon notifications.</p>
+</div></td>
+</tr>
+</tbody>
+</table>
+<section id="collection-links">
+<h4>Collection links<a class="headerlink" href="#collection-links" title="Link to this heading"></a></h4>
+<ul class="ansible-links">
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox/issues" rel="noopener external" target="_blank">Issue Tracker</a></span></li>
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox" rel="noopener external" target="_blank">Repository (Sources)</a></span></li>
+</ul>
+</section>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          
+
+<footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="pcie_role.html" class="btn btn-neutral float-left" title="thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="pve_role.html" class="btn btn-neutral float-right" title="thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright Ansible contributors.</p>
+  </div>
+
+  
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script><!-- extra footer elements for Ansible beyond RTD Sphinx Theme -->
+
+</body>
+</html>
