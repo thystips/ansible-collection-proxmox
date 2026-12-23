@@ -27,7 +27,7 @@ argument_specs:
         default: []
         description:
           - HA groups to create or update through C(ha-manager) on the initialization node.
-          - Each entry requires C(name) and C(nodes); C(nodes) is passed to C(ha-manager groupadd) without a fallback.
+          - C(name) identifies the group; C(nodes) is required when creating it and is passed to C(ha-manager groupadd); updates apply only provided keys.
           - Optional keys are C(comment), C(nofailback), and C(restricted).
       pve_manage_hosts_enabled:
         type: bool

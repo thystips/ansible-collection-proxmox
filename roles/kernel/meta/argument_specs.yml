@@ -50,7 +50,7 @@ argument_specs:
       pve_iommu_passthrough_mode:
         type: bool
         default: false
-        description: Reflects configured C(iommu=pt) passthrough mode; keeps the managed IOMMU GRUB block during cleanup when set.
+        description: Reflects configured C(iommu=pt) passthrough mode; keeps the managed IOMMU GRUB block during cleanup when set. The managed block is also retained on Intel CPUs.
       pve_iommu_unsafe_interrupts:
         type: bool
         default: false

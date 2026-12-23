@@ -16,7 +16,7 @@ argument_specs:
         type: bool
         default: false
         description:
-          - Whether Ceph integration is enabled for the umbrella and repository roles, which use it for inclusion and staging.
+          - Whether Ceph integration is enabled for the umbrella, repository, and install roles, which use it for inclusion, repository configuration, and package staging.
           - The C(ceph) role tasks do not read this flag; running the role directly is not gated by it.
       pve_ceph_nodes:
         type: str
@@ -68,7 +68,7 @@ argument_specs:
         description:
           - Ceph filesystems to create through C(pveceph fs create).
           - Each entry has C(name) and C(pgs), plus optional C(storage), C(rule), and C(mountpoint).
-          - C(storage) defaults to false internally and is omitted from the C(pveceph fs create) command when false.
+          - C(storage) defaults to false internally and produces C(--add-storage 0) when omitted.
           - Defining C(mountpoint) creates a client key and mounts the filesystem; all monitors must be in the current play batch with facts gathered.
       pve_ceph_crush_rules:
         type: list
