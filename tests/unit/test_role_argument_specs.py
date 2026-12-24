@@ -134,6 +134,7 @@ def first_task_details(task, variables):
         "that": args.get("that"),
         "fail_msg": args.get("fail_msg"),
         "conditions": [condition(raw, var) for raw in args.get("that", []) for var in variables],
+        "controls": sorted(key for key in task if key not in ("name", module)),
     }
 
 
@@ -186,6 +187,13 @@ class RoleArgumentSpecsTest(unittest.TestCase):
                 self.assertFalse(NON_PUBLIC_OPTIONS & options)
 
     def test_ceph_defaults_survive_startup_template_with_missing_facts(self):
+        """Render the startup defaults with and without facts, and check the role guards.
+
+        Scope: raw default templating plus the shape of the first task of ceph, repository and proxmox.
+        The netaddr shim only keeps ansible.utils.ipaddr importable in the locked test environment, so
+        this test does not prove that real ceph or proxmox startup passes argument validation; that needs
+        netaddr on the controller and is covered by real ansible-playbook runs.
+        """
         if yaml is None:
             self.skipTest("PyYAML is required")
         from test_role_integrity import FAKE_NETADDR
@@ -250,6 +258,7 @@ class RoleArgumentSpecsTest(unittest.TestCase):
             "that": ["pve_ceph_network | length > 0"],
             "fail_msg": results["first_tasks"]["ceph"]["fail_msg"],
             "conditions": [True, False],
+            "controls": [],
         })
         self.assertIn("pve_ceph_network", results["first_tasks"]["ceph"]["fail_msg"])
         self.assertIn("CIDR", results["first_tasks"]["ceph"]["fail_msg"])
@@ -264,6 +273,7 @@ class RoleArgumentSpecsTest(unittest.TestCase):
                     "that": ["ansible_facts['distribution_release'] | default('') | length > 0"],
                     "fail_msg": results["first_tasks"][role]["fail_msg"],
                     "conditions": [True, False],
+                    "controls": [],
                 })
                 self.assertIn("distribution_release", results["first_tasks"][role]["fail_msg"])
                 self.assertIn("gather_facts", results["first_tasks"][role]["fail_msg"])

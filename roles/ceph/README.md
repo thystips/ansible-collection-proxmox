@@ -36,7 +36,7 @@ drives the installed `pveceph`/`ceph` tooling.
 | `pve_ceph_cluster_network` | string | *(undefined)* | Separate network for cluster replication, passed to `pveceph init --cluster-network` |
 | `pve_ceph_osds` | list | `[]` | OSD definitions (`device`, optional `crush.device.class`, `encrypted`, `block.db`, `block.wal`) |
 | `pve_ceph_pools` | list | `[]` | Pools to create via `pveceph pool create` (supports replication or erasure-coding with `k`/`m`) |
-| `pve_ceph_fs` | list | `[]` | CephFS entries (`name`, `storage` (bool), `pgs`, `rule`, `mountpoint`). Mounts need gathered facts and all monitors in the play batch (no partial `--limit`/`serial`) |
+| `pve_ceph_fs` | list | `[]` | CephFS entries (`name`, `pgs`, optional `storage` (bool), `rule`, `mountpoint`). Mounts need facts and all monitors in the play batch (no partial `--limit`/`serial`) |
 | `pve_ceph_crush_rules` | list | `[]` | CRUSH rules to create/tune (`name`, optional `type`, `class`, `min_size`, `max_size`) |
 | `pve_no_log` | bool | `true` | Hide sensitive output, including CephFS keys, from logs |
 
