@@ -65,8 +65,10 @@ GitHub Actions is the active CI for
 `.github/workflows/ci.yml` runs the collection build (failing on Ansible
 collection warnings), standalone syntax-check of all 9 roles, unit tests, and
 `ansible-test sanity` on `plugins/modules/` and `plugins/module_utils/`.
-`.github/workflows/lint.yml` runs `ansible-lint` (production profile). Both run
-on pull requests and pushes to `main`, and both are reusable through
+`.github/workflows/lint.yml` runs `ansible-lint` (production profile) and
+also lints the changelog with `antsibull-changelog lint` and
+`antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml`.
+Both run on pull requests and pushes to `main`, and both are reusable through
 `workflow_call`.
 
 `.forgejo/workflows/` is removed: Forgejo (`git.thystips.cloud`) is a pull

@@ -155,6 +155,20 @@ class CiPackagingContractsTest(unittest.TestCase):
             "ansible-test sanity plugins/modules/ plugins/module_utils/", sanity_run
         )
 
+    def test_lint_workflow_lints_the_changelog(self):
+        run = _step_run(
+            _steps("lint.yml", "ansible-lint"),
+            "Lint the changelog",
+        )
+        self.assertIn("set -euo pipefail", run)
+        self.assertIn('"antsibull-changelog==0.38.0"', run)
+        self.assertIn("antsibull-changelog lint\n", run)
+        self.assertIn(
+            "antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml\n",
+            run,
+        )
+        self.assertNotIn("${{", run)
+
     def test_galaxy_declares_licenses_and_ships_license_files(self):
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
         self.assertEqual(set(galaxy["license"]), {"GPL-3.0-or-later"})

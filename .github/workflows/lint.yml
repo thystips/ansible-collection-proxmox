@@ -48,3 +48,10 @@ jobs:
         run: |
           ANSIBLE_COLLECTIONS_PATH="${HOME}/colls:${HOME}/.ansible/collections" \
             ansible-lint
+
+      - name: Lint the changelog
+        run: |
+          set -euo pipefail
+          pip install --break-system-packages --ignore-installed "antsibull-changelog==0.38.0"
+          antsibull-changelog lint
+          antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml
