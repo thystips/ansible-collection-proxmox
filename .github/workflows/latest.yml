@@ -3,7 +3,7 @@
 # lane in ci.yml and lint.yml. Non-blocking by design: this workflow is not
 # reusable from galaxy.yml and must never be configured as a required status
 # check, so a red run cannot gate a PR or a release. It never creates branches
-# or pull requests; on failure it opens or updates a single tracking issue.
+# or pull requests; on failure it opens or updates the open tracking issue.
 # Runs on GitHub-hosted ubuntu-latest runners; the job executes in an
 # act-compatible image (node + python3).
 name: latest
@@ -156,12 +156,29 @@ jobs:
                   allow=(422,),
               )
 
-          query = urllib.parse.urlencode(
-              {"state": "open", "labels": label, "per_page": "100"}
-          )
-          _, issues = call("GET", api + "/issues?" + query)
+          def pages(url, params, limit=10):
+              # The repository issues endpoint has no `filter` parameter and
+              # returns every issue, so a tracker or a comment can sit beyond
+              # the first 100 results; walk pages up to a bounded limit.
+              query = urllib.parse.urlencode(dict(params, per_page="100"))
+              for page in range(1, limit + 1):
+                  _, items = call("GET", "%s?%s&page=%d" % (url, query, page))
+                  for item in items:
+                      yield item
+                  if len(items) < 100:
+                      return
+
+
+          run_url = os.environ["RUN_URL"]
           existing = next(
-              (issue for issue in issues if "pull_request" not in issue), None
+              (
+                  issue
+                  for issue in pages(
+                      api + "/issues", {"state": "open", "labels": label}
+                  )
+                  if "pull_request" not in issue
+              ),
+              None,
           )
           body = (
               "The latest stable Ansible lane failed.\n\n"
@@ -169,17 +186,10 @@ jobs:
               % (
                   os.environ["EVENT_NAME"],
                   os.environ["REF_NAME"],
-                  os.environ["RUN_URL"],
+                  run_url,
               )
           )
-          if existing is not None:
-              call(
-                  "POST",
-                  api + "/issues/%s/comments" % existing["number"],
-                  {"body": body},
-              )
-              print("Commented on issue #%s" % existing["number"])
-          else:
+          if existing is None:
               _, issue = call(
                   "POST",
                   api + "/issues",
@@ -190,4 +200,19 @@ jobs:
                   },
               )
               print("Opened issue #%s" % issue["number"])
+          else:
+              number = existing["number"]
+              # Reopen in case a maintainer closed the tracker after the lookup.
+              call("PATCH", api + "/issues/%s" % number, {"state": "open"})
+              # One report per run: a re-run or a lost response must not
+              # duplicate the comment. Token match, so a longer run id that
+              # merely starts with this one cannot hide the report.
+              if any(
+                  run_url in (comment.get("body") or "").split()
+                  for comment in pages(api + "/issues/%s/comments" % number, {})
+              ):
+                  print("Run already reported on issue #%s" % number)
+              else:
+                  call("POST", api + "/issues/%s/comments" % number, {"body": body})
+                  print("Commented on issue #%s" % number)
           PY
