@@ -1,4 +1,12 @@
 ---
+- name: Ensure distribution_release is defined for repository setup
+  ansible.builtin.assert:
+    that:
+      - "ansible_facts['distribution_release'] | default('') | length > 0"
+    fail_msg: >-
+      ansible_facts['distribution_release'] is missing; these roles require gathered
+      facts on a Debian host (run with gather_facts enabled, or set the fact explicitly).
+
 - name: Gather distribution specific variables
   ansible.builtin.include_vars: "debian-{{ ansible_facts['distribution_release'] }}.yml"
 

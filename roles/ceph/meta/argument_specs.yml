@@ -39,9 +39,9 @@ argument_specs:
       pve_ceph_network:
         type: str
         default: >-
-          {{ (ansible_facts['default_ipv4'].network + '/' + ansible_facts['default_ipv4'].netmask) |
-            ansible.utils.ipaddr('net') }}
-        description: Public Ceph network in CIDR notation, passed to C(pveceph init --network) and used to select monitor addresses for CephFS mounts.
+          {{ ((ansible_facts['default_ipv4'].network | default('')) + '/' + (ansible_facts['default_ipv4'].netmask | default(''))) |
+            ansible.utils.ipaddr('net') | default('', true) }}
+        description: Public Ceph network (CIDR) for C(pveceph init --network) and CephFS monitor addresses. Set it explicitly when C(default_ipv4) network and netmask facts are missing.
       pve_ceph_cluster_network:
         type: str
         description: Separate network for Ceph cluster replication, passed to C(pveceph init --cluster-network).

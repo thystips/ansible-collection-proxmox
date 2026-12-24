@@ -15,10 +15,10 @@ argument_specs:
         type: dict
         default:
           uris: http://download.proxmox.com/debian/pve
-          suites: "{{ ansible_facts['distribution_release'] }}"
+          suites: "{{ ansible_facts['distribution_release'] | default('') }}"
           components: pve-no-subscription
-          signed_by: "/etc/apt/trusted.gpg.d/proxmox-release-{{ ansible_facts['distribution_release'] }}.gpg"
-          key: "proxmox-release-{{ ansible_facts['distribution_release'] }}.gpg"
+          signed_by: "/etc/apt/trusted.gpg.d/proxmox-release-{{ ansible_facts['distribution_release'] | default('') }}.gpg"
+          key: "proxmox-release-{{ ansible_facts['distribution_release'] | default('') }}.gpg"
         description:
           - PVE deb822 repository definition with C(uris), C(suites), C(components), C(signed_by), and C(key).
           - C(components) may be a string or a list of components.
@@ -135,11 +135,11 @@ argument_specs:
       pve_ceph_repository:
         type: dict
         default:
-          uris: http://download.proxmox.com/debian/ceph-{{ pve_ceph_default_version }}
-          suites: "{{ ansible_facts['distribution_release'] }}"
-          components: "{{ pve_ceph_debian_component }}"
-          signed_by: "/etc/apt/trusted.gpg.d/proxmox-release-{{ ansible_facts['distribution_release'] }}.gpg"
-          key: "proxmox-release-{{ ansible_facts['distribution_release'] }}.gpg"
+          uris: http://download.proxmox.com/debian/ceph-{{ pve_ceph_default_version | default('') }}
+          suites: "{{ ansible_facts['distribution_release'] | default('') }}"
+          components: "{{ pve_ceph_debian_component | default('') }}"
+          signed_by: "/etc/apt/trusted.gpg.d/proxmox-release-{{ ansible_facts['distribution_release'] | default('') }}.gpg"
+          key: "proxmox-release-{{ ansible_facts['distribution_release'] | default('') }}.gpg"
         description:
           - Ceph deb822 repository definition with C(uris), C(suites), C(components), C(signed_by), and C(key).
           - C(components) may be a string or a list of components.
@@ -149,9 +149,9 @@ argument_specs:
       pve_ceph_network:
         type: str
         default: >-
-          {{ (ansible_facts['default_ipv4'].network + '/' + ansible_facts['default_ipv4'].netmask) |
-            ansible.utils.ipaddr('net') }}
-        description: Public Ceph network (CIDR), passed to C(pveceph init --network).
+          {{ ((ansible_facts['default_ipv4'].network | default('')) + '/' + (ansible_facts['default_ipv4'].netmask | default(''))) |
+            ansible.utils.ipaddr('net') | default('', true) }}
+        description: Public Ceph network (CIDR), passed to C(pveceph init --network). Set it explicitly when the host has no C(default_ipv4) network and netmask facts.
       pve_ceph_cluster_network:
         type: str
         description: Separate network for Ceph cluster replication, passed to C(pveceph init --cluster-network).
