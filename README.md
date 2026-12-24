@@ -72,26 +72,23 @@ Install [uv](https://docs.astral.sh/uv/), then:
 
 ```sh
 uv sync --locked
+ansible-galaxy collection install \
+  "ansible.posix:>=2.2.2,<3" \
+  "community.general:>=14.0.1,<15" \
+  "ansible.utils:>=6.1.1,<7"
 uv run python -m unittest discover -s tests/unit
 uv run ansible-lint
 uv run antsibull-changelog lint
 ```
 
+`ansible-galaxy` collections are not managed by uv. The unit tests run real
+playbooks, so they need every collection declared in `galaxy.yml`, exactly as
+the CI workflows install them; without them the runtime tests fail on
+`ansible.posix.authorized_key` and the `ansible.utils.ipaddr` filter. The
+Molecule scenarios install this checkout plus `community.general` only.
+
 CI installs the same locked versions with `uv sync --locked`. To bump a tool,
 edit `pyproject.toml`, run `uv lock`, and commit both files together.
-`ansible-galaxy` collections are not managed by uv. The unit tests run real
-playbooks, so they need every collection declared in `galaxy.yml`; install them
-before running the suite, as the workflows and Molecule scenarios do:
-
-```sh
-ansible-galaxy collection install \
-  "ansible.posix:>=2.2.2,<3" \
-  "community.general:>=14.0.1,<15" \
-  "ansible.utils:>=6.1.1,<7"
-```
-
-Without them, the runtime tests fail on `ansible.posix.authorized_key` and the
-`ansible.utils.ipaddr` filter.
 
 If `thystips.proxmox` is also installed in `~/.ansible/collections`, `ansible-lint`
 can lint that copy instead of this checkout. Point `ANSIBLE_COLLECTIONS_PATH` at a
