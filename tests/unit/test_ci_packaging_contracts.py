@@ -584,12 +584,18 @@ class CiPackagingContractsTest(unittest.TestCase):
             for name in GALAXY_DEPENDENCIES:
                 self.assertNotIn(name, tokens, workflow_name)
 
+        # The unit-test job runs real playbooks against the locked environment,
+        # so it must install the same dependencies as galaxy.yml declares.
         sanity_run = _step_run(
             _steps("ci.yml", "sanity-and-unit-tests"),
-            "Install collection providing json_query for role unit tests",
+            "Install dependent collections",
         )
-        self.assertIn('"community.general:>=14.0.1,<15"', sanity_run)
-        self.assertIn("community.general:>=14.0.1,<15", shlex.split(sanity_run))
+        sanity_tokens = shlex.split(sanity_run)
+        for token, quoted in expected_specs:
+            self.assertIn(quoted, sanity_run)
+            self.assertIn(token, sanity_tokens)
+        for name in GALAXY_DEPENDENCIES:
+            self.assertNotIn(name, sanity_tokens)
         for scenario in ("default", "vm"):
             molecule = _load_yaml(
                 REPO_ROOT / "extensions" / "molecule" / scenario / "molecule.yml"

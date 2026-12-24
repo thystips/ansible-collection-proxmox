@@ -79,8 +79,19 @@ uv run antsibull-changelog lint
 
 CI installs the same locked versions with `uv sync --locked`. To bump a tool,
 edit `pyproject.toml`, run `uv lock`, and commit both files together.
-`ansible-galaxy` collections are not managed by uv: install them with
-`ansible-galaxy collection install`, as the workflows and Molecule scenarios do.
+`ansible-galaxy` collections are not managed by uv. The unit tests run real
+playbooks, so they need every collection declared in `galaxy.yml`; install them
+before running the suite, as the workflows and Molecule scenarios do:
+
+```sh
+ansible-galaxy collection install \
+  "ansible.posix:>=2.2.2,<3" \
+  "community.general:>=14.0.1,<15" \
+  "ansible.utils:>=6.1.1,<7"
+```
+
+Without them, the runtime tests fail on `ansible.posix.authorized_key` and the
+`ansible.utils.ipaddr` filter.
 
 If `thystips.proxmox` is also installed in `~/.ansible/collections`, `ansible-lint`
 can lint that copy instead of this checkout. Point `ANSIBLE_COLLECTIONS_PATH` at a
