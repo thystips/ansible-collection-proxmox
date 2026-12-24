@@ -1,0 +1,263 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="2.30.0" name="antsibull-docs" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys &mdash; Ansible collections  documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=41de9001" />
+      <link rel="stylesheet" type="text/css" href="_static/css/ansible.css?v=b54c304f" />
+      <link rel="stylesheet" type="text/css" href="_static/antsibull-minimal.css" />
+      <link rel="stylesheet" type="text/css" href="_static/css/rtd-ethical-ads.css?v=289b023e" />
+
+  
+    <link rel="shortcut icon" href="_static/images/Ansible-Mark-RGB_Black.png"/>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=7f41d439"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy" href="ssl_role.html" />
+    <link rel="prev" title="thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers" href="pve_role.html" /><!-- extra head elements for Ansible beyond RTD Sphinx Theme -->
+
+
+
+
+</head>
+
+<body class="wy-body-for-nav"><!-- extra body elements for Ansible beyond RTD Sphinx Theme -->
+
+<div class="DocSite-globalNav ansibleNav">
+  <ul>
+    <li><a href="https://www.ansible.com/blog" target="_blank">Blog</a></li>
+    <li><a href="https://forum.ansible.com/" target="_blank">Ansible community forum</a></li>
+    <li><a href="https://docs.ansible.com/" target="_blank">Documentation</a></li>
+  </ul>
+</div>
+
+<a class="DocSite-nav" href="/" style="padding-bottom: 30px;">
+
+  <img class="DocSiteNav-logo"
+    src="_static/images/Ansible-Mark-RGB_White.png"
+    alt="Ansible Logo">
+  <div class="DocSiteNav-title">Ansible Collections Documentation</div>
+</a>
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Ansible collections
+          </a><!--- Based on https://github.com/rtfd/sphinx_rtd_theme/pull/438/files -->
+
+<div class="version">
+  
+    
+  
+</div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <label class="sr-only" for="q">Search docs:</label>
+    <input type="text" class="st-default-search-input" id="q" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+  
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="collect_kernel_info_module.html">thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_acl_module.html">thystips.proxmox.proxmox_acl module – Manages the Access Control List in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_group_module.html">thystips.proxmox.proxmox_group module – Manages groups in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_metric_server_module.html">thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_pool_module.html">thystips.proxmox.proxmox_pool module – Manages pools in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_query_module.html">thystips.proxmox.proxmox_query module – Uses pvesh to query Proxmox API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role_module.html">thystips.proxmox.proxmox_role module – Manages roles in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_storage_module.html">thystips.proxmox.proxmox_storage module – Manages the storage in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_module.html">thystips.proxmox.proxmox_user module – Manages user accounts in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_token_module.html">thystips.proxmox.proxmox_user_token module – Manages user API tokens in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_ceph_volume_module.html">thystips.proxmox.pve_ceph_volume module – Query ceph OSDs with ceph-volume</a></li>
+</ul>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="ceph_role.html">thystips.proxmox.ceph role – Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cluster_role.html">thystips.proxmox.cluster role – Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install_role.html">thystips.proxmox.install role – Install Proxmox VE packages and configure installation options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel_role.html">thystips.proxmox.kernel role – Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pcie_role.html">thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role.html">thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_role.html">thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#entry-point-main-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Configure Proxmox VE and Ceph APT repositories and signing keys</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#synopsis">Synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#parameters">Parameters</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#collection-links">Collection links</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="ssl_role.html">thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy</a></li>
+</ul>
+<!-- extra nav elements for Ansible beyond RTD Sphinx Theme -->
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Ansible collections</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+
+  
+           <div itemprop="articleBody">
+             
+  <span class="target" id="ansible-collections-thystips-proxmox-repository-role"></span><section id="thystips-proxmox-repository-role-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys">
+<h1>thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys<a class="headerlink" href="#thystips-proxmox-repository-role-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys" title="Link to this heading"></a></h1>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This role is part of the <a class="reference external" href="https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/">thystips.proxmox collection</a> (version 0.0.1-alpha.2).</p>
+<p>It is not included in <code class="docutils literal notranslate"><span class="pre">ansible-core</span></code>.
+To check whether it is installed, run <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">list</span></code>.</p>
+<p>To install it use: <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">install</span> <span class="pre">thystips.proxmox</span></code>.</p>
+<p>To use it in a playbook, specify: <code class="code docutils literal notranslate"><span class="pre">thystips.proxmox.repository</span></code>.</p>
+</div>
+<nav class="contents local" id="contents">
+<ul class="simple">
+<li><p><a class="reference internal" href="#entry-point-main-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys" id="id1">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Configure Proxmox VE and Ceph APT repositories and signing keys</a></p>
+<ul>
+<li><p><a class="reference internal" href="#synopsis" id="id2">Synopsis</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id3">Parameters</a></p></li>
+</ul>
+</li>
+</ul>
+</nav>
+<span class="target" id="ansible-collections-thystips-proxmox-repository-role-entrypoint-main"></span><section id="entry-point-main-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys">
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> – Configure Proxmox VE and Ceph APT repositories and signing keys</a><a class="headerlink" href="#entry-point-main-configure-proxmox-ve-and-ceph-apt-repositories-and-signing-keys" title="Link to this heading"></a></h2>
+<section id="synopsis">
+<h3><a class="toc-backref" href="#id2" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Configure Proxmox VE and Ceph APT repositories in deb822 format and install the Proxmox packaging keys on Debian hosts.</p></li>
+<li><p>Legacy one-line repository variables are converted to the dictionary format and take precedence when defined.</p></li>
+</ul>
+</section>
+<section id="parameters">
+<h3><a class="toc-backref" href="#id3" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<table class="longtable ansible-option-table docutils align-default" style="width: 100%">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Comments</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_enabled"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-repository-role-parameter-main-pve-ceph-enabled"><strong>pve_ceph_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Manage the Ceph APT repository and its packaging key.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_repository"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-repository-role-parameter-main-pve-ceph-repository"><strong>pve_ceph_repository</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_repository" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Ceph deb822 repository definition.</p>
+<p>Supports <code class="docutils literal notranslate"><span class="pre">uris</span></code>, <code class="docutils literal notranslate"><span class="pre">suites</span></code>, <code class="docutils literal notranslate"><span class="pre">components</span></code>, <code class="docutils literal notranslate"><span class="pre">signed_by</span></code>, and <code class="docutils literal notranslate"><span class="pre">key</span></code> keys.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{&quot;components&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">pve_ceph_debian_component</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;key&quot;:</span> <span class="pre">&quot;proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;signed_by&quot;:</span> <span class="pre">&quot;/etc/apt/trusted.gpg.d/proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;suites&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;uris&quot;:</span> <span class="pre">&quot;http://download.proxmox.com/debian/ceph-{{</span> <span class="pre">pve_ceph_default_version</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}&quot;}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_ceph_repository_line"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-repository-role-parameter-main-pve-ceph-repository-line"><strong>pve_ceph_repository_line</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_ceph_repository_line" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Legacy one-line APT source converted to the <code class="docutils literal notranslate"><span class="pre">pve_ceph_repository</span></code> dictionary format.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_repository"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-repository-role-parameter-main-pve-repository"><strong>pve_repository</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_repository" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Proxmox VE deb822 repository definition.</p>
+<p>Supports <code class="docutils literal notranslate"><span class="pre">uris</span></code>, <code class="docutils literal notranslate"><span class="pre">suites</span></code>, <code class="docutils literal notranslate"><span class="pre">components</span></code>, <code class="docutils literal notranslate"><span class="pre">signed_by</span></code>, and <code class="docutils literal notranslate"><span class="pre">key</span></code> keys.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{&quot;components&quot;:</span> <span class="pre">&quot;pve-no-subscription&quot;,</span> <span class="pre">&quot;key&quot;:</span> <span class="pre">&quot;proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;signed_by&quot;:</span> <span class="pre">&quot;/etc/apt/trusted.gpg.d/proxmox-release-{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}.gpg&quot;,</span> <span class="pre">&quot;suites&quot;:</span> <span class="pre">&quot;{{</span> <span class="pre">ansible_facts['distribution_release']</span> <span class="pre">|</span> <span class="pre">default('')</span> <span class="pre">}}&quot;,</span> <span class="pre">&quot;uris&quot;:</span> <span class="pre">&quot;http://download.proxmox.com/debian/pve&quot;}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--pve_repository_line"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-repository-role-parameter-main-pve-repository-line"><strong>pve_repository_line</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--pve_repository_line" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Legacy one-line APT source converted to the <code class="docutils literal notranslate"><span class="pre">pve_repository</span></code> dictionary format.</p>
+</div></td>
+</tr>
+</tbody>
+</table>
+<section id="collection-links">
+<h4>Collection links<a class="headerlink" href="#collection-links" title="Link to this heading"></a></h4>
+<ul class="ansible-links">
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox/issues" rel="noopener external" target="_blank">Issue Tracker</a></span></li>
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox" rel="noopener external" target="_blank">Repository (Sources)</a></span></li>
+</ul>
+</section>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          
+
+<footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="pve_role.html" class="btn btn-neutral float-left" title="thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="ssl_role.html" class="btn btn-neutral float-right" title="thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright Ansible contributors.</p>
+  </div>
+
+  
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script><!-- extra footer elements for Ansible beyond RTD Sphinx Theme -->
+
+</body>
+</html>

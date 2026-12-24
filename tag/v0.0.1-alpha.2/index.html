@@ -1,0 +1,225 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="2.30.0" name="antsibull-docs" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thystips.Proxmox &mdash; Ansible collections  documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=41de9001" />
+      <link rel="stylesheet" type="text/css" href="_static/css/ansible.css?v=b54c304f" />
+      <link rel="stylesheet" type="text/css" href="_static/antsibull-minimal.css" />
+      <link rel="stylesheet" type="text/css" href="_static/css/rtd-ethical-ads.css?v=289b023e" />
+
+  
+    <link rel="shortcut icon" href="_static/images/Ansible-Mark-RGB_Black.png"/>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=7f41d439"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels" href="collect_kernel_info_module.html" /><!-- extra head elements for Ansible beyond RTD Sphinx Theme -->
+
+
+
+
+</head>
+
+<body class="wy-body-for-nav"><!-- extra body elements for Ansible beyond RTD Sphinx Theme -->
+
+<div class="DocSite-globalNav ansibleNav">
+  <ul>
+    <li><a href="https://www.ansible.com/blog" target="_blank">Blog</a></li>
+    <li><a href="https://forum.ansible.com/" target="_blank">Ansible community forum</a></li>
+    <li><a href="https://docs.ansible.com/" target="_blank">Documentation</a></li>
+  </ul>
+</div>
+
+<a class="DocSite-nav" href="/" style="padding-bottom: 30px;">
+
+  <img class="DocSiteNav-logo"
+    src="_static/images/Ansible-Mark-RGB_White.png"
+    alt="Ansible Logo">
+  <div class="DocSiteNav-title">Ansible Collections Documentation</div>
+</a>
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="#" class="icon icon-home">
+            Ansible collections
+          </a><!--- Based on https://github.com/rtfd/sphinx_rtd_theme/pull/438/files -->
+
+<div class="version">
+  
+    
+  
+</div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <label class="sr-only" for="q">Search docs:</label>
+    <input type="text" class="st-default-search-input" id="q" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+  
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="collect_kernel_info_module.html">thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_acl_module.html">thystips.proxmox.proxmox_acl module – Manages the Access Control List in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_group_module.html">thystips.proxmox.proxmox_group module – Manages groups in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_metric_server_module.html">thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_pool_module.html">thystips.proxmox.proxmox_pool module – Manages pools in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_query_module.html">thystips.proxmox.proxmox_query module – Uses pvesh to query Proxmox API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role_module.html">thystips.proxmox.proxmox_role module – Manages roles in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_storage_module.html">thystips.proxmox.proxmox_storage module – Manages the storage in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_module.html">thystips.proxmox.proxmox_user module – Manages user accounts in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_token_module.html">thystips.proxmox.proxmox_user_token module – Manages user API tokens in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_ceph_volume_module.html">thystips.proxmox.pve_ceph_volume module – Query ceph OSDs with ceph-volume</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ceph_role.html">thystips.proxmox.ceph role – Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cluster_role.html">thystips.proxmox.cluster role – Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install_role.html">thystips.proxmox.install role – Install Proxmox VE packages and configure installation options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel_role.html">thystips.proxmox.kernel role – Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pcie_role.html">thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role.html">thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_role.html">thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repository_role.html">thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ssl_role.html">thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy</a></li>
+</ul>
+<!-- extra nav elements for Ansible beyond RTD Sphinx Theme -->
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="#">Ansible collections</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="#" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Thystips.Proxmox</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+
+  
+           <div itemprop="articleBody">
+             
+  <section id="thystips-proxmox">
+<span id="plugins-in-thystips-proxmox"></span><h1>Thystips.Proxmox<a class="headerlink" href="#thystips-proxmox" title="Link to this heading"></a></h1>
+<p>Collection version 0.0.1-alpha.2</p>
+<nav class="contents local" id="contents">
+<ul class="simple">
+<li><p><a class="reference internal" href="#description" id="id1">Description</a></p></li>
+<li><p><a class="reference internal" href="#plugin-index" id="id2">Plugin Index</a></p></li>
+<li><p><a class="reference internal" href="#role-index" id="id3">Role Index</a></p></li>
+</ul>
+</nav>
+<section id="description">
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Description</a><a class="headerlink" href="#description" title="Link to this heading"></a></h2>
+<p>Installs and configures Proxmox Virtual Environment (PVE) clusters and nodes on Debian. Successor to the lae.proxmox role, repackaged as an Ansible collection (thystips.proxmox.proxmox) with progressive extraction into focused sub-roles.</p>
+<p><strong>Author:</strong></p>
+<ul class="simple">
+<li><p>ThysTips &lt;<a class="reference external" href="mailto:contact&#37;&#52;&#48;thystips&#46;net">contact<span>&#64;</span>thystips<span>&#46;</span>net</a>&gt;</p></li>
+</ul>
+<p><strong>Supported ansible-core versions:</strong></p>
+<ul class="simple">
+<li><p>2.21.0 or newer</p></li>
+</ul>
+<ul class="ansible-links">
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox/issues" rel="noopener external" target="_blank">Issue Tracker</a></span></li>
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox" rel="noopener external" target="_blank">Repository (Sources)</a></span></li>
+</ul>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+<section id="plugin-index">
+<span id="plugin-index-for-thystips-proxmox"></span><h2><a class="toc-backref" href="#id2" role="doc-backlink">Plugin Index</a><a class="headerlink" href="#plugin-index" title="Link to this heading"></a></h2>
+<p>These are the plugins in the thystips.proxmox collection:</p>
+<section id="modules">
+<span id="module-plugins-in-thystips-proxmox"></span><h3>Modules<a class="headerlink" href="#modules" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="collect_kernel_info_module.html#ansible-collections-thystips-proxmox-collect-kernel-info-module"><span class="std std-ref">collect_kernel_info module</span></a> – Collect installed, booted and outdated Proxmox kernels</p></li>
+<li><p><a class="reference internal" href="proxmox_acl_module.html#ansible-collections-thystips-proxmox-proxmox-acl-module"><span class="std std-ref">proxmox_acl module</span></a> – Manages the Access Control List in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_group_module.html#ansible-collections-thystips-proxmox-proxmox-group-module"><span class="std std-ref">proxmox_group module</span></a> – Manages groups in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_metric_server_module.html#ansible-collections-thystips-proxmox-proxmox-metric-server-module"><span class="std std-ref">proxmox_metric_server module</span></a> – Manages the Metric Server in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_pool_module.html#ansible-collections-thystips-proxmox-proxmox-pool-module"><span class="std std-ref">proxmox_pool module</span></a> – Manages pools in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_query_module.html#ansible-collections-thystips-proxmox-proxmox-query-module"><span class="std std-ref">proxmox_query module</span></a> – Uses pvesh to query Proxmox API</p></li>
+<li><p><a class="reference internal" href="proxmox_role_module.html#ansible-collections-thystips-proxmox-proxmox-role-module"><span class="std std-ref">proxmox_role module</span></a> – Manages roles in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_storage_module.html#ansible-collections-thystips-proxmox-proxmox-storage-module"><span class="std std-ref">proxmox_storage module</span></a> – Manages the storage in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_user_module.html#ansible-collections-thystips-proxmox-proxmox-user-module"><span class="std std-ref">proxmox_user module</span></a> – Manages user accounts in Proxmox</p></li>
+<li><p><a class="reference internal" href="proxmox_user_token_module.html#ansible-collections-thystips-proxmox-proxmox-user-token-module"><span class="std std-ref">proxmox_user_token module</span></a> – Manages user API tokens in Proxmox</p></li>
+<li><p><a class="reference internal" href="pve_ceph_volume_module.html#ansible-collections-thystips-proxmox-pve-ceph-volume-module"><span class="std std-ref">pve_ceph_volume module</span></a> – Query ceph OSDs with ceph-volume</p></li>
+</ul>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+</section>
+<section id="role-index">
+<span id="role-plugins-in-thystips-proxmox"></span><h2><a class="toc-backref" href="#id3" role="doc-backlink">Role Index</a><a class="headerlink" href="#role-index" title="Link to this heading"></a></h2>
+<p>These are the roles in the thystips.proxmox collection:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="ceph_role.html#ansible-collections-thystips-proxmox-ceph-role"><span class="std std-ref">ceph role</span></a> – Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS</p></li>
+<li><p><a class="reference internal" href="cluster_role.html#ansible-collections-thystips-proxmox-cluster-role"><span class="std std-ref">cluster role</span></a> – Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups</p></li>
+<li><p><a class="reference internal" href="install_role.html#ansible-collections-thystips-proxmox-install-role"><span class="std std-ref">install role</span></a> – Install Proxmox VE packages and configure installation options</p></li>
+<li><p><a class="reference internal" href="kernel_role.html#ansible-collections-thystips-proxmox-kernel-role"><span class="std std-ref">kernel role</span></a> – Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration</p></li>
+<li><p><a class="reference internal" href="pcie_role.html#ansible-collections-thystips-proxmox-pcie-role"><span class="std std-ref">pcie role</span></a> – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts</p></li>
+<li><p><a class="reference internal" href="proxmox_role.html#ansible-collections-thystips-proxmox-proxmox-role"><span class="std std-ref">proxmox role</span></a> – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</p></li>
+<li><p><a class="reference internal" href="pve_role.html#ansible-collections-thystips-proxmox-pve-role"><span class="std std-ref">pve role</span></a> – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers</p></li>
+<li><p><a class="reference internal" href="repository_role.html#ansible-collections-thystips-proxmox-repository-role"><span class="std std-ref">repository role</span></a> – Configure Proxmox VE and Ceph APT repositories and signing keys</p></li>
+<li><p><a class="reference internal" href="ssl_role.html#ansible-collections-thystips-proxmox-ssl-role"><span class="std std-ref">ssl role</span></a> – Install the PVE TLS certificate and private key for pveproxy</p></li>
+</ul>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          
+
+<footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="collect_kernel_info_module.html" class="btn btn-neutral float-right" title="thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright Ansible contributors.</p>
+  </div>
+
+  
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script><!-- extra footer elements for Ansible beyond RTD Sphinx Theme -->
+
+</body>
+</html>

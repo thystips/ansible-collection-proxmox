@@ -1,0 +1,402 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="2.30.0" name="antsibull-docs" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox &mdash; Ansible collections  documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=41de9001" />
+      <link rel="stylesheet" type="text/css" href="_static/css/ansible.css?v=b54c304f" />
+      <link rel="stylesheet" type="text/css" href="_static/antsibull-minimal.css" />
+      <link rel="stylesheet" type="text/css" href="_static/css/rtd-ethical-ads.css?v=289b023e" />
+
+  
+    <link rel="shortcut icon" href="_static/images/Ansible-Mark-RGB_Black.png"/>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=7f41d439"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="thystips.proxmox.proxmox_pool module – Manages pools in Proxmox" href="proxmox_pool_module.html" />
+    <link rel="prev" title="thystips.proxmox.proxmox_group module – Manages groups in Proxmox" href="proxmox_group_module.html" /><!-- extra head elements for Ansible beyond RTD Sphinx Theme -->
+
+
+
+
+</head>
+
+<body class="wy-body-for-nav"><!-- extra body elements for Ansible beyond RTD Sphinx Theme -->
+
+<div class="DocSite-globalNav ansibleNav">
+  <ul>
+    <li><a href="https://www.ansible.com/blog" target="_blank">Blog</a></li>
+    <li><a href="https://forum.ansible.com/" target="_blank">Ansible community forum</a></li>
+    <li><a href="https://docs.ansible.com/" target="_blank">Documentation</a></li>
+  </ul>
+</div>
+
+<a class="DocSite-nav" href="/" style="padding-bottom: 30px;">
+
+  <img class="DocSiteNav-logo"
+    src="_static/images/Ansible-Mark-RGB_White.png"
+    alt="Ansible Logo">
+  <div class="DocSiteNav-title">Ansible Collections Documentation</div>
+</a>
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Ansible collections
+          </a><!--- Based on https://github.com/rtfd/sphinx_rtd_theme/pull/438/files -->
+
+<div class="version">
+  
+    
+  
+</div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <label class="sr-only" for="q">Search docs:</label>
+    <input type="text" class="st-default-search-input" id="q" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+  
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="collect_kernel_info_module.html">thystips.proxmox.collect_kernel_info module – Collect installed, booted and outdated Proxmox kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_acl_module.html">thystips.proxmox.proxmox_acl module – Manages the Access Control List in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_group_module.html">thystips.proxmox.proxmox_group module – Manages groups in Proxmox</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#synopsis">Synopsis</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#parameters">Parameters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#examples">Examples</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#authors">Authors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#collection-links">Collection links</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_pool_module.html">thystips.proxmox.proxmox_pool module – Manages pools in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_query_module.html">thystips.proxmox.proxmox_query module – Uses pvesh to query Proxmox API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role_module.html">thystips.proxmox.proxmox_role module – Manages roles in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_storage_module.html">thystips.proxmox.proxmox_storage module – Manages the storage in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_module.html">thystips.proxmox.proxmox_user module – Manages user accounts in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_user_token_module.html">thystips.proxmox.proxmox_user_token module – Manages user API tokens in Proxmox</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_ceph_volume_module.html">thystips.proxmox.pve_ceph_volume module – Query ceph OSDs with ceph-volume</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ceph_role.html">thystips.proxmox.ceph role – Manage Proxmox VE Ceph integration, including monitors, managers, OSDs, pools, CRUSH rules, and CephFS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cluster_role.html">thystips.proxmox.cluster role – Manage Proxmox VE cluster formation, inter-host SSH trust, hosts entries, and HA groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install_role.html">thystips.proxmox.install role – Install Proxmox VE packages and configure installation options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel_role.html">thystips.proxmox.kernel role – Manage Proxmox VE kernel updates, watchdog, ZFS, and clean up PCIe passthrough kernel configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pcie_role.html">thystips.proxmox.pcie role – Configure PCIe passthrough (VFIO, IOMMU, GVT-g) on Proxmox VE hosts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="proxmox_role.html">thystips.proxmox.proxmox role – Install and configure Proxmox VE and its cluster, Ceph, PCIe passthrough, and access settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pve_role.html">thystips.proxmox.pve role – Manage Proxmox VE access, authentication realms, storage, datacenter options, and metric servers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repository_role.html">thystips.proxmox.repository role – Configure Proxmox VE and Ceph APT repositories and signing keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ssl_role.html">thystips.proxmox.ssl role – Install the PVE TLS certificate and private key for pveproxy</a></li>
+</ul>
+<!-- extra nav elements for Ansible beyond RTD Sphinx Theme -->
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Ansible collections</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+
+  
+           <div itemprop="articleBody">
+             
+  <span class="target" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module"></span><section id="thystips-proxmox-proxmox-metric-server-module-manages-the-metric-server-in-proxmox">
+<h1>thystips.proxmox.proxmox_metric_server module – Manages the Metric Server in Proxmox<a class="headerlink" href="#thystips-proxmox-proxmox-metric-server-module-manages-the-metric-server-in-proxmox" title="Link to this heading"></a></h1>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This module is part of the <a class="reference external" href="https://galaxy.ansible.com/ui/repo/published/thystips/proxmox/">thystips.proxmox collection</a> (version 0.0.1-alpha.2).</p>
+<p>It is not included in <code class="docutils literal notranslate"><span class="pre">ansible-core</span></code>.
+To check whether it is installed, run <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">list</span></code>.</p>
+<p>To install it, use: <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">install</span> <span class="pre">thystips.proxmox</span></code>.</p>
+<p>To use it in a playbook, specify: <code class="code docutils literal notranslate"><span class="pre">thystips.proxmox.proxmox_metric_server</span></code>.</p>
+</div>
+<nav class="contents local" id="contents">
+<ul class="simple">
+<li><p><a class="reference internal" href="#synopsis" id="id1">Synopsis</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id2">Parameters</a></p></li>
+<li><p><a class="reference internal" href="#examples" id="id3">Examples</a></p></li>
+</ul>
+</nav>
+<section id="synopsis">
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Configures Proxmox VE metric server exports to InfluxDB or Graphite.</p></li>
+</ul>
+</section>
+<section id="parameters">
+<h2><a class="toc-backref" href="#id2" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Link to this heading"></a></h2>
+<table class="longtable ansible-option-table docutils align-default" style="width: 100%">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Comments</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-api_path_prefix"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-api-path-prefix"><strong>api_path_prefix</strong></p>
+<a class="ansibleOptionLink" href="#parameter-api_path_prefix" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>An API path prefix inserted between ‘&lt;host&gt;:&lt;port&gt;/’ and ‘/api2/’.</p>
+<p>Can be useful if the InfluxDB service runs behind a reverse proxy.</p>
+<p>Only available for “influxdb” with http v2 api.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-bucket"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-bucket"><strong>bucket</strong></p>
+<a class="ansibleOptionLink" href="#parameter-bucket" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Bucket name for “influxdb” type.</p>
+<p>Only useful with http v2 api or compatible.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-disable"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-disable"><strong>disable</strong></p>
+<a class="ansibleOptionLink" href="#parameter-disable" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Disable the metric server.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-force_token"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-force-token"><strong>force_token</strong></p>
+<a class="ansibleOptionLink" href="#parameter-force_token" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Re-apply the token even when no other option changed.</p>
+<p>Requires <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-token"><span class="std std-ref"><span class="pre">token</span></span></a></strong></code> to be set.</p>
+<p>PVE never returns the token, so a token-only change cannot be detected; set this to true to force it (the task then reports changed on every run).</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">false</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-id"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-id"><strong>id</strong></p>
+<a class="ansibleOptionLink" href="#parameter-id" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>ID of the server.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-max_body_size"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-max-body-size"><strong>max_body_size</strong></p>
+<a class="ansibleOptionLink" href="#parameter-max_body_size" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">bytes</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Maximum body size in bytes.</p>
+<p>Only available for “influxdb” with http v2 api.</p>
+<p>PVE defaults to 25000000 bytes when omitted.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-mtu"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-mtu"><strong>mtu</strong></p>
+<a class="ansibleOptionLink" href="#parameter-mtu" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>MTU for UDP metrics transmission.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-organization"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-organization"><strong>organization</strong></p>
+<a class="ansibleOptionLink" href="#parameter-organization" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Organization name.</p>
+<p>Only available for “influxdb” with http v2 api.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-path"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-path"><strong>path</strong></p>
+<a class="ansibleOptionLink" href="#parameter-path" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Root Graphite path.</p>
+<p>Only available for “graphite” type.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-port"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-port"><strong>port</strong></p>
+<a class="ansibleOptionLink" href="#parameter-port" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Port of the server.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">8089</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-protocol"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-protocol"><strong>protocol</strong></p>
+<a class="ansibleOptionLink" href="#parameter-protocol" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Protocol used to send metrics.</p>
+<p>“http” and “https” are only available for “influxdb” type and using http v2 api.</p>
+<p>“tcp” is only available for “graphite” type.</p>
+<p>Changing the protocol of an existing server is not supported; remove and recreate it to avoid orphaned options.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">&quot;udp&quot;</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;tcp&quot;</span></code></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;http&quot;</span></code></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;https&quot;</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-server"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-server"><strong>server</strong></p>
+<a class="ansibleOptionLink" href="#parameter-server" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Server dns name or IP address.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-state"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-state"><strong>state</strong></p>
+<a class="ansibleOptionLink" href="#parameter-state" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Whether the server should exist or not.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">&quot;present&quot;</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;absent&quot;</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-timeout"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-timeout"><strong>timeout</strong></p>
+<a class="ansibleOptionLink" href="#parameter-timeout" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Timeout in seconds.</p>
+<p>Only available for “influxdb” with http v2 api or Graphite TCP socket.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-token"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-token"><strong>token</strong></p>
+<a class="ansibleOptionLink" href="#parameter-token" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>The InfluxDB access token.</p>
+<p>Only necessary when using the http v2 api.</p>
+<p>If the v2 compatibility api is used, use ‘user:password’ instead.</p>
+<p>PVE never returns the token, so a change to it alone is not detected (see ‘force_token’).</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-type"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-type"><strong>type</strong></p>
+<a class="ansibleOptionLink" href="#parameter-type" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Plugin type.</p>
+<p>Changing the type of an existing server is not supported; remove and recreate it.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">&quot;influxdb&quot;</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;graphite&quot;</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-verify_certificate"></div><p class="ansible-option-title" id="ansible-collections-thystips-proxmox-proxmox-metric-server-module-parameter-verify-certificate"><strong>verify_certificate</strong></p>
+<a class="ansibleOptionLink" href="#parameter-verify_certificate" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Verify the SSL certificate.</p>
+<p>Only available for “influxdb” with https.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">true</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="examples">
+<h2><a class="toc-backref" href="#id3" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Link to this heading"></a></h2>
+<div class="highlight-yaml+jinja notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Create a new InfluxDB metric server</span>
+<span class="w">  </span><span class="nt">proxmox_metric_server</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="s">"influxdb"</span>
+<span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8086</span>
+<span class="w">    </span><span class="nt">server</span><span class="p">:</span><span class="w"> </span><span class="s">"influxdb.example.com"</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="s">"influxdb"</span>
+<span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="s">"http"</span>
+<span class="w">    </span><span class="nt">organization</span><span class="p">:</span><span class="w"> </span><span class="s">"myorg"</span>
+<span class="w">    </span><span class="nt">bucket</span><span class="p">:</span><span class="w"> </span><span class="s">"mybucket"</span>
+<span class="w">    </span><span class="nt">token</span><span class="p">:</span><span class="w"> </span><span class="s">"mytoken"</span>
+</pre></div>
+</div>
+<section id="authors">
+<h3>Authors<a class="headerlink" href="#authors" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>ThysTips (&#64;thystips)</p></li>
+</ul>
+</section>
+<section id="collection-links">
+<h3>Collection links<a class="headerlink" href="#collection-links" title="Link to this heading"></a></h3>
+<ul class="ansible-links">
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox/issues" rel="noopener external" target="_blank">Issue Tracker</a></span></li>
+<li><span><a aria-role="button" class="ansible-link reference external" href="https://github.com/thystips/ansible-collection-proxmox" rel="noopener external" target="_blank">Repository (Sources)</a></span></li>
+</ul>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          
+
+<footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="proxmox_group_module.html" class="btn btn-neutral float-left" title="thystips.proxmox.proxmox_group module – Manages groups in Proxmox" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="proxmox_pool_module.html" class="btn btn-neutral float-right" title="thystips.proxmox.proxmox_pool module – Manages pools in Proxmox" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright Ansible contributors.</p>
+  </div>
+
+  
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script><!-- extra footer elements for Ansible beyond RTD Sphinx Theme -->
+
+</body>
+</html>
