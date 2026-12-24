@@ -1,4 +1,13 @@
 ---
+- name: Ensure pve_ceph_network is defined for Ceph initialization
+  ansible.builtin.assert:
+    that:
+      - "pve_ceph_network | length > 0"
+    fail_msg: >-
+      pve_ceph_network is empty. The host has no usable ansible_facts['default_ipv4']
+      network and netmask facts; set pve_ceph_network explicitly to the public Ceph
+      network in CIDR notation (for example 10.0.0.0/24).
+
 - name: Select initial Ceph monitor from pve_ceph_nodes
   ansible.builtin.set_fact:
     _ceph_init_mon: "{{ groups[pve_ceph_mon_group] | select('in', groups[pve_ceph_nodes]) | list | first | default('') }}"
@@ -129,8 +138,9 @@
             - name: Modify local crushmap for rules that should be updated
               ansible.builtin.replace:
                 path: crush_map_decompressed
-                regexp: >-
-                  rule\s+{{ item.name }}\s+{(?:(?P<space>\s+)id\s+(?P<id>[^\s]+)|\s+type\s+(?P<r_type>[^\s]+)|(?P<min_line>\s+min_size[ ](?P<min>[^\s]+))|(?P<max_line>\s+max_size\s+(?P<max>[^\s]+))|\s+step\s+take\s+default(?:\n|(?P<class>\s+class\s+[^\n]*))|\s+step\s+(?P<choose>chooseleaf|choose).*?type\s+(?P<type>[^\s]+))+(?:.|\n)*?}
+                regexp: "rule\\s+{{ item.name }}\\s+{(?:(?P<space>\\s+)id\\s+(?P<id>[^\\s]+)|\\s+type\\s+(?P<r_type>[^\\s]+)|(?P<min_line>\\s+min_size[ ](?P<min>[^\\s]+))\
+                  |(?P<max_line>\\s+max_size\\s+(?P<max>[^\\s]+))|\\s+step\\s+take\\s+default(?:\\n|(?P<class>\\s+class\\s+[^\\n]*))|\\s+step\\s+(?P<choose>chooseleaf\
+                  |choose).*?type\\s+(?P<type>[^\\s]+))+(?:.|\\n)*?}"
                 replace:
                   "rule {{ item.name }} {\
                   \\g<space>id \\g<id>\

@@ -1,5 +1,13 @@
 # tasks file for ansible-role-proxmox
 ---
+- name: Ensure distribution_release is defined for Proxmox setup
+  ansible.builtin.assert:
+    that:
+      - "ansible_facts['distribution_release'] | default('') | length > 0"
+    fail_msg: >-
+      ansible_facts['distribution_release'] is missing; these roles require gathered
+      facts on a Debian host (run with gather_facts enabled, or set the fact explicitly).
+
 - name: Load installation variables
   ansible.builtin.include_role:
     name: thystips.proxmox.install

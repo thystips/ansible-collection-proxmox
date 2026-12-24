@@ -855,6 +855,7 @@ pve_ceph_fs:
 
 `pve_ceph_network` defaults to the `ansible.utils.ipaddr` filter on the default
 IPv4 network, which requires `netaddr` on the Ansible controller.
+Set `pve_ceph_network` explicitly when the host has no `default_ipv4` fact.
 
 `pve_ceph_nodes` defaults to `pve_group`; set it to install Ceph on a subset of
 nodes.
@@ -963,7 +964,7 @@ pve_metric_servers:
 - `token`: (optional) InfluxDB access token. Required only when using the http v2 API. PVE never returns it, so a change affecting only the token is not detected.
 - `force_token`: (optional) Re-apply the token even when no other option changed. Set to `true` to rotate a token (the task then reports changed on every run). Default is `false`.
 - `path`: (optional) Graphite root path. Available only for graphite.
-- `api_path_prefix`: (optional) API path prefix inserted between `<host>:<port>/` and `/api2/`. Useful if the InfluxDB service is running behind a reverse proxy. Available only for influxdb with the http v2 API.
+- `api_path_prefix`: (optional) API path prefix inserted between `<host>:<port>/` and `/api2/`. Useful for InfluxDB behind a reverse proxy; influxdb with the http v2 API only.
 - `timeout`: (optional) Timeout in seconds. Available only for influxdb with the http v2 API or Graphite TCP socket.
 - `max_body_size`: (optional) Maximum body size in bytes. Available only for influxdb with the http v2 API. Default is `25000000`.
 - `mtu`: (optional) MTU for UDP metric transmission.

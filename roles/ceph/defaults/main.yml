@@ -6,8 +6,8 @@ pve_ceph_mon_group: "{{ pve_group }}"
 pve_ceph_mgr_group: "{{ pve_ceph_mon_group }}"
 pve_ceph_mds_group: "{{ pve_group }}"
 pve_ceph_network: >-
-  {{ (ansible_facts['default_ipv4'].network + '/' + ansible_facts['default_ipv4'].netmask) |
-    ansible.utils.ipaddr('net') }}
+  {{ ((ansible_facts['default_ipv4'].network | default('')) + '/' + (ansible_facts['default_ipv4'].netmask | default(''))) |
+    ansible.utils.ipaddr('net') | default('', true) }}
 # pve_ceph_cluster_network: "separate network for cluster replication"
 pve_ceph_osds: []
 pve_ceph_pools: []

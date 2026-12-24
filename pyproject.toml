@@ -9,6 +9,8 @@ dependencies = [
     "ansible-core~=2.21.0",
     "jmespath==1.1.0",
     "pyyaml==6.0.5",
+    # Required by the ansible.utils.ipaddr filter used in the ceph and proxmox defaults.
+    "netaddr>=0.10.1",
 ]
 
 [dependency-groups]
