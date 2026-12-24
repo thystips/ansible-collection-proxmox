@@ -1,0 +1,218 @@
+---
+# Detection lane for the latest stable Ansible tooling, next to the locked
+# lane in ci.yml and lint.yml. Non-blocking by design: this workflow is not
+# reusable from galaxy.yml and must never be configured as a required status
+# check, so a red run cannot gate a PR or a release. It never creates branches
+# or pull requests; on failure it opens or updates the open tracking issue.
+# Runs on GitHub-hosted ubuntu-latest runners; the job executes in an
+# act-compatible image (node + python3).
+name: latest
+
+"on":
+  pull_request:
+  schedule:
+    # Weekly, Monday 04:23 UTC; off the top of the hour to avoid the runner
+    # stampede.
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  latest-lane:
+    runs-on: ubuntu-latest
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ansible-core 2.22 requires Python >= 3.13 while pyproject.toml and
+      # uv.lock stay pinned to the Python 3.12 locked lane, so latest tooling
+      # is installed unpinned into a throwaway venv instead of via uv sync.
+      - name: Install latest stable tooling in an ephemeral Python 3.13 venv
+        run: |
+          pip install --break-system-packages --ignore-installed "uv==0.13.1"
+          uv venv --python 3.13 "${RUNNER_TEMP}/latest-venv"
+          uv pip install --python "${RUNNER_TEMP}/latest-venv/bin/python" \
+            "ansible-core" "ansible-lint" "antsibull-changelog" \
+            "jmespath" "pyyaml" "netaddr"
+          echo "${RUNNER_TEMP}/latest-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Report resolved versions
+        run: |
+          python --version
+          ansible --version | head -n 1
+          ansible-lint --version
+          antsibull-changelog --version
+
+      - name: Install dependent collections
+        run: >-
+          ansible-galaxy collection install
+          "ansible.posix:>=2.2.2,<3"
+          "community.general:>=14.0.1,<15"
+          "ansible.utils:>=6.1.1,<7"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests/unit -v
+
+      # ansible-test requires a real ansible_collections/<ns>/<name> path
+      # (os.getcwd() resolves symlinks), so copy instead of linking.
+      - name: Run ansible-test sanity on modules and module_utils
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/colls/ansible_collections/thystips/proxmox"
+          cp -a "${GITHUB_WORKSPACE}/." "${HOME}/colls/ansible_collections/thystips/proxmox/"
+          cd "${HOME}/colls/ansible_collections/thystips/proxmox"
+          ansible-test sanity plugins/modules/ plugins/module_utils/
+
+      # The sanity step already copied the collection under ${HOME}/colls.
+      - name: Run ansible-lint
+        run: |
+          ANSIBLE_COLLECTIONS_PATH="${HOME}/colls:${HOME}/.ansible/collections" \
+            ansible-lint
+
+      - name: Lint the changelog
+        run: |
+          set -euo pipefail
+          antsibull-changelog lint
+          antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml
+
+  report-failure:
+    needs: latest-lane
+    # Read-only token on fork pull requests, so skip them; also skip mirrors.
+    if: >-
+      failure() &&
+      github.repository == 'thystips/ansible-collection-proxmox' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    container: ghcr.io/catthehacker/ubuntu:act-24.04@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741
+    # Serializes reporters so two simultaneous failures cannot open two issues.
+    concurrency:
+      group: latest-ansible-failure-issue
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          label = "ci/latest-ansible"
+          api = "https://api.github.com/repos/" + repo
+
+
+          def call(method, url, payload=None, allow=()):
+              data = json.dumps(payload).encode() if payload is not None else None
+              request = urllib.request.Request(url, data=data, method=method)
+              request.add_header("Authorization", "Bearer " + token)
+              request.add_header("Accept", "application/vnd.github+json")
+              if data is not None:
+                  request.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      body = response.read()
+                      return response.status, json.loads(body) if body else None
+              except urllib.error.HTTPError as error:
+                  if error.code in allow:
+                      return error.code, None
+                  print(error.read().decode(), file=sys.stderr)
+                  raise
+
+
+          # Make sure the stable label exists before looking up duplicates.
+          label_url = api + "/labels/" + urllib.parse.quote(label, safe="")
+          status, _ = call("GET", label_url, allow=(404,))
+          if status == 404:
+              call(
+                  "POST",
+                  api + "/labels",
+                  {
+                      "name": label,
+                      "color": "ededed",
+                      "description": "Latest stable Ansible lane failure",
+                  },
+                  allow=(422,),
+              )
+
+          def pages(url, params, limit=10):
+              # The repository issues endpoint has no `filter` parameter and
+              # returns every issue, so a tracker or a comment can sit beyond
+              # the first 100 results; walk pages up to a bounded limit.
+              query = urllib.parse.urlencode(dict(params, per_page="100"))
+              for page in range(1, limit + 1):
+                  _, items = call("GET", "%s?%s&page=%d" % (url, query, page))
+                  for item in items:
+                      yield item
+                  if len(items) < 100:
+                      return
+
+
+          run_url = os.environ["RUN_URL"]
+          existing = next(
+              (
+                  issue
+                  for issue in pages(
+                      api + "/issues", {"state": "open", "labels": label}
+                  )
+                  if "pull_request" not in issue
+              ),
+              None,
+          )
+          body = (
+              "The latest stable Ansible lane failed.\n\n"
+              "- Event: %s\n- Ref: %s\n- Run: %s\n"
+              % (
+                  os.environ["EVENT_NAME"],
+                  os.environ["REF_NAME"],
+                  run_url,
+              )
+          )
+          if existing is None:
+              _, issue = call(
+                  "POST",
+                  api + "/issues",
+                  {
+                      "title": "CI: latest Ansible lane failed",
+                      "body": body,
+                      "labels": [label],
+                  },
+              )
+              print("Opened issue #%s" % issue["number"])
+          else:
+              number = existing["number"]
+              # Reopen in case a maintainer closed the tracker after the lookup.
+              call("PATCH", api + "/issues/%s" % number, {"state": "open"})
+              # One report per run: a re-run or a lost response must not
+              # duplicate the comment. Token match, so a longer run id that
+              # merely starts with this one cannot hide the report.
+              if any(
+                  run_url in (comment.get("body") or "").split()
+                  for comment in pages(api + "/issues/%s/comments" % number, {})
+              ):
+                  print("Run already reported on issue #%s" % number)
+              else:
+                  call("POST", api + "/issues/%s/comments" % number, {"body": body})
+                  print("Commented on issue #%s" % number)
+          PY
