@@ -22,9 +22,12 @@ This document describes how to prepare a `thystips.proxmox` release locally
 3. Lint the fragments, then compile the changelog:
 
    ```sh
-   antsibull-changelog lint
-   antsibull-changelog release --version 0.0.1-alpha.1
+   uv run antsibull-changelog lint
+   uv run antsibull-changelog release --version 0.0.1-alpha.1
    ```
+
+   `uv run` uses the `antsibull-changelog` version pinned in `uv.lock`, the same
+   one CI runs.
 
 4. With `keep_fragments: false`, fragments are deleted and
    `changelogs/changelog.yaml` is updated. Verify that the `breaking_changes`
@@ -68,6 +71,8 @@ collection warnings), standalone syntax-check of all 9 roles, unit tests, and
 `.github/workflows/lint.yml` runs `ansible-lint` (production profile) and
 also lints the changelog with `antsibull-changelog lint` and
 `antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml`.
+Both workflows install the locked tooling from `pyproject.toml`/`uv.lock` with
+`uv sync --locked`.
 Both run on pull requests and pushes to `main`, and both are reusable through
 `workflow_call`.
 

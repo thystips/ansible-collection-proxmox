@@ -33,7 +33,10 @@ build_ignore:
   - .github
   - .forgejo
   - .ansible
+  - .venv
   - .gitignore
+  - pyproject.toml
+  - uv.lock
   - .yamllint.yml
   - .ansible-lint.yml
   - .ansible-lint-ignore

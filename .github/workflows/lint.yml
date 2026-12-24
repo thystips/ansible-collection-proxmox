@@ -29,8 +29,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install ansible-lint and ansible-core
-        run: pip install --break-system-packages --ignore-installed "ansible-lint~=26.6.0" "ansible-core~=2.21.0"
+      # ansible-lint and antsibull-changelog are dev dependencies in uv.lock.
+      - name: Install locked tooling with uv
+        run: |
+          pip install --break-system-packages --ignore-installed "uv==0.13.1"
+          uv sync --locked
+          echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install dependent collections
         run: >-
@@ -52,6 +56,5 @@ jobs:
       - name: Lint the changelog
         run: |
           set -euo pipefail
-          pip install --break-system-packages --ignore-installed "antsibull-changelog==0.38.0"
           antsibull-changelog lint
           antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml

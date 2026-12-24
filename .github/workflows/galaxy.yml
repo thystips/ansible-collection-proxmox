@@ -42,8 +42,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install ansible-core
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0"
+      - name: Install locked tooling with uv
+        run: |
+          pip install --break-system-packages --ignore-installed "uv==0.13.1"
+          uv sync --locked --no-dev
+          echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
       # GITHUB_REF_NAME comes from the runner environment, never interpolated into code.
       - name: Verify tag matches galaxy.yml version
