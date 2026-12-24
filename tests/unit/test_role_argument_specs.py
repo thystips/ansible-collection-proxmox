@@ -190,11 +190,11 @@ class RoleArgumentSpecsTest(unittest.TestCase):
         """Render the startup defaults with and without facts, and check the role guards.
 
         Scope: raw default templating plus the shape of the first task of ceph, repository and proxmox.
-        The netaddr shim only keeps ansible.utils.ipaddr importable in the locked test environment, so
-        this test does not prove that real ceph or proxmox startup passes argument validation. Only
-        repository has an automated real-playbook startup test
-        (test_repository_startup_guard_runs_with_real_argument_validation); ceph and proxmox need netaddr
-        on the controller and have no automated startup run, only the manual molecule scenarios.
+        A stdlib-backed netaddr shim is prepended to PYTHONPATH, so this test does not exercise the
+        netaddr package declared in pyproject.toml and does not prove that real ceph or proxmox startup
+        passes argument validation. Only repository has an automated real-playbook startup test
+        (test_repository_startup_guard_runs_with_real_argument_validation); ceph and proxmox have no
+        automated startup run, only the manual molecule scenarios.
         """
         if yaml is None:
             self.skipTest("PyYAML is required")
