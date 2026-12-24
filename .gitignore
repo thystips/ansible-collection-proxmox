@@ -4,6 +4,7 @@
 
 /ansible.cfg
 /.ansible
+/.venv
 *.retry
 /.project
 /.pydevproject

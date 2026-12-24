@@ -64,6 +64,34 @@ full mapping and deprecation roadmap.
   with Python 3.9+ on targets (required by ansible-core 2.21; see the role
   README for the full support matrix)
 
+## Development Tooling
+
+`pyproject.toml` and `uv.lock` pin every Python tool used locally and in CI
+(`ansible-core`, `ansible-lint`, `antsibull-changelog`, `pyyaml`, `jmespath`).
+Install [uv](https://docs.astral.sh/uv/), then:
+
+```sh
+uv sync --locked
+uv run python -m unittest discover -s tests/unit
+uv run ansible-lint
+uv run antsibull-changelog lint
+```
+
+CI installs the same locked versions with `uv sync --locked`. To bump a tool,
+edit `pyproject.toml`, run `uv lock`, and commit both files together.
+`ansible-galaxy` collections are not managed by uv: install them with
+`ansible-galaxy collection install`, as the workflows and Molecule scenarios do.
+
+If `thystips.proxmox` is also installed in `~/.ansible/collections`, `ansible-lint`
+can lint that copy instead of this checkout. Point `ANSIBLE_COLLECTIONS_PATH` at a
+directory that links this checkout, as the `lint` workflow does:
+
+```sh
+mkdir -p /tmp/colls/ansible_collections/thystips
+ln -sfn "$PWD" /tmp/colls/ansible_collections/thystips/proxmox
+ANSIBLE_COLLECTIONS_PATH=/tmp/colls uv run ansible-lint
+```
+
 ## Molecule Tests
 
 Three global Molecule scenarios (`extensions/molecule/default/`,

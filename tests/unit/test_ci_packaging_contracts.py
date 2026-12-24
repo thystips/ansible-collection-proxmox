@@ -18,6 +18,11 @@ try:
 except ImportError:
     yaml = None
 
+try:
+    import tomllib
+except ImportError:  # Python < 3.11
+    tomllib = None
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOTS = {
     "github": REPO_ROOT / ".github" / "workflows",
@@ -52,6 +57,12 @@ def _load_yaml(path):
     if yaml is None:
         raise unittest.SkipTest("PyYAML is required")
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _load_toml(path):
+    if tomllib is None:
+        raise unittest.SkipTest("tomllib is required")
+    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def _steps(workflow_name, job_name, root=WORKFLOWS):
@@ -120,29 +131,65 @@ class CiPackagingContractsTest(unittest.TestCase):
                     self.assertEqual(result.returncode, expected_rc, result.stdout)
 
     def test_workflows_pin_ansible_versions_and_keep_sanity_aligned(self):
+        pyproject = _load_toml(REPO_ROOT / "pyproject.toml")
+        locked = {
+            package["name"]: package["version"]
+            for package in _load_toml(REPO_ROOT / "uv.lock")["package"]
+        }
+        specs = list(pyproject["project"]["dependencies"])
+        specs.extend(pyproject["dependency-groups"]["dev"])
+        for spec in (
+            "ansible-core~=2.21.0",
+            "ansible-lint~=26.6.0",
+            "jmespath==1.1.0",
+            "pyyaml==6.0.5",
+            "antsibull-changelog==0.38.0",
+        ):
+            self.assertIn(spec, specs)
+        self.assertTrue(
+            locked["ansible-core"].startswith("2.21."), locked["ansible-core"]
+        )
+        self.assertTrue(
+            locked["ansible-lint"].startswith("26.6."), locked["ansible-lint"]
+        )
+        self.assertEqual(locked["jmespath"], "1.1.0")
+        self.assertEqual(locked["pyyaml"], "6.0.5")
+        self.assertEqual(locked["antsibull-changelog"], "0.38.0")
+
         for root in WORKFLOW_ROOTS.values():
             for workflow_path in sorted(root.glob("*.yml")):
                 workflow = _load_yaml(workflow_path)
                 for job in workflow["jobs"].values():
                     for step in job.get("steps", []):
                         run = step.get("run", "")
-                        if "pip install" not in run:
-                            continue
-                        tokens = shlex.split(run)
-                        if "ansible-core" in run:
+                        if "pip install" in run:
+                            # pip only bootstraps uv; Ansible tooling comes from uv.lock.
+                            tokens = [token.lower() for token in shlex.split(run)]
+                            self.assertIn("uv==0.13.1", tokens, workflow_path.name)
+                            for name in (
+                                "ansible-core",
+                                "ansible-lint",
+                                "jmespath",
+                                "pyyaml",
+                                "antsibull-changelog",
+                            ):
+                                self.assertNotIn(name, tokens, workflow_path.name)
+                        if "uv sync" in run:
                             self.assertIn(
-                                "ansible-core~=2.21.0", tokens, workflow_path.name
+                                "--locked", shlex.split(run), workflow_path.name
                             )
-                        if "ansible-lint" in run:
-                            self.assertIn(
-                                "ansible-lint~=26.6.0", tokens, workflow_path.name
-                            )
-                        if "jmespath" in run:
-                            self.assertIn("jmespath==1.1.0", tokens, workflow_path.name)
-                        if "pyyaml" in run.lower():
-                            self.assertIn(
-                                "pyyaml==6.0.5", tokens, workflow_path.name
-                            )
+
+        for workflow_name, job_name in (
+            ("ci.yml", "build-and-syntax-check"),
+            ("ci.yml", "sanity-and-unit-tests"),
+            ("lint.yml", "ansible-lint"),
+            ("galaxy.yml", "publish"),
+        ):
+            runs = [step.get("run", "") for step in _steps(workflow_name, job_name)]
+            self.assertTrue(
+                any("uv sync --locked" in run for run in runs),
+                (workflow_name, job_name),
+            )
 
         ci_text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("tests/sanity/ignore-X.Y.txt", ci_text)
@@ -161,13 +208,18 @@ class CiPackagingContractsTest(unittest.TestCase):
             "Lint the changelog",
         )
         self.assertIn("set -euo pipefail", run)
-        self.assertIn('"antsibull-changelog==0.38.0"', run)
+        self.assertNotIn("pip install", run)
         self.assertIn("antsibull-changelog lint\n", run)
         self.assertIn(
             "antsibull-changelog lint-changelog-yaml changelogs/changelog.yaml\n",
             run,
         )
         self.assertNotIn("${{", run)
+        locked = {
+            package["name"]: package["version"]
+            for package in _load_toml(REPO_ROOT / "uv.lock")["package"]
+        }
+        self.assertEqual(locked["antsibull-changelog"], "0.38.0")
 
     def test_galaxy_declares_licenses_and_ships_license_files(self):
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
@@ -631,7 +683,15 @@ class CiPackagingContractsTest(unittest.TestCase):
 
     def test_build_log_and_secret_exclusions_in_gitignore_and_tarball(self):
         gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-        for pattern in ("build.log", "*.key", "*.pem", ".env", ".env.*", "secrets/"):
+        for pattern in (
+            "build.log",
+            "*.key",
+            "*.pem",
+            ".env",
+            ".env.*",
+            "secrets/",
+            "/.venv",
+        ):
             self.assertIn(pattern, gitignore)
 
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
@@ -646,6 +706,9 @@ class CiPackagingContractsTest(unittest.TestCase):
             "*/.env.*",
             "secrets",
             "*/secrets",
+            ".venv",
+            "pyproject.toml",
+            "uv.lock",
         ):
             self.assertIn(pattern, build_ignore)
 
@@ -697,13 +760,17 @@ class CiPackagingContractsTest(unittest.TestCase):
                 REPO_ROOT,
                 src,
                 ignore=shutil.ignore_patterns(
-                    ".git", ".ansible", "__pycache__", "*.tar.gz"
+                    ".git", ".ansible", ".venv", "__pycache__", "*.tar.gz"
                 ),
             )
             for rel in fake_paths:
                 target = src / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text("fake secret material\n", encoding="utf-8")
+            (src / ".venv" / "bin").mkdir(parents=True)
+            (src / ".venv" / "bin" / "python").write_text(
+                "fake venv\n", encoding="utf-8"
+            )
             out = root / "out"
             out.mkdir()
             home = root / "home"
@@ -742,6 +809,8 @@ class CiPackagingContractsTest(unittest.TestCase):
                 "roles/%s/meta/argument_specs.yml" % role for role in ROLES
             ]:
                 self.assertIn(rel, names)
+            for rel in ("pyproject.toml", "uv.lock", ".venv/bin/python"):
+                self.assertNotIn(rel, names)
 
     def test_galaxy_publish_gated_by_reused_ci_and_lint_without_secrets(self):
         root = WORKFLOW_ROOTS["github"]

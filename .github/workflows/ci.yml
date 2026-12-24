@@ -33,8 +33,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install ansible-core and jmespath
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" "jmespath==1.1.0"
+      # Tooling versions come from pyproject.toml/uv.lock, never from ad-hoc pins.
+      - name: Install locked tooling with uv
+        run: |
+          pip install --break-system-packages --ignore-installed "uv==0.13.1"
+          uv sync --locked --no-dev
+          echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install dependent collections
         run: >-
@@ -86,8 +90,11 @@ jobs:
       # ansible-core 2.21 supports Python 3.12 (Ubuntu 24.04) and matches
       # tests/sanity/ignore-2.21.txt. Bumping ansible-core to a new minor
       # requires adding the matching tests/sanity/ignore-X.Y.txt file.
-      - name: Install ansible-core, PyYAML and jmespath
-        run: pip install --break-system-packages --ignore-installed "ansible-core~=2.21.0" "pyyaml==6.0.5" "jmespath==1.1.0"
+      - name: Install locked tooling with uv
+        run: |
+          pip install --break-system-packages --ignore-installed "uv==0.13.1"
+          uv sync --locked --no-dev
+          echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install collection providing json_query for role unit tests
         run: ansible-galaxy collection install "community.general:>=14.0.1,<15"
