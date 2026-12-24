@@ -27,8 +27,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOTS = {
     "github": REPO_ROOT / ".github" / "workflows",
 }
-WORKFLOW_COUNTS = {"github": 4}
-CHECKOUT_COUNTS = {"github": 4}
+WORKFLOW_COUNTS = {"github": 5}
+CHECKOUT_COUNTS = {"github": 5}
 WORKFLOWS = WORKFLOW_ROOTS["github"]
 CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"  # v7.0.1
 ACT_IMAGE = (
@@ -163,6 +163,32 @@ class CiPackagingContractsTest(unittest.TestCase):
                     for step in job.get("steps", []):
                         run = step.get("run", "")
                         if "pip install" in run:
+                            # This one step deliberately installs unpinned latest
+                            # stable Ansible tooling with `uv pip install` into an
+                            # ephemeral Python 3.13 venv: ansible-core 2.22 requires
+                            # Python >= 3.13, which the locked Python 3.12
+                            # environment cannot provide. Only this step may bypass
+                            # uv.lock, and plain pip there still only bootstraps uv.
+                            if (
+                                workflow_path.name == "latest.yml"
+                                and step.get("name")
+                                == "Install latest stable tooling in an ephemeral Python 3.13 venv"
+                            ):
+                                for line in run.splitlines():
+                                    if (
+                                        "pip install" in line
+                                        and "uv pip install" not in line
+                                    ):
+                                        self.assertEqual(
+                                            [
+                                                token.lower()
+                                                for token in shlex.split(line)
+                                                if not token.startswith("-")
+                                            ],
+                                            ["pip", "install", "uv==0.13.1"],
+                                            workflow_path.name,
+                                        )
+                                continue
                             # pip only bootstraps uv; Ansible tooling comes from uv.lock.
                             tokens = [token.lower() for token in shlex.split(run)]
                             self.assertIn("uv==0.13.1", tokens, workflow_path.name)
@@ -403,6 +429,17 @@ class CiPackagingContractsTest(unittest.TestCase):
                                     "pages": "write",
                                     "id-token": "write",
                                 },
+                                workflow_path.name,
+                            )
+                        elif (
+                            workflow_path.name == "latest.yml"
+                            and job_name == "report-failure"
+                        ):
+                            # Only the failure reporter may write issues; the
+                            # detection lane itself stays read-only.
+                            self.assertEqual(
+                                job.get("permissions"),
+                                {"contents": "read", "issues": "write"},
                                 workflow_path.name,
                             )
                         else:
