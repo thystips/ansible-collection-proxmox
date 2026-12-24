@@ -4,6 +4,35 @@ ThysTips Proxmox Collection 0.0 Release Notes
 
 .. contents:: Topics
 
+v0.0.1-alpha.2
+==============
+
+Release Summary
+---------------
+
+Second alpha release of ``thystips.proxmox`` 0.0.1. Every role now ships
+``meta/argument_specs.yml``, so ``ansible-doc`` and Galaxy document the role
+arguments, and role startup validation no longer fails with an opaque error
+on hosts that lack the facts its defaults depend on. The ``documentation`` URL in
+``galaxy.yml`` now points to the published documentation site.
+
+Minor Changes
+-------------
+
+- All nine roles - add ``meta/argument_specs.yml`` so role arguments are validated at role startup and documented by ``ansible-doc`` and Galaxy.
+- galaxy.yml - point ``documentation`` to the published documentation site <https://thystips.github.io/ansible-collection-proxmox/branch/main/>.
+
+Breaking Changes / Porting Guide
+--------------------------------
+
+- ceph and proxmox roles - the controller requires the ``netaddr`` Python library at role startup, because argument spec defaults are templated even when ``pve_ceph_network`` is provided.
+
+Bugfixes
+--------
+
+- ceph role - template argument spec defaults without failing on hosts that lack ``default_ipv4`` facts, and fail with an explicit message when ``pve_ceph_network`` is empty instead of an opaque template error.
+- proxmox and repository roles - template argument spec defaults without failing on hosts that lack distribution facts, and fail with an explicit message when ``distribution_release`` is missing instead of an opaque template error.
+
 v0.0.1-alpha.1
 ==============
 

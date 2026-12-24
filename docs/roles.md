@@ -1,6 +1,6 @@
 # Collection Roles
 
-`thystips.proxmox` (`0.0.1-alpha.1`) provides **9 roles**: the `proxmox`
+`thystips.proxmox` (`0.0.1-alpha.2`) provides **9 roles**: the `proxmox`
 umbrella role and eight sub-roles extracted from the monolithic `lae.proxmox`
 role. The umbrella orchestrates the sub-roles with
 `ansible.builtin.include_role`; each sub-role can also be used standalone.
