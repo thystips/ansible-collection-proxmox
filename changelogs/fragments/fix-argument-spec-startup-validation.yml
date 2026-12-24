@@ -1,7 +1,0 @@
----
-bugfixes:
-  - >-
-    ceph, proxmox, repository roles - template argument spec defaults without
-    failing on hosts that lack default_ipv4 or distribution facts, and fail with
-    an explicit message when distribution_release is missing instead of an
-    opaque template error.

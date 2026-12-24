@@ -9,7 +9,7 @@ Part of the [`thystips.proxmox`](https://github.com/thystips/ansible-collection-
 collection, based on the upstream [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox)
 role by Musee Ullah. Splitting the monolithic role into specialized sub-roles
 adds the flexibility to run only the pieces needed for a given use case, either
-standalone or composed together. In `0.0.1-alpha.1`, this umbrella role
+standalone or composed together. In `0.0.1-alpha.2`, this umbrella role
 orchestrates the collection's eight sub-roles (`repository`, `install`,
 `cluster`, `kernel`, `pcie`, `ceph`, `pve`, `ssl`) via `include_role` while
 keeping the `pve_*` variables documented below.

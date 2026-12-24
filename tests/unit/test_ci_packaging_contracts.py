@@ -898,7 +898,7 @@ class CiPackagingContractsTest(unittest.TestCase):
 
     def test_changelog_release_notes_and_plugin_cache_exclusions(self):
         galaxy = _load_yaml(REPO_ROOT / "galaxy.yml")
-        self.assertEqual(galaxy["version"], "0.0.1-alpha.1")
+        self.assertEqual(galaxy["version"], "0.0.1-alpha.2")
         self.assertIn("changelogs/.plugin-cache.yaml", galaxy["build_ignore"])
 
         gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

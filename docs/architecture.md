@@ -2,7 +2,7 @@
 
 ## Overview
 
-`thystips.proxmox` (`0.0.1-alpha.1`) repackages the upstream
+`thystips.proxmox` (`0.0.1-alpha.2`) repackages the upstream
 [`lae.proxmox`](https://galaxy.ansible.com/lae/proxmox) role into eight
 specialized sub-roles. The entry point remains:
 

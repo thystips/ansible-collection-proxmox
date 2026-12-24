@@ -10,7 +10,7 @@ into eight specialized, composable sub-roles for different Proxmox use cases,
 adding flexibility while keeping `pve_*` variable compatibility. The `proxmox`
 umbrella role orchestrates the sub-roles, each of which can also run standalone,
 so existing playbooks need only a one-line role change. Current status: alpha
-(`0.0.1-alpha.1`).
+(`0.0.1-alpha.2`).
 
 Documentation: <https://thystips.github.io/ansible-collection-proxmox/branch/main/>
 
